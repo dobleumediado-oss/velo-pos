@@ -7,7 +7,8 @@ La documentación del proyecto vive en **[`CLAUDE.md`](CLAUDE.md)**, que es el h
 y enlaza cada módulo en [`docs/`](docs/). Léelo después de esto.
 
 ## Qué es
-POS **offline** en **Electron v29** para micro-negocios de República Dominicana:
+POS **offline** en **Electron** (versión exacta en `package.json`; 43.8.13 en C5)
+para micro-negocios de República Dominicana:
 facturación con NCF, ITBIS 18%, caja, inventario, contabilidad. Lo usan negocios
 reales todos los días. Un error aquí no es un test rojo: es una factura mal
 emitida o una caja descuadrada.
