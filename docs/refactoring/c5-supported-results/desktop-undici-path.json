@@ -1,0 +1,189 @@
+[
+  {
+    "name": "undici",
+    "version": "6.27.0",
+    "location": "node_modules/undici",
+    "isWorkspace": false,
+    "dependents": [
+      {
+        "type": "prod",
+        "name": "undici",
+        "spec": "^6.25.0",
+        "from": {
+          "name": "node-gyp",
+          "version": "12.4.0",
+          "location": "node_modules/node-gyp",
+          "isWorkspace": false,
+          "dependents": [
+            {
+              "type": "prod",
+              "name": "node-gyp",
+              "spec": "^12.2.0",
+              "from": {
+                "name": "@electron/rebuild",
+                "version": "4.2.0",
+                "location": "node_modules/@electron/rebuild",
+                "isWorkspace": false,
+                "dependents": [
+                  {
+                    "type": "prod",
+                    "name": "@electron/rebuild",
+                    "spec": "^4.0.4",
+                    "from": {
+                      "name": "app-builder-lib",
+                      "version": "26.15.3",
+                      "location": "node_modules/app-builder-lib",
+                      "isWorkspace": false,
+                      "dependents": [
+                        {
+                          "type": "prod",
+                          "name": "app-builder-lib",
+                          "spec": "26.15.3",
+                          "from": {
+                            "name": "dmg-builder",
+                            "version": "26.15.3",
+                            "location": "node_modules/dmg-builder",
+                            "isWorkspace": false,
+                            "dependents": [
+                              {
+                                "type": "peer",
+                                "name": "dmg-builder",
+                                "spec": "26.15.3",
+                                "from": {
+                                  "name": "app-builder-lib",
+                                  "version": "26.15.3"
+                                }
+                              },
+                              {
+                                "type": "prod",
+                                "name": "dmg-builder",
+                                "spec": "26.15.3",
+                                "from": {
+                                  "name": "electron-builder",
+                                  "version": "26.15.3",
+                                  "location": "node_modules/electron-builder",
+                                  "isWorkspace": false,
+                                  "dependents": [
+                                    {
+                                      "type": "dev",
+                                      "name": "electron-builder",
+                                      "spec": "^26.15.3",
+                                      "from": {
+                                        "location": "/Users/mac/.local/share/opencode/worktree/eeddcb/velo-1666"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "prod",
+                          "name": "app-builder-lib",
+                          "spec": "26.15.3",
+                          "from": {
+                            "name": "electron-builder",
+                            "version": "26.15.3",
+                            "location": "node_modules/electron-builder",
+                            "isWorkspace": false,
+                            "dependents": [
+                              {
+                                "type": "dev",
+                                "name": "electron-builder",
+                                "spec": "^26.15.3",
+                                "from": {
+                                  "location": "/Users/mac/.local/share/opencode/worktree/eeddcb/velo-1666"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "prod",
+                          "name": "app-builder-lib",
+                          "spec": "26.15.3",
+                          "from": {
+                            "name": "electron-builder-squirrel-windows",
+                            "version": "26.15.3",
+                            "location": "node_modules/electron-builder-squirrel-windows",
+                            "isWorkspace": false,
+                            "dependents": [
+                              {
+                                "type": "peer",
+                                "name": "electron-builder-squirrel-windows",
+                                "spec": "26.15.3",
+                                "from": {
+                                  "name": "app-builder-lib",
+                                  "version": "26.15.3"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "dev": true,
+    "optional": false,
+    "devOptional": true,
+    "peer": false,
+    "bundled": false,
+    "overridden": false
+  },
+  {
+    "name": "undici",
+    "version": "7.30.2",
+    "location": "node_modules/@electron/get/node_modules/undici",
+    "isWorkspace": false,
+    "dependents": [
+      {
+        "type": "optional",
+        "name": "undici",
+        "spec": "^7.24.4",
+        "from": {
+          "name": "@electron/get",
+          "version": "5.1.0",
+          "location": "node_modules/@electron/get",
+          "isWorkspace": false,
+          "dependents": [
+            {
+              "type": "prod",
+              "name": "@electron/get",
+              "spec": "^5.0.0",
+              "from": {
+                "name": "electron",
+                "version": "43.8.13",
+                "location": "node_modules/electron",
+                "isWorkspace": false,
+                "dependents": [
+                  {
+                    "type": "dev",
+                    "name": "electron",
+                    "spec": "43.8.13",
+                    "from": {
+                      "location": "/Users/mac/.local/share/opencode/worktree/eeddcb/velo-1666"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "dev": true,
+    "optional": true,
+    "devOptional": true,
+    "peer": false,
+    "bundled": false,
+    "overridden": false
+  }
+]

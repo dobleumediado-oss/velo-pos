@@ -1,0 +1,23 @@
+
+> velo-pos@1.66.6 test:c5-startup
+> node scripts/run-electron-node.js scripts/test-c5-startup.cjs
+
+[MIGRATION] Aplicando vsynthetic-1: First
+[MIGRATION] ✓ vsynthetic-1 aplicada
+[MIGRATION] Aplicando vsynthetic-2: Failure
+[MIGRATION] ✗ Error en vsynthetic-2: Synthetic injected failure
+[MIGRATION] Transacción revertida; arranque detenido
+PASS fallo de migración propaga estado y causa
+PASS rollback no registra versión fallida ni confirma escrituras parciales
+[MIGRATION] Aplicando vsynthetic-2: Failure
+[MIGRATION] ✓ vsynthetic-2 aplicada
+[MIGRATION] Aplicando vsynthetic-3: Last
+[MIGRATION] ✓ vsynthetic-3 aplicada
+[MIGRATION] 2 migración(es) aplicada(s)
+[MIGRATION] Base de datos actualizada
+PASS reintento conserva la aplicada y ejecuta solo pendientes
+[MIGRATION] ✗ Error en v1.0.0: Synthetic migration marker failure
+[MIGRATION] Transacción revertida; arranque detenido
+PASS initVersioning no avanza app_version ni anuncia listo si falla un registro
+PASS rama de error solicita salida 1; headless sin diálogo
+C5 arranque: 5 escenarios aprobados; SQLite temporal sintético

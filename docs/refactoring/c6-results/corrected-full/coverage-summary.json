@@ -1,0 +1,291 @@
+{
+  "method": "Native NODE_V8_COVERAGE; union of observed function ranges",
+  "limitations": "Only loaded/instrumented scripts; no source-map line or branch coverage; unloaded files excluded. Not total application coverage.",
+  "files": [
+    {
+      "file": "src/main/pdf-document.js",
+      "observedFunctions": 14,
+      "executedFunctions": 1
+    },
+    {
+      "file": "src/main/ipc-bridge.js",
+      "observedFunctions": 32,
+      "executedFunctions": 20
+    },
+    {
+      "file": "src/main/net-client.js",
+      "observedFunctions": 11,
+      "executedFunctions": 6
+    },
+    {
+      "file": "src/main/connection.js",
+      "observedFunctions": 9,
+      "executedFunctions": 7
+    },
+    {
+      "file": "lib/cloud-cutover-freeze.js",
+      "observedFunctions": 16,
+      "executedFunctions": 4
+    },
+    {
+      "file": "src/main/ipc-security.js",
+      "observedFunctions": 11,
+      "executedFunctions": 10
+    },
+    {
+      "file": "src/main/ipc-policy.js",
+      "observedFunctions": 10,
+      "executedFunctions": 9
+    },
+    {
+      "file": "versioning.js",
+      "observedFunctions": 171,
+      "executedFunctions": 160
+    },
+    {
+      "file": "src/main/salespeople-repo.js",
+      "observedFunctions": 51,
+      "executedFunctions": 6
+    },
+    {
+      "file": "lib/money.js",
+      "observedFunctions": 2,
+      "executedFunctions": 2
+    },
+    {
+      "file": "lib/dates.js",
+      "observedFunctions": 3,
+      "executedFunctions": 3
+    },
+    {
+      "file": "src/js/business-dates.js",
+      "observedFunctions": 12,
+      "executedFunctions": 12
+    },
+    {
+      "file": "src/main/checkout-orders-repo.js",
+      "observedFunctions": 13,
+      "executedFunctions": 3
+    },
+    {
+      "file": "src/main/sale-corrections-repo.js",
+      "observedFunctions": 46,
+      "executedFunctions": 12
+    },
+    {
+      "file": "lib/pending-invoices.js",
+      "observedFunctions": 6,
+      "executedFunctions": 3
+    },
+    {
+      "file": "lib/cash-session-totals.js",
+      "observedFunctions": 3,
+      "executedFunctions": 2
+    },
+    {
+      "file": "lib/ncf-sequences.js",
+      "observedFunctions": 21,
+      "executedFunctions": 7
+    },
+    {
+      "file": "src/main/console-authority.js",
+      "observedFunctions": 6,
+      "executedFunctions": 6
+    },
+    {
+      "file": "lib/support-access.js",
+      "observedFunctions": 3,
+      "executedFunctions": 3
+    },
+    {
+      "file": "src/main/net-server.js",
+      "observedFunctions": 16,
+      "executedFunctions": 10
+    },
+    {
+      "file": "lib/network-addresses.js",
+      "observedFunctions": 6,
+      "executedFunctions": 1
+    },
+    {
+      "file": "lib/url-safe.js",
+      "observedFunctions": 4,
+      "executedFunctions": 4
+    },
+    {
+      "file": "lib/portal-public-check.js",
+      "observedFunctions": 9,
+      "executedFunctions": 6
+    },
+    {
+      "file": "lib/whatsapp-url.js",
+      "observedFunctions": 3,
+      "executedFunctions": 3
+    },
+    {
+      "file": "lib/customer-phone.js",
+      "observedFunctions": 3,
+      "executedFunctions": 3
+    },
+    {
+      "file": "src/js/input-normalization.js",
+      "observedFunctions": 29,
+      "executedFunctions": 19
+    },
+    {
+      "file": "database.js",
+      "observedFunctions": 442,
+      "executedFunctions": 140
+    },
+    {
+      "file": "lib/text-normalize.js",
+      "observedFunctions": 3,
+      "executedFunctions": 1
+    },
+    {
+      "file": "lib/desktop-ecf.js",
+      "observedFunctions": 6,
+      "executedFunctions": 1
+    },
+    {
+      "file": "src/js/offer-allocation.js",
+      "observedFunctions": 26,
+      "executedFunctions": 13
+    },
+    {
+      "file": "lib/user-operational-permissions.js",
+      "observedFunctions": 12,
+      "executedFunctions": 12
+    },
+    {
+      "file": "src/main/repos/fixed-assets-repo.js",
+      "observedFunctions": 14,
+      "executedFunctions": 2
+    },
+    {
+      "file": "src/main/repos/conduce-repo.js",
+      "observedFunctions": 18,
+      "executedFunctions": 2
+    },
+    {
+      "file": "src/main/repos/crm-repo.js",
+      "observedFunctions": 19,
+      "executedFunctions": 2
+    },
+    {
+      "file": "src/main/repos/deliveries-repo.js",
+      "observedFunctions": 9,
+      "executedFunctions": 4
+    },
+    {
+      "file": "src/main/repos/settings-repo.js",
+      "observedFunctions": 6,
+      "executedFunctions": 6
+    },
+    {
+      "file": "src/main/repos/suppliers-repo.js",
+      "observedFunctions": 7,
+      "executedFunctions": 7
+    },
+    {
+      "file": "src/main/repos/maintenance-repo.js",
+      "observedFunctions": 9,
+      "executedFunctions": 8
+    },
+    {
+      "file": "src/main/repos/vehicles-repo.js",
+      "observedFunctions": 9,
+      "executedFunctions": 8
+    },
+    {
+      "file": "src/main/repos/reports-repo.js",
+      "observedFunctions": 12,
+      "executedFunctions": 12
+    },
+    {
+      "file": "src/main/repos/bank-recon-repo.js",
+      "observedFunctions": 28,
+      "executedFunctions": 28
+    },
+    {
+      "file": "src/main/repos/product-catalog-read-repo.js",
+      "observedFunctions": 7,
+      "executedFunctions": 7
+    },
+    {
+      "file": "src/main/repos/customer-read-repo.js",
+      "observedFunctions": 10,
+      "executedFunctions": 6
+    },
+    {
+      "file": "src/main/database-context.js",
+      "observedFunctions": 9,
+      "executedFunctions": 7
+    },
+    {
+      "file": "lib/walk-in-credit.js",
+      "observedFunctions": 4,
+      "executedFunctions": 4
+    },
+    {
+      "file": "lib/inventory-count.js",
+      "observedFunctions": 13,
+      "executedFunctions": 2
+    },
+    {
+      "file": "lib/consignment-physical.js",
+      "observedFunctions": 9,
+      "executedFunctions": 2
+    },
+    {
+      "file": "src/js/module-access.js",
+      "observedFunctions": 10,
+      "executedFunctions": 7
+    },
+    {
+      "file": "lib/login-rate-limit.js",
+      "observedFunctions": 5,
+      "executedFunctions": 5
+    },
+    {
+      "file": "src/main/ipc/handlers/banking.js",
+      "observedFunctions": 19,
+      "executedFunctions": 15
+    },
+    {
+      "file": "src/main/ipc/handlers/catalog-read.js",
+      "observedFunctions": 11,
+      "executedFunctions": 11
+    },
+    {
+      "file": "src/main/ipc/handlers/reports.js",
+      "observedFunctions": 9,
+      "executedFunctions": 9
+    },
+    {
+      "file": "src/main/ipc/handlers/crm.js",
+      "observedFunctions": 14,
+      "executedFunctions": 14
+    },
+    {
+      "file": "src/main/ipc/handlers/suppliers.js",
+      "observedFunctions": 6,
+      "executedFunctions": 6
+    },
+    {
+      "file": "src/main/ipc/handlers/branches.js",
+      "observedFunctions": 6,
+      "executedFunctions": 6
+    },
+    {
+      "file": "src/main/ipc/handlers/vehicles.js",
+      "observedFunctions": 7,
+      "executedFunctions": 7
+    },
+    {
+      "file": "src/main/ipc/handlers/techDescriptions.js",
+      "observedFunctions": 5,
+      "executedFunctions": 5
+    }
+  ]
+}

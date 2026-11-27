@@ -1,0 +1,31 @@
+--- a/desktop/package.json
++++ b/desktop/package.json
+@@ -135,7 +135,7 @@
+     "qrcode-generator": "^1.5.2"
+   },
+   "devDependencies": {
+-    "electron": "^41.7.1",
++    "electron": "42.11.16",
+     "electron-builder": "^26.15.3",
+     "jsbarcode": "^3.12.3"
+   },
+--- a/cloud/apps/bridge/package.json
++++ b/cloud/apps/bridge/package.json
+@@ -2,7 +2,7 @@
+   "name": "@velo/bridge",
+   "version": "0.6.1",
+   "private": true,
+-  "description": "VELO Bridge para impresión local de VELO Cloud",
++  "description": "VELO Bridge para impresi\u00f3n local de VELO Cloud",
+   "author": "VELO SUITE",
+   "main": "main.cjs",
+   "scripts": {
+@@ -11,7 +11,7 @@
+     "build:win": "electron-builder --win nsis --x64"
+   },
+   "devDependencies": {
+-    "electron": "41.7.1",
++    "electron": "42.11.16",
+     "electron-builder": "^26.15.3"
+   },
+   "build": {

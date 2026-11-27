@@ -1,0 +1,19 @@
+
+> velo-pos@1.66.6 test:pos-modules
+> node scripts/test-pos-modules.js
+
+POS según index.html:2011
+  documents: posDocumentState,
+             ^
+
+ReferenceError: posDocumentState is not defined
+    at POS según index.html:2011:14
+    at Script.runInContext (node:vm:149:12)
+    at Object.runInContext (node:vm:301:6)
+    at run (/Users/mac/.local/share/opencode/worktree/eeddcb/velo-1666/scripts/test-pos-modules.js:23:6)
+    at Object.<anonymous> (/Users/mac/.local/share/opencode/worktree/eeddcb/velo-1666/scripts/test-pos-modules.js:84:1)
+    at Module._compile (node:internal/modules/cjs/loader:1554:14)
+    at Object..js (node:internal/modules/cjs/loader:1706:10)
+    at Module.load (node:internal/modules/cjs/loader:1289:32)
+    at Function._load (node:internal/modules/cjs/loader:1108:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:322:14)

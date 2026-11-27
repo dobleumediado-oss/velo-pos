@@ -1,0 +1,12 @@
+[
+  {
+    "path": "node_modules/electron-updater",
+    "before": "6.8.3",
+    "after": "6.8.11"
+  },
+  {
+    "path": "node_modules/electron-updater/node_modules/builder-util-runtime",
+    "before": "9.5.1",
+    "after": null
+  }
+]

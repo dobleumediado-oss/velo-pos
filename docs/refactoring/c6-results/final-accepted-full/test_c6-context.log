@@ -1,0 +1,93 @@
+
+> velo-pos@1.66.6 test:c6-context
+> node scripts/run-electron-node.js scripts/test-c6-context.js
+
+[MIGRATE] deliveries.customer_name agregada
+[DB] Columna ecf_status agregada a sales
+[DB] Columna ecf_qr agregada a sales
+[DB] Columna ecf_pdf agregada a sales
+[DB] Columna ecf_sent_at agregada a sales
+[MIGRATE v2] sales.numero_factura agregada
+[MIGRATE v2] sales.numero_factura_fmt agregada
+[MIGRATE v2] sales.old_id_factura agregada
+[MIGRATE v2] sales.import_source agregada
+[MIGRATE v2] payments.numero_recibo agregada
+[MIGRATE v2] payments.old_id_pago_detalle agregada
+[MIGRATE v2] payments.import_source agregada
+[MIGRATE v2] customers.old_id_cliente agregada
+[MIGRATE v2] customers.import_source agregada
+[BACKUP] Respaldo previo a correcciones de factura: velo_pre_sale_corrections_2026-11-27T18-41-13-527Z.db
+[BACKUP] Respaldo previo a corrección de productos: velo_pre_product_corrections_2026-11-27T18-41-13-532Z.db
+[DB] Insertando datos iniciales...
+[GASTOS] Categorías y config inicializadas
+[INIT] Tipos de mantenimiento inicializados
+[DB] Super Admin inicializado (contraseña derivada del hardware).
+[DB] Sistema listo para usar.
+[DB] Iniciada en: /var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-c6-context-Z0Dyjd/a/velo.db
+[MIGRATE] deliveries.customer_name agregada
+[DB] Columna ecf_status agregada a sales
+[DB] Columna ecf_qr agregada a sales
+[DB] Columna ecf_pdf agregada a sales
+[DB] Columna ecf_sent_at agregada a sales
+[MIGRATE v2] sales.numero_factura agregada
+[MIGRATE v2] sales.numero_factura_fmt agregada
+[MIGRATE v2] sales.old_id_factura agregada
+[MIGRATE v2] sales.import_source agregada
+[MIGRATE v2] payments.numero_recibo agregada
+[MIGRATE v2] payments.old_id_pago_detalle agregada
+[MIGRATE v2] payments.import_source agregada
+[MIGRATE v2] customers.old_id_cliente agregada
+[MIGRATE v2] customers.import_source agregada
+[BACKUP] Respaldo previo a correcciones de factura: velo_pre_sale_corrections_2026-11-27T18-41-14-607Z.db
+[BACKUP] Respaldo previo a corrección de productos: velo_pre_product_corrections_2026-11-27T18-41-14-615Z.db
+[DB] Insertando datos iniciales...
+[GASTOS] Categorías y config inicializadas
+[INIT] Tipos de mantenimiento inicializados
+[DB] Super Admin inicializado (contraseña derivada del hardware).
+[DB] Sistema listo para usar.
+[DB] Iniciada en: /var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-c6-context-Z0Dyjd/detached/velo.db
+[MIGRATE] deliveries.customer_name agregada
+[DB] Columna ecf_status agregada a sales
+[DB] Columna ecf_qr agregada a sales
+[DB] Columna ecf_pdf agregada a sales
+[DB] Columna ecf_sent_at agregada a sales
+[MIGRATE v2] sales.numero_factura agregada
+[MIGRATE v2] sales.numero_factura_fmt agregada
+[MIGRATE v2] sales.old_id_factura agregada
+[MIGRATE v2] sales.import_source agregada
+[MIGRATE v2] payments.numero_recibo agregada
+[MIGRATE v2] payments.old_id_pago_detalle agregada
+[MIGRATE v2] payments.import_source agregada
+[MIGRATE v2] customers.old_id_cliente agregada
+[MIGRATE v2] customers.import_source agregada
+[BACKUP] Respaldo previo a correcciones de factura: velo_pre_sale_corrections_2026-11-27T18-41-15-751Z.db
+[BACKUP] Respaldo previo a corrección de productos: velo_pre_product_corrections_2026-11-27T18-41-15-757Z.db
+[DB] Insertando datos iniciales...
+[GASTOS] Categorías y config inicializadas
+[INIT] Tipos de mantenimiento inicializados
+[DB] Super Admin inicializado (contraseña derivada del hardware).
+[DB] Sistema listo para usar.
+[DB] Iniciada en: /var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-c6-context-Z0Dyjd/nested/velo.db
+[MIGRATE] deliveries.customer_name agregada
+[DB] Columna ecf_status agregada a sales
+[DB] Columna ecf_qr agregada a sales
+[DB] Columna ecf_pdf agregada a sales
+[DB] Columna ecf_sent_at agregada a sales
+[MIGRATE v2] sales.numero_factura agregada
+[MIGRATE v2] sales.numero_factura_fmt agregada
+[MIGRATE v2] sales.old_id_factura agregada
+[MIGRATE v2] sales.import_source agregada
+[MIGRATE v2] payments.numero_recibo agregada
+[MIGRATE v2] payments.old_id_pago_detalle agregada
+[MIGRATE v2] payments.import_source agregada
+[MIGRATE v2] customers.old_id_cliente agregada
+[MIGRATE v2] customers.import_source agregada
+[BACKUP] Respaldo previo a correcciones de factura: velo_pre_sale_corrections_2026-11-27T18-41-16-924Z.db
+[BACKUP] Respaldo previo a corrección de productos: velo_pre_product_corrections_2026-11-27T18-41-16-928Z.db
+[DB] Insertando datos iniciales...
+[GASTOS] Categorías y config inicializadas
+[INIT] Tipos de mantenimiento inicializados
+[DB] Super Admin inicializado (contraseña derivada del hardware).
+[DB] Sistema listo para usar.
+[DB] Iniciada en: /var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-c6-context-Z0Dyjd/b/velo.db
+PASS C6 contexto: caracterización clientes, negocio/detached/reentrada/rollback y UoW/puertos fijados (después)

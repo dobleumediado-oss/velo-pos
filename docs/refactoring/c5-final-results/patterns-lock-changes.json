@@ -1,0 +1,7 @@
+[
+  {
+    "path": "node_modules/glob/node_modules/brace-expansion",
+    "before": "1.1.16",
+    "after": "1.1.22"
+  }
+]

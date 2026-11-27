@@ -1,0 +1,22 @@
+{
+  "scanner": {
+    "originalBlockLines": 81,
+    "newModuleLines": 82,
+    "unchangedSubstantiveLinesIgnoringIndent": 32
+  },
+  "drafts": {
+    "originalBlockLines": 108,
+    "newModuleLines": 110,
+    "unchangedSubstantiveLinesIgnoringIndent": 71
+  },
+  "query": {
+    "originalBlockLines": 57,
+    "newModuleLines": 29,
+    "unchangedSubstantiveLinesIgnoringIndent": 0
+  },
+  "cloud": {
+    "originalBlockLines": 9,
+    "newModuleLines": 24,
+    "unchangedSubstantiveLinesIgnoringIndent": 4
+  }
+}

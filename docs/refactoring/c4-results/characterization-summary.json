@@ -1,0 +1,7 @@
+{
+  "scenarios": 24,
+  "fixtureSHA256": "e3c2e19ab77abe8b6b10fd08eff8422a3bbdc2a113dc10ac20713ace5178fab6",
+  "recordedAgainst": "C3 received source, after harness correction, before product extraction",
+  "afterExtraction": "same hashes PASS",
+  "limitations": "Synthetic collaborators/VM; not complete browser/Electron user flows"
+}

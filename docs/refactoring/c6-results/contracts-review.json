@@ -1,0 +1,17 @@
+{
+  "cloudPayloadsUnchanged": [
+    "complete",
+    "prepareCheckout",
+    "saveQuote",
+    "holdTicket",
+    "saveClosingDraft"
+  ],
+  "clearDocumentSetterContractUnchanged": true,
+  "desktopFinalizarVentaUnchanged": true,
+  "ownDiffWhitespace": "PASS both worktrees",
+  "sourceSecretSignatureScan": {
+    "files": 32,
+    "flagged": 0,
+    "limitation": "Firmas concretas, no auditoría universal de secretos o datos."
+  }
+}

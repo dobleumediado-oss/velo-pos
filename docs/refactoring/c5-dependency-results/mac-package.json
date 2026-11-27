@@ -1,0 +1,35 @@
+{
+  "code": 0,
+  "seconds": 71.488,
+  "platform": "macOS x64",
+  "electron": "42.11.16",
+  "publish": "never",
+  "signed": false,
+  "output": "/private/tmp/velo-c5-resume-u1rbt831/mac-package",
+  "artifacts": [
+    {
+      "name": "Velo POS-1.66.6-mac.zip.blockmap",
+      "bytes": 144789
+    },
+    {
+      "name": "latest-mac.yml",
+      "bytes": 494
+    },
+    {
+      "name": "builder-debug.yml",
+      "bytes": 1582
+    },
+    {
+      "name": "Velo POS-1.66.6-mac.zip",
+      "bytes": 137231574
+    },
+    {
+      "name": "Velo POS-1.66.6.dmg.blockmap",
+      "bytes": 146721
+    },
+    {
+      "name": "Velo POS-1.66.6.dmg",
+      "bytes": 139059445
+    }
+  ]
+}

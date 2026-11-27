@@ -1,0 +1,11 @@
+
+> velo-pos@1.66.6 rebuild
+> electron-builder install-app-deps
+
+  • electron-builder  version=26.15.3
+  • loaded configuration  file=package.json ("build" field)
+  • executing @electron/rebuild  electronVersion=43.8.13 arch=x64 buildFromSource=false workspaceRoot=/Users/mac/.local/share/opencode/worktree/eeddcb/velo-1666 projectDir=./ appDir=./
+  • installing native dependencies  arch=x64
+  • preparing       moduleName=better-sqlite3 arch=x64
+  • finished        moduleName=better-sqlite3 arch=x64
+  • completed installing native dependencies

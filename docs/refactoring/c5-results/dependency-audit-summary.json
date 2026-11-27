@@ -1,0 +1,1331 @@
+{
+  "desktop": {
+    "kind": "desktop",
+    "exitCode": 1,
+    "seconds": 3.92,
+    "metadata": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 6,
+        "high": 9,
+        "critical": 0,
+        "total": 15
+      },
+      "dependencies": {
+        "prod": 137,
+        "dev": 275,
+        "optional": 25,
+        "peer": 11,
+        "peerOptional": 0,
+        "total": 411
+      }
+    },
+    "error": null,
+    "entries": [
+      {
+        "name": "@electron/universal",
+        "severity": "moderate",
+        "direct": false,
+        "range": "1.5.0 || 2.0.0 - 3.0.3",
+        "nodes": [
+          "node_modules/@electron/universal"
+        ],
+        "fix": {
+          "name": "electron-builder",
+          "version": "24.13.3",
+          "isSemVerMajor": true
+        },
+        "via": [
+          "minimatch"
+        ]
+      },
+      {
+        "name": "@xmldom/xmldom",
+        "severity": "high",
+        "direct": false,
+        "range": "<=0.8.14",
+        "nodes": [
+          "node_modules/@xmldom/xmldom"
+        ],
+        "fix": true,
+        "via": [
+          {
+            "name": "@xmldom/xmldom",
+            "title": "xmldom: XML fragment injection via invalid EntityReference.nodeName during requireWellFormed serialization",
+            "url": "https://github.com/advisories/GHSA-6gmq-8vp8-gcm6",
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "name": "@xmldom/xmldom",
+            "title": "xmldom: Element name injection via createElement() bypasses requireWellFormed",
+            "url": "https://github.com/advisories/GHSA-w2rr-34g9-rvrj",
+            "range": ">=0.7.0 <=0.8.13"
+          },
+          {
+            "name": "@xmldom/xmldom",
+            "title": "xmldom: Attribute name injection via setAttribute() bypasses requireWellFormed",
+            "url": "https://github.com/advisories/GHSA-4w3w-2rp5-g8jm",
+            "range": ">=0.7.0 <=0.8.13"
+          },
+          {
+            "name": "@xmldom/xmldom",
+            "title": "xmldom: Processing Instruction Target Injection Bypasses requireWellFormed",
+            "url": "https://github.com/advisories/GHSA-c7q8-3ch8-vqpv",
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "name": "@xmldom/xmldom",
+            "title": "xmldom: DocType `name` Injection Bypasses requireWellFormed",
+            "url": "https://github.com/advisories/GHSA-27p8-2357-5qqv",
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "name": "@xmldom/xmldom",
+            "title": "xmldom: Parser silently accepts a not-well-formed end tag whose name is followed by a line break and trailing content",
+            "url": "https://github.com/advisories/GHSA-6h8r-xr42-gp59",
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "name": "@xmldom/xmldom",
+            "title": "xmldom: Quadratic-time attribute deduplication",
+            "url": "https://github.com/advisories/GHSA-8344-3jmq-59r6",
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "name": "@xmldom/xmldom",
+            "title": "xmldom: End-tag Whitespace-Trim Regex ReDoS \u2014 quadratic backtracking in the 0.8.x end-tag parser",
+            "url": "https://github.com/advisories/GHSA-x4fp-j954-r2f4",
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "name": "@xmldom/xmldom",
+            "title": "xmldom: Quadratic-memory consumption",
+            "url": "https://github.com/advisories/GHSA-965w-775f-mr7g",
+            "range": ">=0.7.0 <=0.8.14"
+          },
+          {
+            "name": "@xmldom/xmldom",
+            "title": "xmldom: Quadratic-time parsing via the malformed-input recovery path \u2014 `parseElementStartPart` re-scan and `normalize()` adjacent-text merge",
+            "url": "https://github.com/advisories/GHSA-93r5-fhx6-vmg9",
+            "range": ">=0.7.0 <=0.8.14"
+          }
+        ]
+      },
+      {
+        "name": "app-builder-lib",
+        "severity": "moderate",
+        "direct": false,
+        "range": ">=24.13.4-alpha.0",
+        "nodes": [
+          "node_modules/app-builder-lib"
+        ],
+        "fix": {
+          "name": "electron-builder",
+          "version": "24.13.3",
+          "isSemVerMajor": true
+        },
+        "via": [
+          "@electron/universal",
+          "dmg-builder",
+          "electron-builder-squirrel-windows",
+          "minimatch"
+        ]
+      },
+      {
+        "name": "brace-expansion",
+        "severity": "high",
+        "direct": false,
+        "range": "<=1.1.20 || 2.0.0 - 2.1.6 || 4.0.0 - 5.0.11",
+        "nodes": [
+          "node_modules/@electron/asar/node_modules/brace-expansion",
+          "node_modules/@electron/universal/node_modules/brace-expansion",
+          "node_modules/brace-expansion",
+          "node_modules/dir-compare/node_modules/brace-expansion",
+          "node_modules/filelist/node_modules/brace-expansion",
+          "node_modules/glob/node_modules/brace-expansion",
+          "node_modules/readdir-glob/node_modules/brace-expansion"
+        ],
+        "fix": true,
+        "via": [
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via unbounded expansion length causing an out-of-memory process crash",
+            "url": "https://github.com/advisories/GHSA-mh99-v99m-4gvg",
+            "range": "<1.1.17"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via unbounded expansion length causing an out-of-memory process crash",
+            "url": "https://github.com/advisories/GHSA-mh99-v99m-4gvg",
+            "range": ">=2.0.0 <2.1.3"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via unbounded intermediate arrays, bypassing the CVE-2026-14257 mitigation",
+            "url": "https://github.com/advisories/GHSA-rgw5-rvv9-x895",
+            "range": ">=4.0.0 <5.0.9"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via unbounded intermediate arrays, bypassing the CVE-2026-14257 mitigation",
+            "url": "https://github.com/advisories/GHSA-rgw5-rvv9-x895",
+            "range": ">=2.0.0 <2.1.4"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via unbounded intermediate arrays, bypassing the CVE-2026-14257 mitigation",
+            "url": "https://github.com/advisories/GHSA-rgw5-rvv9-x895",
+            "range": "<1.1.18"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: Quadratic-time expansion of the `{a},b}` rewrite causes CPU denial of service",
+            "url": "https://github.com/advisories/GHSA-q2hr-2g5m-vwhr",
+            "range": "<1.1.21"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: Quadratic-time expansion of the `{a},b}` rewrite causes CPU denial of service",
+            "url": "https://github.com/advisories/GHSA-q2hr-2g5m-vwhr",
+            "range": ">=2.0.0 <2.1.7"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: Quadratic-time expansion of the `{a},b}` rewrite causes CPU denial of service",
+            "url": "https://github.com/advisories/GHSA-q2hr-2g5m-vwhr",
+            "range": ">=4.0.0 <5.0.12"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via uncontrolled recursion on nested brace groups causing stack exhaustion",
+            "url": "https://github.com/advisories/GHSA-qhr7-859c-m2p7",
+            "range": "<1.1.20"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via uncontrolled recursion on nested brace groups causing stack exhaustion",
+            "url": "https://github.com/advisories/GHSA-qhr7-859c-m2p7",
+            "range": ">=2.0.0 <2.1.6"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via uncontrolled recursion on nested brace groups causing stack exhaustion",
+            "url": "https://github.com/advisories/GHSA-qhr7-859c-m2p7",
+            "range": ">=4.0.0 <5.0.11"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via uncontrolled recursion in parseCommaParts causing stack exhaustion",
+            "url": "https://github.com/advisories/GHSA-6j4f-fj2g-mc7p",
+            "range": "<1.1.19"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via uncontrolled recursion in parseCommaParts causing stack exhaustion",
+            "url": "https://github.com/advisories/GHSA-6j4f-fj2g-mc7p",
+            "range": ">=2.0.0 <2.1.5"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via uncontrolled recursion in parseCommaParts causing stack exhaustion",
+            "url": "https://github.com/advisories/GHSA-6j4f-fj2g-mc7p",
+            "range": ">=4.0.0 <5.0.10"
+          }
+        ]
+      },
+      {
+        "name": "builder-util-runtime",
+        "severity": "high",
+        "direct": false,
+        "range": "<9.7.0",
+        "nodes": [
+          "node_modules/electron-updater/node_modules/builder-util-runtime"
+        ],
+        "fix": true,
+        "via": [
+          {
+            "name": "builder-util-runtime",
+            "title": "electron-updater: Cross-origin redirect leaks `PRIVATE-TOKEN` and mixed-case `Authorization` credentials in `builder-util-runtime`",
+            "url": "https://github.com/advisories/GHSA-p2f4-r6v6-j797",
+            "range": "<9.7.0"
+          }
+        ]
+      },
+      {
+        "name": "dmg-builder",
+        "severity": "moderate",
+        "direct": false,
+        "range": ">=24.13.4-alpha.0",
+        "nodes": [
+          "node_modules/dmg-builder"
+        ],
+        "fix": {
+          "name": "electron-builder",
+          "version": "24.13.3",
+          "isSemVerMajor": true
+        },
+        "via": [
+          "app-builder-lib"
+        ]
+      },
+      {
+        "name": "electron",
+        "severity": "high",
+        "direct": true,
+        "range": "<=42.11.15 || 43.0.0-alpha.1 - 43.0.0-beta.8",
+        "nodes": [
+          "node_modules/electron"
+        ],
+        "fix": true,
+        "via": [
+          {
+            "name": "electron",
+            "title": "Electron: ProtocolResponse.url reuses the default session cache instead of the registering session",
+            "url": "https://github.com/advisories/GHSA-r4w5-6pfg-jxp5",
+            "range": ">=41.0.0-alpha.1 <41.9.1"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Sandboxed iframe can bypass the allow-popups restriction via the OpenURL navigation path",
+            "url": "https://github.com/advisories/GHSA-9f4c-93c8-jc8g",
+            "range": ">=40.0.0-alpha.1 <41.10.3"
+          },
+          {
+            "name": "electron",
+            "title": "Electron drops inherited HTML sandbox restrictions for popups opened through OpenURLFromTab",
+            "url": "https://github.com/advisories/GHSA-hq2x-r82h-9wj4",
+            "range": "<41.10.4"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Windows opened from a sandboxed top-level document do not inherit its sandbox restrictions",
+            "url": "https://github.com/advisories/GHSA-gr2m-v5gq-v685",
+            "range": "<41.10.6"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: File and HTTP protocol handlers allow cross-origin reads without corsEnabled",
+            "url": "https://github.com/advisories/GHSA-j84w-jfhq-vhvj",
+            "range": "<41.10.6"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Local race condition in Squirrel.Mac update installation on macOS",
+            "url": "https://github.com/advisories/GHSA-vv43-5jgx-7qv8",
+            "range": ">=40.0.0-alpha.1 <41.10.5"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: <webview> can enable Node.js integration in Web Workers despite embedder restrictions",
+            "url": "https://github.com/advisories/GHSA-9qh4-3jw8-366w",
+            "range": "<41.10.6"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: HID and USB permission checks can be attributed to the wrong origin",
+            "url": "https://github.com/advisories/GHSA-fw47-9c62-h3vw",
+            "range": "<42.11.3"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: SameSite cookie restrictions are not applied to windows opened from links",
+            "url": "https://github.com/advisories/GHSA-2p8c-gr87-2676",
+            "range": "<42.11.3"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Pointer lock permission requests can be attributed to the wrong frame",
+            "url": "https://github.com/advisories/GHSA-x562-297c-g43g",
+            "range": "<42.11.9"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Extension tabs.query returns tab URLs and titles without the tabs permission",
+            "url": "https://github.com/advisories/GHSA-98mx-cjp9-gchm",
+            "range": "<42.11.1"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Frame subscription trusts GPU-supplied frame geometry",
+            "url": "https://github.com/advisories/GHSA-3qxv-5xgr-q7w9",
+            "range": "<42.11.6"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Off-screen rendering on macOS trusts GPU-supplied frame geometry",
+            "url": "https://github.com/advisories/GHSA-h3v5-h239-pg29",
+            "range": "<42.11.6"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: openExternal permission requests can be attributed to the wrong origin",
+            "url": "https://github.com/advisories/GHSA-997q-gvvc-jwmx",
+            "range": "<42.11.3"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Mitigation for compromised eMudhra intermediate certificates",
+            "url": "https://github.com/advisories/GHSA-jr5w-w6x2-84p9",
+            "range": "<42.11.16"
+          },
+          "extract-zip"
+        ]
+      },
+      {
+        "name": "electron-builder",
+        "severity": "moderate",
+        "direct": true,
+        "range": "19.25.0 || >=24.13.4-alpha.0",
+        "nodes": [
+          "node_modules/electron-builder"
+        ],
+        "fix": {
+          "name": "electron-builder",
+          "version": "24.13.3",
+          "isSemVerMajor": true
+        },
+        "via": [
+          "app-builder-lib",
+          "dmg-builder"
+        ]
+      },
+      {
+        "name": "electron-builder-squirrel-windows",
+        "severity": "moderate",
+        "direct": false,
+        "range": ">=24.13.4-alpha.0",
+        "nodes": [
+          "node_modules/electron-builder-squirrel-windows"
+        ],
+        "fix": true,
+        "via": [
+          "app-builder-lib"
+        ]
+      },
+      {
+        "name": "electron-updater",
+        "severity": "high",
+        "direct": true,
+        "range": "2.9.0 - 6.8.8",
+        "nodes": [
+          "node_modules/electron-updater"
+        ],
+        "fix": true,
+        "via": [
+          "builder-util-runtime"
+        ]
+      },
+      {
+        "name": "extract-zip",
+        "severity": "high",
+        "direct": false,
+        "range": "*",
+        "nodes": [
+          "node_modules/extract-zip"
+        ],
+        "fix": true,
+        "via": [
+          {
+            "name": "extract-zip",
+            "title": "extract-zip unvalidated symlink path traversal",
+            "url": "https://github.com/advisories/GHSA-jmr9-qjv8-65gv",
+            "range": "<=2.0.1"
+          },
+          {
+            "name": "extract-zip",
+            "title": "extract-zip allows arbitrary file writes through symlink archive entries",
+            "url": "https://github.com/advisories/GHSA-7pqw-9j4j-h8q3",
+            "range": "<=2.0.1"
+          }
+        ]
+      },
+      {
+        "name": "fast-uri",
+        "severity": "high",
+        "direct": false,
+        "range": "3.0.0 - 3.1.8",
+        "nodes": [
+          "node_modules/fast-uri"
+        ],
+        "fix": true,
+        "via": [
+          {
+            "name": "fast-uri",
+            "title": "fast-uri vulnerable to host confusion via backslash authority introducer",
+            "url": "https://github.com/advisories/GHSA-7p8r-x3mc-p8w7",
+            "range": ">=3.0.0 <3.1.5"
+          },
+          {
+            "name": "fast-uri",
+            "title": "fast-uri vulnerable to host confusion via skipped IDN canonicalization on scheme-relative references",
+            "url": "https://github.com/advisories/GHSA-5jgf-p345-68v8",
+            "range": ">=3.1.3 <3.1.6"
+          },
+          {
+            "name": "fast-uri",
+            "title": "fast-uri vulnerable to server-side request forgery via malformed IPv6 normalization",
+            "url": "https://github.com/advisories/GHSA-f65p-4m7j-42xc",
+            "range": ">=3.0.0 <3.1.6"
+          },
+          {
+            "name": "fast-uri",
+            "title": "fast-uri vulnerable to server-side request forgery via repeated hostname percent-decoding",
+            "url": "https://github.com/advisories/GHSA-fph4-wmhf-6fwf",
+            "range": ">=3.1.2 <3.1.6"
+          },
+          {
+            "name": "fast-uri",
+            "title": "fast-uri vulnerable to host confusion via percent-encoded scheme normalization",
+            "url": "https://github.com/advisories/GHSA-jqff-g426-hqxp",
+            "range": ">=3.0.0 <3.1.6"
+          },
+          {
+            "name": "fast-uri",
+            "title": "fast-uri vulnerable to authority injection via an unvalidated port in serialize",
+            "url": "https://github.com/advisories/GHSA-qw65-cvwx-89v3",
+            "range": ">=3.0.0 <3.1.7"
+          },
+          {
+            "name": "fast-uri",
+            "title": "fast-uri vulnerable to inconsistent host case normalization via percent-encoded octets",
+            "url": "https://github.com/advisories/GHSA-hrr3-gc8f-f4qj",
+            "range": ">=3.0.0 <3.1.8"
+          },
+          {
+            "name": "fast-uri",
+            "title": "fast-uri vulnerable to URI scheme spoofing via percent-encoded scheme decoding",
+            "url": "https://github.com/advisories/GHSA-w74x-v6f9-j3xg",
+            "range": ">=3.0.0 <3.1.9"
+          },
+          {
+            "name": "fast-uri",
+            "title": "fast-uri vulnerable to improper path equivalence in relative reference normalization",
+            "url": "https://github.com/advisories/GHSA-xhq7-xmqj-769h",
+            "range": ">=3.0.0 <3.1.9"
+          },
+          {
+            "name": "fast-uri",
+            "title": "fast-uri vulnerable to host confusion via unchecked WHATWG host canonicalization",
+            "url": "https://github.com/advisories/GHSA-wjr9-j795-jxcr",
+            "range": ">=3.1.3 <3.1.9"
+          },
+          {
+            "name": "fast-uri",
+            "title": "fast-uri vulnerable to scheme injection via an unescaped first-segment colon in suffix references",
+            "url": "https://github.com/advisories/GHSA-333x-w4r6-6crp",
+            "range": ">=3.0.0 <3.1.9"
+          }
+        ]
+      },
+      {
+        "name": "js-yaml",
+        "severity": "high",
+        "direct": false,
+        "range": "4.0.0 - 4.3.1",
+        "nodes": [
+          "node_modules/js-yaml"
+        ],
+        "fix": true,
+        "via": [
+          {
+            "name": "js-yaml",
+            "title": "JS-YAML: Quadratic CPU consumption in !!omap resolution (3.x and 4.x) \u2014 CVE-2026-59870 fix not backported",
+            "url": "https://github.com/advisories/GHSA-5p4m-2wfm-xmqj",
+            "range": ">=4.0.0 <4.3.1"
+          },
+          {
+            "name": "js-yaml",
+            "title": "js-yaml: maxTotalMergeKeys does not limit CPU use for empty merge sources",
+            "url": "https://github.com/advisories/GHSA-2883-xcg3-v3hh",
+            "range": ">=4.0.0 <4.3.2"
+          }
+        ]
+      },
+      {
+        "name": "minimatch",
+        "severity": "moderate",
+        "direct": false,
+        "range": "7.0.0 - 11.0.0",
+        "nodes": [
+          "node_modules/@electron/universal/node_modules/minimatch",
+          "node_modules/minimatch"
+        ],
+        "fix": {
+          "name": "electron-builder",
+          "version": "24.13.3",
+          "isSemVerMajor": true
+        },
+        "via": [
+          {
+            "name": "minimatch",
+            "title": "minimatch has potential denial of service via globparts amplification",
+            "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+            "range": ">=7.0.0 <11.0.1"
+          }
+        ]
+      },
+      {
+        "name": "undici",
+        "severity": "high",
+        "direct": false,
+        "range": "<=6.29.0",
+        "nodes": [
+          "node_modules/undici"
+        ],
+        "fix": true,
+        "via": [
+          {
+            "name": "undici",
+            "title": "undici vulnerable to downstream response desynchronization via retry interceptor",
+            "url": "https://github.com/advisories/GHSA-8xcm-r25x-g524",
+            "range": "<6.28.0"
+          },
+          {
+            "name": "undici",
+            "title": "undici vulnerable to CRLF Injection via blob-like body 'type' property",
+            "url": "https://github.com/advisories/GHSA-m8rv-5g2x-5cg5",
+            "range": "<6.28.0"
+          },
+          {
+            "name": "undici",
+            "title": "undici vulnerable to cookie attribute injection via unsanitized domain and unparsed setCookie fields",
+            "url": "https://github.com/advisories/GHSA-v3r7-h72x-cjcm",
+            "range": "<6.28.0"
+          },
+          {
+            "name": "undici",
+            "title": "undici vulnerable to Denial of Service via unhandled error in WebSocket permessage-deflate decompression",
+            "url": "https://github.com/advisories/GHSA-3wwx-pv8p-q78v",
+            "range": ">=6.25.0 <6.28.1"
+          },
+          {
+            "name": "undici",
+            "title": "undici vulnerable to downstream response splitting via retry interceptor",
+            "url": "https://github.com/advisories/GHSA-r53p-7pc4-xj5r",
+            "range": "<6.28.1"
+          },
+          {
+            "name": "undici",
+            "title": "undici vulnerable to Denial of Service via unrequested WebSocket subprotocol",
+            "url": "https://github.com/advisories/GHSA-rfgv-xxqx-mfg5",
+            "range": ">=6.7.0 <6.28.1"
+          },
+          {
+            "name": "undici",
+            "title": "undici vulnerable to Denial of Service via unbounded memory in the EventSource parser",
+            "url": "https://github.com/advisories/GHSA-4qv8-2p9j-2685",
+            "range": ">=6.5.0 <6.29.1"
+          },
+          {
+            "name": "undici",
+            "title": "undici vulnerable to Denial of Service via unhandled error on excessive content-encodings",
+            "url": "https://github.com/advisories/GHSA-xjj6-f33q-929c",
+            "range": ">=6.23.0 <6.29.1"
+          },
+          {
+            "name": "undici",
+            "title": "undici vulnerable to TLS certificate validation bypass via dropped tls options in Agent",
+            "url": "https://github.com/advisories/GHSA-2m5v-pch6-74hx",
+            "range": ">=4.0.0 <6.29.1"
+          },
+          {
+            "name": "undici",
+            "title": "undici vulnerable to Denial of Service via TLS 1.2 certificate-changing renegotiation",
+            "url": "https://github.com/advisories/GHSA-qrxm-fqhp-jwvm",
+            "range": ">=4.2.1 <6.29.1"
+          },
+          {
+            "name": "undici",
+            "title": "undici WebSocket client vulnerable to Denial of Service via unbounded automatic PONG buffering",
+            "url": "https://github.com/advisories/GHSA-9fm3-97px-rjf6",
+            "range": ">=5.15.0 <6.29.1"
+          }
+        ]
+      }
+    ]
+  },
+  "cloud": {
+    "kind": "cloud",
+    "exitCode": 1,
+    "seconds": 32.45,
+    "metadata": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 17,
+        "high": 8,
+        "critical": 2,
+        "total": 27
+      },
+      "dependencies": {
+        "prod": 291,
+        "dev": 503,
+        "optional": 145,
+        "peer": 14,
+        "peerOptional": 0,
+        "total": 862
+      }
+    },
+    "error": null,
+    "entries": [
+      {
+        "name": "@electron/universal",
+        "severity": "moderate",
+        "direct": false,
+        "range": "1.5.0 || 2.0.0 - 3.0.3",
+        "nodes": [
+          "node_modules/@electron/universal"
+        ],
+        "fix": {
+          "name": "electron-builder",
+          "version": "24.13.3",
+          "isSemVerMajor": true
+        },
+        "via": [
+          "minimatch"
+        ]
+      },
+      {
+        "name": "@typescript-eslint/eslint-plugin",
+        "severity": "moderate",
+        "direct": true,
+        "range": "6.16.0 - 8.72.2",
+        "nodes": [
+          "node_modules/@typescript-eslint/eslint-plugin"
+        ],
+        "fix": true,
+        "via": [
+          "@typescript-eslint/type-utils",
+          "@typescript-eslint/utils"
+        ]
+      },
+      {
+        "name": "@typescript-eslint/parser",
+        "severity": "moderate",
+        "direct": true,
+        "range": "6.16.0 - 8.72.2",
+        "nodes": [
+          "node_modules/@typescript-eslint/parser"
+        ],
+        "fix": true,
+        "via": [
+          "@typescript-eslint/typescript-estree"
+        ]
+      },
+      {
+        "name": "@typescript-eslint/type-utils",
+        "severity": "moderate",
+        "direct": false,
+        "range": "6.16.0 - 8.72.2",
+        "nodes": [
+          "node_modules/@typescript-eslint/type-utils"
+        ],
+        "fix": true,
+        "via": [
+          "@typescript-eslint/typescript-estree",
+          "@typescript-eslint/utils"
+        ]
+      },
+      {
+        "name": "@typescript-eslint/typescript-estree",
+        "severity": "moderate",
+        "direct": false,
+        "range": "6.16.0 - 8.72.2",
+        "nodes": [
+          "node_modules/@typescript-eslint/typescript-estree"
+        ],
+        "fix": true,
+        "via": [
+          "minimatch"
+        ]
+      },
+      {
+        "name": "@typescript-eslint/utils",
+        "severity": "moderate",
+        "direct": false,
+        "range": "6.16.0 - 8.72.2",
+        "nodes": [
+          "node_modules/@typescript-eslint/utils"
+        ],
+        "fix": true,
+        "via": [
+          "@typescript-eslint/typescript-estree"
+        ]
+      },
+      {
+        "name": "@vitest/coverage-v8",
+        "severity": "moderate",
+        "direct": true,
+        "range": "2.0.0-beta.1 - 4.1.10",
+        "nodes": [
+          "node_modules/@vitest/coverage-v8"
+        ],
+        "fix": {
+          "name": "@vitest/coverage-v8",
+          "version": "5.1.1",
+          "isSemVerMajor": true
+        },
+        "via": [
+          "test-exclude",
+          "vitest"
+        ]
+      },
+      {
+        "name": "@vitest/mocker",
+        "severity": "moderate",
+        "direct": false,
+        "range": "<=4.1.11",
+        "nodes": [
+          "node_modules/@vitest/mocker"
+        ],
+        "fix": {
+          "name": "vitest",
+          "version": "5.1.1",
+          "isSemVerMajor": true
+        },
+        "via": [
+          {
+            "name": "@vitest/mocker",
+            "title": "Vitest: Path Traversal / Arbitrary File Read via @vitest/mocker Redirect Mock",
+            "url": "https://github.com/advisories/GHSA-82fw-gwwq-j7x9",
+            "range": ">=2.1.0 <4.1.11"
+          },
+          {
+            "name": "@vitest/mocker",
+            "title": "Vitest: Code injection via unauthenticated manual mock registration",
+            "url": "https://github.com/advisories/GHSA-qxg6-89mg-rqv8",
+            "range": ">=2.1.0-beta.7 <4.1.12"
+          }
+        ]
+      },
+      {
+        "name": "app-builder-lib",
+        "severity": "moderate",
+        "direct": false,
+        "range": ">=24.13.4-alpha.0",
+        "nodes": [
+          "node_modules/app-builder-lib"
+        ],
+        "fix": {
+          "name": "electron-builder",
+          "version": "24.13.3",
+          "isSemVerMajor": true
+        },
+        "via": [
+          "@electron/universal",
+          "dmg-builder",
+          "electron-builder-squirrel-windows",
+          "minimatch"
+        ]
+      },
+      {
+        "name": "brace-expansion",
+        "severity": "high",
+        "direct": false,
+        "range": "<=1.1.20 || 4.0.0 - 5.0.11",
+        "nodes": [
+          "node_modules/@eslint/config-array/node_modules/brace-expansion",
+          "node_modules/@eslint/eslintrc/node_modules/brace-expansion",
+          "node_modules/brace-expansion",
+          "node_modules/eslint/node_modules/brace-expansion"
+        ],
+        "fix": true,
+        "via": [
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: Quadratic-time expansion of the `{a},b}` rewrite causes CPU denial of service",
+            "url": "https://github.com/advisories/GHSA-q2hr-2g5m-vwhr",
+            "range": "<1.1.21"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: Quadratic-time expansion of the `{a},b}` rewrite causes CPU denial of service",
+            "url": "https://github.com/advisories/GHSA-q2hr-2g5m-vwhr",
+            "range": ">=4.0.0 <5.0.12"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via uncontrolled recursion on nested brace groups causing stack exhaustion",
+            "url": "https://github.com/advisories/GHSA-qhr7-859c-m2p7",
+            "range": "<1.1.20"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via uncontrolled recursion on nested brace groups causing stack exhaustion",
+            "url": "https://github.com/advisories/GHSA-qhr7-859c-m2p7",
+            "range": ">=4.0.0 <5.0.11"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via uncontrolled recursion in parseCommaParts causing stack exhaustion",
+            "url": "https://github.com/advisories/GHSA-6j4f-fj2g-mc7p",
+            "range": "<1.1.19"
+          },
+          {
+            "name": "brace-expansion",
+            "title": "brace-expansion: DoS via uncontrolled recursion in parseCommaParts causing stack exhaustion",
+            "url": "https://github.com/advisories/GHSA-6j4f-fj2g-mc7p",
+            "range": ">=4.0.0 <5.0.10"
+          }
+        ]
+      },
+      {
+        "name": "builder-util-runtime",
+        "severity": "high",
+        "direct": false,
+        "range": "<9.7.0",
+        "nodes": [
+          "node_modules/electron-updater/node_modules/builder-util-runtime"
+        ],
+        "fix": {
+          "name": "electron-updater",
+          "version": "6.8.11",
+          "isSemVerMajor": false
+        },
+        "via": [
+          {
+            "name": "builder-util-runtime",
+            "title": "electron-updater: Cross-origin redirect leaks `PRIVATE-TOKEN` and mixed-case `Authorization` credentials in `builder-util-runtime`",
+            "url": "https://github.com/advisories/GHSA-p2f4-r6v6-j797",
+            "range": "<9.7.0"
+          }
+        ]
+      },
+      {
+        "name": "dmg-builder",
+        "severity": "moderate",
+        "direct": false,
+        "range": ">=24.13.4-alpha.0",
+        "nodes": [
+          "node_modules/dmg-builder"
+        ],
+        "fix": {
+          "name": "electron-builder",
+          "version": "24.13.3",
+          "isSemVerMajor": true
+        },
+        "via": [
+          "app-builder-lib"
+        ]
+      },
+      {
+        "name": "electron",
+        "severity": "high",
+        "direct": true,
+        "range": "<=42.11.15 || 43.0.0-alpha.1 - 43.0.0-beta.8",
+        "nodes": [
+          "node_modules/electron"
+        ],
+        "fix": {
+          "name": "electron",
+          "version": "41.10.7",
+          "isSemVerMajor": false
+        },
+        "via": [
+          {
+            "name": "electron",
+            "title": "Electron: ProtocolResponse.url reuses the default session cache instead of the registering session",
+            "url": "https://github.com/advisories/GHSA-r4w5-6pfg-jxp5",
+            "range": ">=41.0.0-alpha.1 <41.9.1"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Sandboxed iframe can bypass the allow-popups restriction via the OpenURL navigation path",
+            "url": "https://github.com/advisories/GHSA-9f4c-93c8-jc8g",
+            "range": ">=40.0.0-alpha.1 <41.10.3"
+          },
+          {
+            "name": "electron",
+            "title": "Electron drops inherited HTML sandbox restrictions for popups opened through OpenURLFromTab",
+            "url": "https://github.com/advisories/GHSA-hq2x-r82h-9wj4",
+            "range": "<41.10.4"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Windows opened from a sandboxed top-level document do not inherit its sandbox restrictions",
+            "url": "https://github.com/advisories/GHSA-gr2m-v5gq-v685",
+            "range": "<41.10.6"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: File and HTTP protocol handlers allow cross-origin reads without corsEnabled",
+            "url": "https://github.com/advisories/GHSA-j84w-jfhq-vhvj",
+            "range": "<41.10.6"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Local race condition in Squirrel.Mac update installation on macOS",
+            "url": "https://github.com/advisories/GHSA-vv43-5jgx-7qv8",
+            "range": ">=40.0.0-alpha.1 <41.10.5"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: <webview> can enable Node.js integration in Web Workers despite embedder restrictions",
+            "url": "https://github.com/advisories/GHSA-9qh4-3jw8-366w",
+            "range": "<41.10.6"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: HID and USB permission checks can be attributed to the wrong origin",
+            "url": "https://github.com/advisories/GHSA-fw47-9c62-h3vw",
+            "range": "<42.11.3"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: SameSite cookie restrictions are not applied to windows opened from links",
+            "url": "https://github.com/advisories/GHSA-2p8c-gr87-2676",
+            "range": "<42.11.3"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Pointer lock permission requests can be attributed to the wrong frame",
+            "url": "https://github.com/advisories/GHSA-x562-297c-g43g",
+            "range": "<42.11.9"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Extension tabs.query returns tab URLs and titles without the tabs permission",
+            "url": "https://github.com/advisories/GHSA-98mx-cjp9-gchm",
+            "range": "<42.11.1"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Frame subscription trusts GPU-supplied frame geometry",
+            "url": "https://github.com/advisories/GHSA-3qxv-5xgr-q7w9",
+            "range": "<42.11.6"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Off-screen rendering on macOS trusts GPU-supplied frame geometry",
+            "url": "https://github.com/advisories/GHSA-h3v5-h239-pg29",
+            "range": "<42.11.6"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: openExternal permission requests can be attributed to the wrong origin",
+            "url": "https://github.com/advisories/GHSA-997q-gvvc-jwmx",
+            "range": "<42.11.3"
+          },
+          {
+            "name": "electron",
+            "title": "Electron: Mitigation for compromised eMudhra intermediate certificates",
+            "url": "https://github.com/advisories/GHSA-jr5w-w6x2-84p9",
+            "range": "<42.11.16"
+          },
+          "extract-zip"
+        ]
+      },
+      {
+        "name": "electron-builder",
+        "severity": "moderate",
+        "direct": true,
+        "range": "19.25.0 || >=24.13.4-alpha.0",
+        "nodes": [
+          "node_modules/electron-builder"
+        ],
+        "fix": {
+          "name": "electron-builder",
+          "version": "24.13.3",
+          "isSemVerMajor": true
+        },
+        "via": [
+          "app-builder-lib",
+          "dmg-builder"
+        ]
+      },
+      {
+        "name": "electron-builder-squirrel-windows",
+        "severity": "moderate",
+        "direct": false,
+        "range": ">=24.13.4-alpha.0",
+        "nodes": [
+          "node_modules/electron-builder-squirrel-windows"
+        ],
+        "fix": true,
+        "via": [
+          "app-builder-lib"
+        ]
+      },
+      {
+        "name": "electron-updater",
+        "severity": "high",
+        "direct": true,
+        "range": "2.9.0 - 6.8.8",
+        "nodes": [
+          "node_modules/electron-updater"
+        ],
+        "fix": {
+          "name": "electron-updater",
+          "version": "6.8.11",
+          "isSemVerMajor": false
+        },
+        "via": [
+          "builder-util-runtime"
+        ]
+      },
+      {
+        "name": "exceljs",
+        "severity": "moderate",
+        "direct": true,
+        "range": ">=3.5.0",
+        "nodes": [
+          "node_modules/exceljs"
+        ],
+        "fix": {
+          "name": "exceljs",
+          "version": "3.4.0",
+          "isSemVerMajor": true
+        },
+        "via": [
+          "uuid"
+        ]
+      },
+      {
+        "name": "extract-zip",
+        "severity": "high",
+        "direct": false,
+        "range": "*",
+        "nodes": [
+          "node_modules/extract-zip"
+        ],
+        "fix": {
+          "name": "electron",
+          "version": "41.10.7",
+          "isSemVerMajor": false
+        },
+        "via": [
+          {
+            "name": "extract-zip",
+            "title": "extract-zip unvalidated symlink path traversal",
+            "url": "https://github.com/advisories/GHSA-jmr9-qjv8-65gv",
+            "range": "<=2.0.1"
+          },
+          {
+            "name": "extract-zip",
+            "title": "extract-zip allows arbitrary file writes through symlink archive entries",
+            "url": "https://github.com/advisories/GHSA-7pqw-9j4j-h8q3",
+            "range": "<=2.0.1"
+          }
+        ]
+      },
+      {
+        "name": "glob",
+        "severity": "moderate",
+        "direct": false,
+        "range": "9.0.0 - 14.0.1",
+        "nodes": [
+          "node_modules/test-exclude/node_modules/glob"
+        ],
+        "fix": true,
+        "via": [
+          {
+            "name": "glob",
+            "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
+            "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
+            "range": ">=9.0.0 <=14.0.1"
+          },
+          "minimatch"
+        ]
+      },
+      {
+        "name": "minimatch",
+        "severity": "moderate",
+        "direct": false,
+        "range": "7.0.0 - 11.0.0",
+        "nodes": [
+          "node_modules/@electron/universal/node_modules/minimatch",
+          "node_modules/minimatch",
+          "node_modules/test-exclude/node_modules/glob/node_modules/minimatch"
+        ],
+        "fix": {
+          "name": "electron-builder",
+          "version": "24.13.3",
+          "isSemVerMajor": true
+        },
+        "via": [
+          {
+            "name": "minimatch",
+            "title": "minimatch has potential denial of service via globparts amplification",
+            "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+            "range": ">=7.0.0 <11.0.1"
+          }
+        ]
+      },
+      {
+        "name": "source-map-js",
+        "severity": "high",
+        "direct": false,
+        "range": "1.0.0 - 1.2.1",
+        "nodes": [
+          "node_modules/source-map-js"
+        ],
+        "fix": true,
+        "via": [
+          {
+            "name": "source-map-js",
+            "title": "source-map-js allows event-loop denial of service through indexed source-map section offsets",
+            "url": "https://github.com/advisories/GHSA-68fv-2mgg-jv7q",
+            "range": ">=1.0.0 <1.2.2"
+          }
+        ]
+      },
+      {
+        "name": "test-exclude",
+        "severity": "moderate",
+        "direct": false,
+        "range": ">=7.0.0",
+        "nodes": [
+          "node_modules/test-exclude"
+        ],
+        "fix": {
+          "name": "@vitest/coverage-v8",
+          "version": "5.1.1",
+          "isSemVerMajor": true
+        },
+        "via": [
+          "glob",
+          "minimatch"
+        ]
+      },
+      {
+        "name": "tinypool",
+        "severity": "critical",
+        "direct": false,
+        "range": "<=2.1.1",
+        "nodes": [
+          "node_modules/tinypool"
+        ],
+        "fix": {
+          "name": "vitest",
+          "version": "5.1.1",
+          "isSemVerMajor": true
+        },
+        "via": [
+          {
+            "name": "tinypool",
+            "title": "Tinypool: Prototype Pollution gadget in worker options leads to Remote Code Execution",
+            "url": "https://github.com/advisories/GHSA-5gmw-xhrv-c9v3",
+            "range": "<=2.1.0"
+          },
+          {
+            "name": "tinypool",
+            "title": "Tinypool: Prototype Pollution Gadget to RCE in run() options",
+            "url": "https://github.com/advisories/GHSA-85c8-ppgw-ccpr",
+            "range": "<2.1.2"
+          }
+        ]
+      },
+      {
+        "name": "uuid",
+        "severity": "moderate",
+        "direct": false,
+        "range": "<11.1.1",
+        "nodes": [
+          "node_modules/uuid"
+        ],
+        "fix": {
+          "name": "exceljs",
+          "version": "3.4.0",
+          "isSemVerMajor": true
+        },
+        "via": [
+          {
+            "name": "uuid",
+            "title": "uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided",
+            "url": "https://github.com/advisories/GHSA-w5hq-g745-h8pq",
+            "range": "<11.1.1"
+          }
+        ]
+      },
+      {
+        "name": "vite",
+        "severity": "high",
+        "direct": false,
+        "range": "7.0.0 - 7.3.6",
+        "nodes": [
+          "node_modules/vite"
+        ],
+        "fix": true,
+        "via": [
+          {
+            "name": "vite",
+            "title": "launch-editor: escapeCmdArgs() omits % escaping on Windows",
+            "url": "https://github.com/advisories/GHSA-698v-4r3x-3vcv",
+            "range": ">=7.0.0 <=7.3.6"
+          },
+          {
+            "name": "vite",
+            "title": "launch-editor: Editor CLI flag misinterpretation causing arbitrary command execution for some editors",
+            "url": "https://github.com/advisories/GHSA-r825-w8mm-5pxw",
+            "range": ">=7.0.0 <=7.3.6"
+          },
+          {
+            "name": "vite",
+            "title": "launch-editor: `fs.existsSync()` existence check can be bypassed on Windows",
+            "url": "https://github.com/advisories/GHSA-587h-7wmj-h5pm",
+            "range": ">=7.0.0 <=7.3.6"
+          },
+          {
+            "name": "vite",
+            "title": "Vite: Cross origin script execution through Vite custom middleware",
+            "url": "https://github.com/advisories/GHSA-9jrq-w75r-8gcw",
+            "range": ">=7.0.0 <=7.3.6"
+          },
+          {
+            "name": "vite",
+            "title": "Vite: Files outside `server.fs.allow` could be served when project paths match system paths on non-Windows machine",
+            "url": "https://github.com/advisories/GHSA-rq7h-c2jc-7f22",
+            "range": ">=7.0.0 <=7.3.6"
+          }
+        ]
+      },
+      {
+        "name": "vitest",
+        "severity": "critical",
+        "direct": true,
+        "range": "0.0.95 - 4.1.10",
+        "nodes": [
+          "node_modules/vitest"
+        ],
+        "fix": {
+          "name": "vitest",
+          "version": "5.1.1",
+          "isSemVerMajor": true
+        },
+        "via": [
+          "@vitest/mocker",
+          {
+            "name": "vitest",
+            "title": "Vitest: Path Traversal / Arbitrary File Read via @vitest/mocker Redirect Mock",
+            "url": "https://github.com/advisories/GHSA-82fw-gwwq-j7x9",
+            "range": ">=2.1.0 <4.1.11"
+          },
+          "tinypool"
+        ]
+      },
+      {
+        "name": "zod",
+        "severity": "high",
+        "direct": true,
+        "range": "<4.6.6",
+        "nodes": [
+          "node_modules/zod"
+        ],
+        "fix": {
+          "name": "zod",
+          "version": "4.6.7",
+          "isSemVerMajor": true
+        },
+        "via": [
+          {
+            "name": "zod",
+            "title": "Zod can exhaust memory while validating oversized constrained collections",
+            "url": "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5",
+            "range": "<4.6.6"
+          }
+        ]
+      }
+    ]
+  }
+}

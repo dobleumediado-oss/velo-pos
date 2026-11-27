@@ -1,0 +1,5 @@
+
+> velo-pos@1.66.6 test:c6-pos
+> node scripts/test-c6-pos.js
+
+PASS C6 POS: 7 trazas de documento, instancias aisladas y totales por documento

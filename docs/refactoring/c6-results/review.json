@@ -1,0 +1,259 @@
+{
+  "desktop": {
+    "root": "/Users/mac/.local/share/opencode/worktree/eeddcb/velo-1666",
+    "branch": "refactor/arquitectura-1.66.6",
+    "head": "a2e7e61babb4ec47922766cae2198c371ac6194d",
+    "changed": {
+      "database.js": {
+        "before": 13451,
+        "after": 13406,
+        "sha256": "192415239d657b069d5624b021e6bd36243b602eb27beaa32fcc3980739ecc9d"
+      },
+      "main.js": {
+        "before": 10374,
+        "after": 10369,
+        "sha256": "fde55ef4770b8dc348b386513149f4e994eb2b4025187fbb0c33a88f1fceb59e"
+      },
+      "package.json": {
+        "before": 236,
+        "after": 240,
+        "sha256": "32f9ff090a7ec1342c75fab92b6982bbc48fd6b948394cb16e3f8fc830e76966"
+      },
+      "src/js/pos.js": {
+        "before": 3510,
+        "after": 3437,
+        "sha256": "ca357e02a3a4408c5442a57a841236aa315c8bb03b9039e51557ee8af3402bc1"
+      },
+      "src/js/data.js": {
+        "before": 1150,
+        "after": 1091,
+        "sha256": "2a15081efbd102d2e2645ffa43d6445e9f0654a3728d0ba2f9963d59864d0a51"
+      },
+      "src/js/pos/runtime.js": {
+        "before": 15,
+        "after": 17,
+        "sha256": "264eae378f953397980fb1a81232a0a8dbc34456ce660983276e027652c5bb65"
+      },
+      "src/index.html": {
+        "before": 89,
+        "after": 91,
+        "sha256": "a3fdbbe424c1e3fd40c177fea800f684261e1f5c2b170843e3068ed0583aff40"
+      },
+      "scripts/test-c4-pos.js": {
+        "before": 54,
+        "after": 54,
+        "sha256": "b96df0f3860c0394d9c3e93f86e4bbb4e92f94e9d44323f0ca3a6c31b4ea0a05"
+      },
+      "scripts/test-pos-interactions.js": {
+        "before": 933,
+        "after": 935,
+        "sha256": "b2ccb2050bea821f4e8a4a5b0cd85ce44be1836db9a0b518d775e35981969a2c"
+      },
+      "scripts/test-input-normalization.js": {
+        "before": 311,
+        "after": 312,
+        "sha256": "21dcfcc7c8888822ac35cb7031ebf96c1d0b54a6baee5e57817d0f90ec0fa1be"
+      },
+      "scripts/test-payment-ui-resilience.js": {
+        "before": 304,
+        "after": 307,
+        "sha256": "d28942a60fa467bae85b230894e861e13ecea8a19d212a0f893c5533a3bc813c"
+      },
+      "scripts/test-c2-presentation.js": {
+        "before": 112,
+        "after": 112,
+        "sha256": "d3b3d2c36b8d71d3b7a022712dcffdc572ef786f5a934169c67bc727ded51e9f"
+      },
+      "scripts/test-pos-modules.js": {
+        "before": 84,
+        "after": 88,
+        "sha256": "468dbb8a2d828ff5459b9f9c07d1a204f417f5a9341a4e97fe7984ea61f22d5e"
+      },
+      "scripts/test-data-loader-resilience.js": {
+        "before": 71,
+        "after": 71,
+        "sha256": "650602d0570913c2dce9c732cc39425220b4efcf2c67786e7ae76fe8d624c3a0"
+      },
+      "scripts/test-global-search.js": {
+        "before": 196,
+        "after": 197,
+        "sha256": "c97e61ab4a88f91874ec7d1718be295b00663786df4ea6ecf666f056887676d1"
+      },
+      "scripts/test-c3-pos.js": {
+        "before": 82,
+        "after": 82,
+        "sha256": "c84104b2538250db4921257470378226932dd8d71abda22bce383325a009e185"
+      },
+      "scripts/velo-runner.cjs": {
+        "before": 77,
+        "after": 77,
+        "sha256": "fae2353346e6142682c8e6be197de9ede5163899d5e84fbf6fc8e6cc1da83db1"
+      },
+      "src/main/database-context.js": {
+        "before": 0,
+        "after": 46,
+        "sha256": "b5e1af4e307d02086ff512f6f1aabb771df1740b4ffb5108d41f030f8f6f9e6d"
+      },
+      "src/main/repos/customer-read-repo.js": {
+        "before": 0,
+        "after": 79,
+        "sha256": "261a3a84566cb5631d6a95d24d1f6800193a0275cfcdbe3def1768a946892f8b"
+      },
+      "src/main/ipc/handlers/customer-read.js": {
+        "before": 0,
+        "after": 8,
+        "sha256": "5ad3c4e7b153b212a77c502655f98c6433d499d59c7d4c85ebe2bc3bbc578f0b"
+      },
+      "src/js/pos/document-state.js": {
+        "before": 0,
+        "after": 83,
+        "sha256": "63d48e7d3fa72be50615ea9a81112b85b3735fd3c614d17159dc37a1120e7457"
+      },
+      "src/js/pos/payment-modal-controller.js": {
+        "before": 0,
+        "after": 115,
+        "sha256": "1906e49ba677bb39d5411d24879fd99ecce8eda1f76cbdb7d4df5c0d9381b6e1"
+      },
+      "scripts/test-c6-context.js": {
+        "before": 0,
+        "after": 37,
+        "sha256": "aa41c54c090a06d14b64894f03559be2bd65d59ab9f63ee3678cdcf041c88512"
+      },
+      "scripts/test-c6-pos.js": {
+        "before": 0,
+        "after": 22,
+        "sha256": "7173f13d71e356fb4afb22a4f92c00293fb7c05008efc5cbecc48c1162dcdf61"
+      },
+      "scripts/test-c6-modal.js": {
+        "before": 0,
+        "after": 63,
+        "sha256": "13fadf921e86fff5c2d2aa4b38bb25258702bb24b87e53057d65d466c2f78d5e"
+      },
+      "scripts/test-c6-ipc.cjs": {
+        "before": 0,
+        "after": 35,
+        "sha256": "d1b3609ce6889b02c1aa8f5881e2535a230e10b087f8535fda56f8176551c61b"
+      },
+      "scripts/fixtures/c6-customer-read.json": {
+        "before": 0,
+        "after": 181,
+        "sha256": "97decd9e8fa5e706ac9a2014a4dc829f32b5a18026bb8ae545639b79f532506d"
+      },
+      "scripts/fixtures/c6-document-state.json": {
+        "before": 0,
+        "after": 806,
+        "sha256": "9334c93fdec45002f32ae40d1a003869829a7f9c3dde85110e02928e964e6f40"
+      }
+    },
+    "preservedFiles": 194,
+    "protectedHashesVerified": true,
+    "c5ReviewHashesPreserved": [
+      "docs/refactoring/48-C5-ZOD-BOUNDARY-PLAN.md",
+      "docs/refactoring/49-C5-DEP01-CLOSURE-PROPOSAL.md"
+    ],
+    "reversePatchCheck": {
+      "code": 0,
+      "error": ""
+    }
+  },
+  "cloud": {
+    "root": "/Users/mac/.local/share/opencode/worktree/eeddcb/velo-cloud-refactor",
+    "branch": "refactor/arquitectura-cloud",
+    "head": "ec1ae9d42f340ecf6d1740c2682ac04520e34d06",
+    "changed": {
+      "apps/web/src/app/(platform)/pos/page.tsx": {
+        "before": 1194,
+        "after": 1195,
+        "sha256": "48208f52bb3ac282c6557d0216eeb3bb972f7052d223325f5720d71dbe224087"
+      },
+      "tests/c4-pos-tickets.test.ts": {
+        "before": 76,
+        "after": 85,
+        "sha256": "abfa683b4078a2c666cafe6e608d6c00a22c658ed913eda16f0d76c7dbf4d94a"
+      },
+      "apps/web/src/lib/pos-ticket-workspace.ts": {
+        "before": 0,
+        "after": 104,
+        "sha256": "693eda9cdddcb66b735a11d2e006932e4214f2643751ff0e43065a033ceeddb3"
+      },
+      "tests/c6-pos-workspace.test.ts": {
+        "before": 0,
+        "after": 163,
+        "sha256": "99af466218d2d84a109a213162129161d15dd461f0248bd0374f5c44ca60810d"
+      }
+    },
+    "preservedFiles": 8,
+    "protectedHashesVerified": true,
+    "c5ReviewHashesPreserved": [
+      "apps/api/src/app.ts",
+      "apps/api/src/lib/desktop-package.ts",
+      "apps/api/src/lib/input-limits.ts",
+      "apps/api/src/routes/exports.ts",
+      "docs/refactoring/48-C5-ZOD-BOUNDARY-PLAN.md",
+      "docs/refactoring/49-C5-DEP01-CLOSURE-PROPOSAL.md",
+      "docs/refactoring/c5-zod-boundary-results/benchmark.json",
+      "docs/refactoring/c5-zod-boundary-results/focused/focused-results.json",
+      "docs/refactoring/c5-zod-boundary-results/focused/lint.log",
+      "docs/refactoring/c5-zod-boundary-results/focused/types.log",
+      "docs/refactoring/c5-zod-boundary-results/focused/unit.json",
+      "docs/refactoring/c5-zod-boundary-results/focused/unit.log",
+      "docs/refactoring/c5-zod-boundary-results/full-failed-log-metadata/build.log",
+      "docs/refactoring/c5-zod-boundary-results/full-failed-log-metadata/coverage-summary.json",
+      "docs/refactoring/c5-zod-boundary-results/full-failed-log-metadata/execution.log",
+      "docs/refactoring/c5-zod-boundary-results/full-failed-log-metadata/lint.log",
+      "docs/refactoring/c5-zod-boundary-results/full-failed-log-metadata/pg-stop.log",
+      "docs/refactoring/c5-zod-boundary-results/full-failed-log-metadata/results.json",
+      "docs/refactoring/c5-zod-boundary-results/full-failed-log-metadata/sandbox-api.log",
+      "docs/refactoring/c5-zod-boundary-results/full-failed-log-metadata/typecheck.log",
+      "docs/refactoring/c5-zod-boundary-results/full-failed-log-metadata/vitest-coverage-summary.json",
+      "docs/refactoring/c5-zod-boundary-results/full-failed-log-metadata/vitest-summary.json",
+      "docs/refactoring/c5-zod-boundary-results/full-failed-log-metadata/vitest.log",
+      "docs/refactoring/c5-zod-boundary-results/full-interrupted-before-json-depth/coverage-summary.json",
+      "docs/refactoring/c5-zod-boundary-results/full-interrupted-before-json-depth/execution.log",
+      "docs/refactoring/c5-zod-boundary-results/full-interrupted-before-json-depth/results.json",
+      "docs/refactoring/c5-zod-boundary-results/full-interrupted-before-json-depth/vitest.log",
+      "docs/refactoring/c5-zod-boundary-results/full-interrupted-stream-race/coverage-summary.json",
+      "docs/refactoring/c5-zod-boundary-results/full-interrupted-stream-race/execution.log",
+      "docs/refactoring/c5-zod-boundary-results/full-interrupted-stream-race/lint.log",
+      "docs/refactoring/c5-zod-boundary-results/full-interrupted-stream-race/pg-stop.log",
+      "docs/refactoring/c5-zod-boundary-results/full-interrupted-stream-race/results.json",
+      "docs/refactoring/c5-zod-boundary-results/full-interrupted-stream-race/typecheck.log",
+      "docs/refactoring/c5-zod-boundary-results/full-interrupted-stream-race/vitest.log",
+      "docs/refactoring/c5-zod-boundary-results/full/build.log",
+      "docs/refactoring/c5-zod-boundary-results/full/coverage-summary.json",
+      "docs/refactoring/c5-zod-boundary-results/full/execution.log",
+      "docs/refactoring/c5-zod-boundary-results/full/lint.log",
+      "docs/refactoring/c5-zod-boundary-results/full/pg-stop.log",
+      "docs/refactoring/c5-zod-boundary-results/full/results.json",
+      "docs/refactoring/c5-zod-boundary-results/full/sandbox-api.log",
+      "docs/refactoring/c5-zod-boundary-results/full/typecheck.log",
+      "docs/refactoring/c5-zod-boundary-results/full/vitest-coverage-summary.json",
+      "docs/refactoring/c5-zod-boundary-results/full/vitest-summary.json",
+      "docs/refactoring/c5-zod-boundary-results/full/vitest.log",
+      "docs/refactoring/c5-zod-boundary-results/input-inventory.json",
+      "docs/refactoring/c5-zod-boundary-results/logging-regression.json",
+      "docs/refactoring/c5-zod-boundary-results/preservation.json",
+      "docs/refactoring/c5-zod-boundary-results/reproduce/inventory.cjs",
+      "docs/refactoring/c5-zod-boundary-results/reproduce/transport.mts",
+      "docs/refactoring/c5-zod-boundary-results/transport.json",
+      "docs/refactoring/c5-zod-boundary-results/transport.log",
+      "docs/refactoring/c5-zod-boundary-results/unit-source.patch",
+      "scripts/measure-c5-input-limits.mts",
+      "tests/c5-input-limits.integration.test.ts",
+      "tests/c5-input-limits.test.ts",
+      "tests/c5-zod-contracts.test.ts",
+      "tests/desktop-migration.test.ts",
+      "tests/fixtures/c5-excel-legacy-schema.ts",
+      "tests/fixtures/c5-zod-source-locations.json"
+    ],
+    "reversePatchCheck": {
+      "code": 0,
+      "error": ""
+    }
+  },
+  "notes": [
+    "Own C6 diff relative to uncommitted pre-C6 source, not HEAD.",
+    "Historical work retained. No commits/publication.",
+    "No whole-app security or coverage certification."
+  ]
+}

@@ -1,0 +1,51 @@
+
+> velo-pos@1.66.6 test:c5-authorization
+> node scripts/test-c5-authorization.cjs
+
+PASS sin sesión no consulta ni muta negocio
+PASS emisor no confiable rechazado antes de login
+PASS requestUserId administrativo no eleva cajero
+PASS suplantación de actor rechazada aun en una operación permitida
+PASS suplantación anidada rechazada
+PASS userId de compras también es actor
+PASS ID de recurso no se reemplaza por actor
+PASS no acepta token IPC desde otra ventana
+PASS privilegios se releen tras cambio de rol
+PASS revocación de cuenta invalida sesión
+PASS cambio de contraseña invalida sesión previa
+PASS cambio propio autorizado conserva sesión para el asistente inicial
+PASS sesión expirada rechazada
+PASS heartbeat no prolonga sesión vencida
+PASS heartbeat conserva actor y terminal confiables
+PASS logout invalida sesión de main
+PASS cambio de negocio invalida sesión anterior
+PASS bootstrap no entrega claves ni permisos internos
+PASS RPC exige sesión además de dispositivo autorizado
+PASS login RPC emite token y conserva identidad servidor
+PASS token RPC ajeno/falso no autoriza
+PASS token no funciona en otra terminal
+PASS token no funciona en otro negocio
+PASS login RPC no acepta terminal declarada por payload
+PASS token remoto nunca llega al renderer
+PASS revocación remota se propaga al cliente
+PASS prueba consola ligada a canal/payload/terminal y sin replay
+PASS ningún canal serverAdmin acepta solo requestUserId
+PASS un administrador de otro negocio no obtiene capacidad sobre el principal
+PASS callback real users:create protegido por interceptor, cajero no suplanta admin
+PASS callback real conserva creación legítima de admin
+PASS login fallido no crea sesión en otra ventana
+PASS restaurar UI consulta identidad main y nunca confía en cache
+PASS roles sensibles explícitos y política operativa conservada
+PASS recuperación pública no permite cambiar a modo servidor
+PASS soporte requiere opt-in, instalación correcta y caducidad
+PASS sesión de soporte no sobrevive a la vigencia del permiso
+PASS heartbeat pendiente no revive una sesión cerrada
+PASS logout tardío no elimina una sesión nueva
+PASS heartbeat tardío no restaura la credencial anterior al cambio propio
+PASS administrador no crea ni modifica una cuenta superadmin
+PASS consulta de cliente ocasional escapa HTML no confiable
+PASS HTTP RPC real: clave de terminal no sustituye sesión; login/logout y suplantación
+PASS servidor antiguo sin token no se convierte en identidad local por coincidencia de ID
+Cobertura de entrada: 480 canales enumerados, 459 protegidos sin ejecutar callbacks
+PASS todos los canales registrados de negocio rechazan sesión ausente antes del callback
+C5 autorización: 45 escenarios aprobados; solo datos/dobles sintéticos

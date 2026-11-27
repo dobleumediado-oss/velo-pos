@@ -1,0 +1,7 @@
+{
+  "desktopOriginalScenarios": 29,
+  "originalObservationSHA256": "7a583c9f767472a9c5e41d4740db88f365da61c943ee994f24c4b29280b1f3d0",
+  "comparisons": "U1/U2/U3 and separate script loading PASS",
+  "cloudOriginalCases": 6,
+  "cloudQueryCategoryCombinations": 28
+}

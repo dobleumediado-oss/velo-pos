@@ -5,7 +5,7 @@
 > real (citas `archivo:línea`), no supuesto. App en `v1.14.0`, rama `main`.
 
 ## 1. Arquitectura encontrada (Verificado)
-- **Electron v29**, `contextIsolation: true`, `nodeIntegration: false`. Proceso main maneja
+- **Electron** según `package.json` (43.8.13 durante C5), `contextIsolation: true`, `nodeIntegration: false`. Proceso main maneja
   toda la BD vía `ipcMain.handle()`; el renderer llama por `contextBridge` (`window.api`).
 - **better-sqlite3** (SQLite síncrono, WAL, FK ON). BD en `userData/data/velo.db`
   (packaged) o `./data/velo.db` (dev). `database.js:33`.

@@ -1,0 +1,123 @@
+{
+  "date": "2026-11-26",
+  "branch": "refactor/arquitectura-1.66.6",
+  "head": "a2e7e61babb4ec47922766cae2198c371ac6194d",
+  "baseline": "/Users/mac/.local/share/opencode/backups/c5-final-20261126-vj0wub_m/manifest.json",
+  "changedBaselineFiles": [
+    "package.json",
+    "LESSONS.md",
+    "scripts/velo-runner.cjs",
+    "package-lock.json",
+    "AI_HANDOFF.md"
+  ],
+  "unchangedSensitiveFiles": [
+    "main.js",
+    "preload.js",
+    "database.js",
+    "versioning.js",
+    "src/main/ipc-security.js",
+    "src/main/ipc-policy.js",
+    "src/main/ipc-bridge.js",
+    "src/main/net-client.js",
+    "src/main/console-authority.js",
+    "lib/support-access.js"
+  ],
+  "contractsChange": null,
+  "lockVersionChanges": [
+    {
+      "path": "node_modules/@electron/asar/node_modules/brace-expansion",
+      "before": "1.1.16",
+      "after": "1.1.22"
+    },
+    {
+      "path": "node_modules/@electron/universal/node_modules/brace-expansion",
+      "before": "2.1.2",
+      "after": "2.1.8"
+    },
+    {
+      "path": "node_modules/dir-compare/node_modules/brace-expansion",
+      "before": "1.1.16",
+      "after": "1.1.22"
+    },
+    {
+      "path": "node_modules/electron-updater",
+      "before": "6.8.3",
+      "after": "6.8.11"
+    },
+    {
+      "path": "node_modules/electron-updater/node_modules/builder-util-runtime",
+      "before": "9.5.1",
+      "after": null
+    },
+    {
+      "path": "node_modules/filelist/node_modules/brace-expansion",
+      "before": "2.1.2",
+      "after": "2.1.8"
+    },
+    {
+      "path": "node_modules/glob/node_modules/brace-expansion",
+      "before": "1.1.16",
+      "after": "1.1.22"
+    },
+    {
+      "path": "node_modules/js-yaml",
+      "before": "4.3.0",
+      "after": "4.3.2"
+    },
+    {
+      "path": "node_modules/readdir-glob/node_modules/brace-expansion",
+      "before": "2.1.4",
+      "after": "2.1.8"
+    }
+  ],
+  "checks": [
+    {
+      "command": "git diff --check",
+      "code": 0,
+      "output": ""
+    },
+    {
+      "command": "node --check scripts/test-c5-runtime-dependencies.cjs",
+      "code": 0,
+      "output": ""
+    }
+  ],
+  "secretSignatureScan": {
+    "flaggedFiles": [],
+    "limitation": "Signature scan of this unit text, not proof of absence of all sensitive data"
+  },
+  "full": {
+    "steps": 102,
+    "seconds": 301.337,
+    "exitCode": 0
+  },
+  "fileHashes": {
+    "AI_HANDOFF.md": "07565d43868a887288e60ff1c9e671f640f6cdf047fee420568cbc3c429e6c6c",
+    "LESSONS.md": "24faaf4dda4b138177f63c0fef5058ce704e48727d8dd3cb99475b92f1ba0be3",
+    "docs/refactoring/44-C5-FINAL-BLOCKERS-PLAN.md": "d71e462a27ba6a524ba40f54b66609b254311f1bab3a86971b13f842f7b78ea0",
+    "docs/refactoring/45-C5-FINAL-VALIDATION.md": "d881765daded629ac667d2a50875554e9efea44adf9020d2ce7cc2c21843111f",
+    "docs/refactoring/46-C5-ZOD3-PENDING-POLICY.md": "75c0b2cce16d22a5e7b1f9f9aad12d57aad2ffdfbb2966d0a69da5a6e0358e77",
+    "docs/refactoring/c5-final-results/audit-runtime.json": "6c8da5f1401503e204cb06ca5090dbc435319107455b28ab49e14d109aa318d3",
+    "docs/refactoring/c5-final-results/desktop-package.json": "3244e718e018978e7340ced9784c076f9924d41d39b57e39bc2da44302f056c8",
+    "docs/refactoring/c5-final-results/full/coverage-summary.json": "802d9ead409b3d3d55f06d69137719e21ccb5b16361f8e82e45de79db8ff54f9",
+    "docs/refactoring/c5-final-results/full/execution.log": "3e82bdf0321a7333165f132363f4aa59d162214569cb15c72eea54914e919846",
+    "docs/refactoring/c5-final-results/full/package-unpacked.log": "a9f6f83ebe42734fd0fad296929e158f92b8a5232c02b81f25e46bca9fbaf4e4",
+    "docs/refactoring/c5-final-results/full/results.json": "6df0fd1a6b698198c705e6a57a7b716f1375c3ddf48c9c0b562708fe2904ed4c",
+    "docs/refactoring/c5-final-results/full/test_c5-app-smoke.log": "0da97acf4cf983fe427c74e3cbdfae8a5a5899b863b6439f9f8e6326aa0d9c67",
+    "docs/refactoring/c5-final-results/full/test_c5-authorization.log": "45601b85853a8002f57d1a05bacd128e302d00539c5a9f8412d686ba7dd207b1",
+    "docs/refactoring/c5-final-results/full/test_c5-runtime-dependencies.log": "38d5ddf6c0f2f6019f1dbf967df4e124cbe28a3c72a8c7099d1b2ee5e6719ae9",
+    "docs/refactoring/c5-final-results/full/test_c5-startup.log": "b1fb3950894a8a4d36056fb9e8b7fec614fe5c8a9a38484afcea6f35a4088027",
+    "docs/refactoring/c5-final-results/full/test_c5-supported-runtime.log": "045b2ba67bb5e61605bfbd0e880484f07288267df7b4de67ef560ad6840e6aae",
+    "docs/refactoring/c5-final-results/patterns-install.log": "f44c4ed1a9fc1d11e559b25f9821753a9f9e3d3f8bee57e0ea7ac4d4abe6cb5d",
+    "docs/refactoring/c5-final-results/patterns-lock-changes.json": "46a0a9b66ceadc79c9bf2ddf757b18f48ffe375c58ef94eb273cb53e97f54a9b",
+    "docs/refactoring/c5-final-results/redirect-baseline.log": "15952b03f50469fa37cfd66edb52e33e9fae489477d7349faa11a2b987830484",
+    "docs/refactoring/c5-final-results/updater-install.log": "06619c9bba8407d81cd231cae83656c6c2f49da7cfc704fc0345d6dbb0629fda",
+    "docs/refactoring/c5-final-results/updater-lock-changes.json": "39bfffc7c3f95b94ce0aa5abb3c04bfa06ca0b5240d9e273b1c1e22dd49fd5ac",
+    "docs/refactoring/c5-final-results/yaml-install.log": "fe5daf9f48bd0bc6a2ab512c0cf271320d3ca786aeda135cad4223d930bbed17",
+    "docs/refactoring/c5-final-results/yaml-lock-changes.json": "896257be42b8c3872305f43b7795ad5eb3d3f30cb0ea19fb97a1df99f3711179",
+    "package-lock.json": "1f4bab8dd9f1e6d859cc0fe7315ce59a38cb586fafa22da895b73c43aa50d514",
+    "package.json": "978e22bfbd36f2508856fb1843edb891f26db8448b6956c03aab49dcf6a435ea",
+    "scripts/test-c5-runtime-dependencies.cjs": "45ff2bb3e9fb74c23a66a77d8f5a62a3db0be0afbbca7e84946f8777e5039ecf",
+    "scripts/velo-runner.cjs": "ddcf272e04dc1afcded44e652f703ab36f8654878449d359ed42cb1ea424eb2f"
+  }
+}

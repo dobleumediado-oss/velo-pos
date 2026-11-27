@@ -1,0 +1,18 @@
+{
+  "before": [
+    "posSearch",
+    "posCatalogQuery",
+    "posScanner",
+    "posDrafts",
+    "NCF_TYPE_LABELS"
+  ],
+  "after": [
+    "posRuntime",
+    "NCF_TYPE_LABELS"
+  ],
+  "mutableGlobalStateRemoved": [
+    "posSearch",
+    "window._cbrBaseTotals"
+  ],
+  "namespaceAdded": "window.VeloPOSModules"
+}

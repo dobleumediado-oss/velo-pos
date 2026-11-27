@@ -1,0 +1,64 @@
+
+> velo-pos@1.66.6 test:pos
+> node scripts/test-pos-interactions.js
+
+  ✓ cerrar el único ticket no crea automáticamente Factura #2
+  ✓ cerrar otra pestaña conserva el carrito activo y compacta los números
+  ✓ reutiliza números libres y al cerrar todos vuelve a Factura #1
+  ✓ recupera tickets abiertos sin restaurar autorizaciones sensibles
+  ✓ guarda, actualiza y elimina borradores separados de los documentos confirmados
+  ✓ ITBIS por factura conserva precios, exentos, cargos, recuperación y pestañas independientes
+  ✓ comprobante predeterminado, cambio manual y secuencia no disponible
+  ✓ el lector deja pasar teclas numéricas en descuento y precio
+  ✓ importes con separador de miles conservan su valor y saldo exacto
+  ✓ separa tipo de facturación contado/crédito sin perder el método de pago
+  ✓ pago inicial menor conserva crédito; igual o mayor pasa a contado y calcula cambio
+  ✓ permite escribir 40% seguido sin perder el foco
+  ✓ envío u otro cargo queda separado del carrito y funciona en factura, cotización y conduce
+  ✓ un descuento en RD$ se descuenta completo y el ITBIS se recalcula sobre lo cobrado
+  ✓ el límite configurable restringe solo al cajero
+  ✓ permite escribir RD$40 seguido sin perder el foco
+  ✓ descuento RD$ y porcentaje aceptan punto, coma y separadores regionales
+  ✓ permite escribir cantidades de varios dígitos sin perder el foco
+  ✓ Enter confirma el nuevo precio una sola vez sin confundirse con el lector
+  ✓ Conduce permanece exclusivo de VELO POS
+  ✓ el ticket muestra el cliente registrado en factura, cotización y conduce
+  ✓ busca clientes por nombre, RNC o teléfono y vincula el registro correcto
+  ✓ busca representantes y usa la cuenta, contacto y precio de su empresa
+  ✓ evita mezclar el ID de un cliente con el nombre o RNC de otro
+  ✓ separa la identidad ocasional del alta voluntaria como cliente
+  ✓ el selector principal aplica detalle/mayorista y respeta precios manuales
+  ✓ Confirmar venta envía la cotización completa al Punto de Venta
+  ✓ el conduce carga artículos, cliente y cargos en Punto de Venta
+  ✓ la cotización se abre en el POS para modificarla y guardarla con su mismo número
+  ✓ la sustitución abre la factura en el POS con su método, sus existencias y su oferta
+  ✓ la factura anulada se abre en el POS para registrarla con su mismo NCF
+  ✓ el conduce se modifica en el POS, admite cargos y se guarda sobre el mismo documento
+  ✓ Ventas no cobra ni elimina la cotización antes de abrir el POS
+  ✓ el POS ofrece conduce, guarda el ancho del carrito y hace visible Anular
+  ✓ al cancelar la última orden desaparece la notificación del menú
+  ✓ activación y permisos por rol controlan el acceso a Preventa
+  ✓ separa automáticamente las colas de caja, entrega e historial
+  ✓ búsqueda operativa encuentra orden, cliente, documento y artículos
+node:internal/assert/utils:281
+    throw err;
+    ^
+
+AssertionError [ERR_ASSERTION]: el cobro guarda el próximo comprobante de cada tipo
+    at Object.<anonymous> (/Users/mac/.local/share/opencode/worktree/eeddcb/velo-1666/scripts/test-pos-interactions.js:894:3)
+    at Module._compile (node:internal/modules/cjs/loader:1554:14)
+    at Object..js (node:internal/modules/cjs/loader:1706:10)
+    at Module.load (node:internal/modules/cjs/loader:1289:32)
+    at Function._load (node:internal/modules/cjs/loader:1108:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:220:24)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:170:5)
+    at node:internal/main/run_main_module:36:49 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v22.14.0

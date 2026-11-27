@@ -1,0 +1,33 @@
+--- a/cloud/apps/api/package.json
++++ b/cloud/apps/api/package.json
+@@ -37,7 +37,7 @@
+     "fastify-plugin": "^5.0.1",
+     "nodemailer": "^10.4.0",
+     "pg": "^8.23.0",
+-    "zod": "^3.25.76"
++    "zod": "4.6.7"
+   },
+   "devDependencies": {
+     "@types/better-sqlite3": "^9.6.0",
+--- a/cloud/packages/contracts/package.json
++++ b/cloud/packages/contracts/package.json
+@@ -5,10 +5,17 @@
+   "type": "module",
+   "main": "dist/index.js",
+   "types": "dist/index.d.ts",
+-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
++  "exports": {
++    ".": {
++      "types": "./dist/index.d.ts",
++      "import": "./dist/index.js"
++    }
++  },
+   "scripts": {
+     "build": "tsc -p tsconfig.json",
+     "typecheck": "tsc -p tsconfig.json --noEmit"
+   },
+-  "dependencies": { "zod": "^3.25.76" }
++  "dependencies": {
++    "zod": "4.6.7"
++  }
+ }

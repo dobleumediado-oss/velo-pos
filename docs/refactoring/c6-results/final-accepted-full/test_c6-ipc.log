@@ -1,0 +1,5 @@
+
+> velo-pos@1.66.6 test:c6-ipc
+> node scripts/test-c6-ipc.cjs
+
+PASS C6 IPC clientes: canales sin duplicados, sesión, lecturas legítimas, suplantación y expiración antes de repositorio

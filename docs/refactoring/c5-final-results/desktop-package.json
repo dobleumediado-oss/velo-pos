@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "versions": {
+    "updater": "6.8.11",
+    "builder-util-runtime": "9.7.0",
+    "js-yaml": "4.3.2"
+  },
+  "httpExecutorBytesMatch": true,
+  "archive": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-unpacked-7USlII/mac/Velo POS.app/Contents/Resources/app.asar",
+  "publish": "never",
+  "note": "Inspección ASAR; no ejecución de instalador ni validación Windows"
+}

@@ -57,3 +57,89 @@
   paso a Cloud, corre el corte completo hasta «activado» contra el Sandbox
   local con una copia de la base, y revisa en la página «Migración desde
   Desktop» de Cloud los bloqueos de cobertura de la copia real del cliente.
+
+## Estabilización de refactorización (23 noviembre 2026)
+
+Al mover un handler, un require relativo válido desde main.js puede dejar de resolver desde la carpeta nueva. El chequeo de nombres IPC y un guardián que solo advierte no prueban ejecución. Ejecuta el handler real con colaboradores de prueba y conserva una conexión inyectada desde el punto de composición.
+
+Antes de iniciar typecheck o Vitest en un checkout Cloud recién instalado, genera el cliente Prisma de la aplicación: npm ci por sí solo dejó un cliente provisional y produjo fallos de preparación. No mezcles esos fallos con regresiones del producto.
+
+Las suites adicionales también necesitan revisar su fixture antes de ejecutarse: test:suite-upgrade usa data/velo.db por defecto. La invocación inicial sin argumento falló por archivo ausente; usa siempre una ruta explícita a una base sintética o copia autorizada y documenta qué versiones cubre.
+
+## Fixtures de campaña (24 noviembre 2026)
+
+El primer fixture de reportes omitió sale_items.product_code y falló con SQLITE_CONSTRAINT_NOTNULL antes de modificar el repositorio. Al crear fixtures SQL, revisar todas las columnas NOT NULL del esquema real; una suite que falla antes del cambio no demuestra una regresión. Se corrigió solo el dato sintético y se repitió la caracterización.
+
+La corrección inicial del fixture también introdujo comillas anidadas inválidas (SyntaxError: missing ) after argument list). Usar parámetros o literales de plantilla adecuados y ejecutar node --check inmediatamente después de editar fixtures generados. El ejecutor se detuvo antes de modificar reportes.
+
+El ejecutor de C1 detuvo mantenimiento al intentar reutilizar el respaldo de vehículos: un argumento por defecto había capturado la fase inicial. Resolver la fase al invocar el respaldo y comprobar nombres únicos; no borrar ni sobrescribir el respaldo para continuar.
+
+Al generar parches con difflib, conservar los archivos sin salto de línea final usando el marcador de Git correspondiente. El primer chequeo de reversa del mapa JSON falló por omitir ese marcador; se corrigió el formato y git apply --reverse --check pasó sin aplicar la reversa.
+
+Para comparar tokens de JavaScript con plantillas, usar el árbol del parser y no un escáner aislado sin contexto: el chequeo auxiliar de formato de C1 produjo un falso positivo al interpretar una plantilla. La revisión se corrigió con el parser; expresiones y literales se conservaron y se validó sintaxis.
+
+## Fixtures C2 (24 noviembre 2026)
+
+El fixture IPC esperaba el texto de modelo previo a persistencia y falló antes de modificar código productivo: las reglas vigentes lo normalizan a mayúsculas. Comparar la lista de modelos con el valor persistido, sin cambiar normalización ni expectativas comerciales para acomodar el refactor.
+
+La caracterización de presentación debe distinguir el tipo documental: el fixture C2 exigió Cobrar para un conduce, que por contrato muestra Generar conduce. Se corrigió solo la expectativa de la prueba antes de extraer código.
+
+Los fixtures de comparación IPC deben fijar fechas generadas de unidades: received_at variaba entre corridas y produjo una diferencia temporal sin cambio de código de negocio. Fijar el dato sintético y volver a ejecutar los callbacks originales y los nuevos, manteniendo el campo en la comparación.
+
+C2: test-sale-offers leía solo pos.js y falló al mover renderCart aunque el código visual seguía intacto. Antes de extraer vistas, buscar todas las pruebas que leen la ruta física; usar scripts/helpers/pos-sources según index.html y acompañar las assertions textuales con ejecución del renderer (regalo en cero, precio normal intacto). No atribuir un fallo de arnés a producción ni declararlo resuelto sin repetirlo.
+
+
+## 24 noviembre 2026 — runners antes de C3
+- Electron puede devolver 0 con process.exitCode=1 seguido de app.quit(); verificar salida real mediante un fallo inyectado y app.exit(1). El probe debe usar un argumento de modo inequívoco y verificar la fuente: Chromium inserta flags en argv.
+- No depender de un fixture guardado solo en /private/tmp. Crear SQLite/PG propios y datos sintéticos, mantener resultados compactos en docs.
+- UTF8 no garantiza casefold Unicode con locale C; fijar en_US.UTF-8 y verificar lower() antes de atribuir una falla a la refactorización.
+- NODE_V8_COVERAGE de procesos no cubre por sí solo las máquinas virtuales de Vitest. Verificar archivos realmente medidos y usar el proveedor oficial cuando haga falta. Seleccionar su versión desde el lockfile/instalación efectiva, no desde el límite mínimo del manifiesto; el primer intento 3.2.4 se corrigió a 3.2.7 antes de validar.
+- No excluir archivos integration.test del perfil rápido: contienen 18 pruebas siempre activas. Comparar identidades de casos, no solo recuentos.
+
+
+## C3 — 24 noviembre 2026
+- Un colaborador inyectado llamado now colisionó con const now al trasladar el scanner. Revisar identificadores libres/locales y ejecutar la caracterización inmediatamente; usar alias explícito para el reloj.
+- Indentar un bloque que contiene plantillas cambia el HTML literal. Comparar las cadenas exactas antes/después y proteger los segmentos de plantilla con el parser, no relajar assertions.
+- Una composición al inicio de pos.js requiere cargar sus factories en cada arnés. Buscar todos los lectores físicos antes de extraer, usar el orden de index.html y ejecutar scripts separados para detectar hoisting accidental.
+- Los ceros iniciales del scanner son parte del contrato: 000123 busca también123, no necesariamente00123. Caracterizar primera coincidencia y no cambiar la regla para acomodar un fixture.
+
+
+## C4 — 24 noviembre 2026
+- Un reemplazo AST de document alcanzó la propiedad contact.document. Distinguir referencias libres de nombres de propiedad y de literales HTML antes de transformar; la caracterización debe detener la extracción ante una diferencia.
+- Los setters simulados de React no deben cambiar los valores del render a mitad del handler. En tickets, ese error del fixture alteró la decisión de reaplicar la pestaña. Conservar valores capturados y aplicar la cola al final de la llamada; no adaptar el producto a un mock incorrecto.
+- POS/preventa/cobro no comparten todas las reglas de precio, active y can_order. Consolidar solo asignaciones idénticas y mantener las diferencias probadas; preventa no recalcula inmediatamente el precio del carrito.
+- Ejecutores temporales CJS no deben declarar const module ni reasignar una lista const; validar su sintaxis y preparar todas las transformaciones antes de escribir. Los fallos del ejecutor no cuentan como pruebas aprobadas.
+
+
+## C5 — 25 noviembre 2026
+- Un login reenviado debe conservar su procedencia: si falta token de servidor, rechazar; nunca completar identidad buscando el mismo ID en SQLite local. Probar un servidor antiguo y cuentas con IDs coincidentes.
+- Heartbeat/logout tardíos no pueden sobrescribir una sesión más reciente ni resucitar una cerrada. Comparar sessionId vigente y renovar el registro actual, conservando la credencial nueva tras un cambio propio autorizado.
+- Una corrección de seguridad puede cambiar una caracterización que preservaba HTML inseguro. Actualizar solo el caso deliberado, justificarlo y agregar el negativo; no regenerar todos los golden ni llamarlo falso positivo.
+- Un paquete dev puede ser runtime distribuido (Electron). Contrastar condiciones y ramas parcheadas del aviso oficial antes de concluir que un upgrade menor o pasar tests resuelve el riesgo. Detener un salto mayor no previsto según el plan aprobado.
+
+
+## 2026-11-25 — Evidencia de dependencias y runners Electron
+Los temporales de la sesión pueden desaparecer al retomarla: copiar resultados revisados a docs/refactoring durante cada fase, sin depender de /tmp para relevo o reversa. Un smoke de Electron debe usar directorio de aplicación y rutas canónicas (macOS /var y /private/var), dejar la terminal bajo autoridad main y comprobar marcador de finalización además del exit code. Mantener una ventana durante los documentos evita salida prematura del default-app. Electron42 exige preparar explícitamente el binario antes de bloquear red en pruebas; el rebuild nativo no garantiza descargarlo. No interpretar un fallo GPU como validación física ni pruebas unitarias verdes como equivalencia de defaults Zod.
+
+
+## 2026-11-26 — Soporte de OS y compatibilidad no son equivalentes
+Antes de un salto Electron comprobar el mínimo de OS:45está soportado pero no conserva macOS12;43solo resuelve temporalmente esa restricción. Guardar la aprobación de esa decisión y su EOL. En Zod distinguir aceptación/salida, estructura de errores y errores preexistentes:0diferencias semánticas no es compatibilidad total. Los tests que esperan el500BigInt documentan el defecto; nunca presentarlos como corrección. El smoke antiguo bridge estaba desfasado (pairing vs pairForm): corregir el test, no la UI; mantener ventana y marcador final para evitar falsas salidas0. Las pruebas de exposición deben usar payloads sintéticos y procesos acotados; no convertir una medición en producción en un ensayo DoS.
+
+- Al detectar un enlace a un informe ausente, comprobar la existencia antes de describirlo como archivo nuevo. Contrastar cambios no previstos con el responsable y conservar lo aprobado; no atribuirlos automáticamente a un agente concurrente.
+
+## C5 — 26 noviembre 2026: pruebas reproducibles y pins transitivos
+
+Un ensayo PostgreSQL separado falló por locale en macOS: reutilizar LC_ALL=C/LANG=C del runner existente y repetir antes de atribuirlo al producto. npm update no supera un override vulnerable preexistente: revisar el árbol efectivo y actualizar el pin compatible de forma explícita, luego repetir full. En inspecciones ASAR, distinguir /data/ de aplicación de recursos estáticos legítimos dentro de node_modules; registrar y corregir falsos positivos del inspector sin alterar el paquete para ocultarlos.
+
+## C5 —27noviembre2026: presupuestos y transporte real
+
+Los .max de Zod3 no garantizan detener la validación antes de recorrer elementos: inspeccionar tamaño/complejidad antes y limitar el trabajo de errores durante la validación. Preservar uniones legítimas y reportes grandes con presupuestos por parte, sin endurecer números silenciosamente. errorMap no cuenta mensajes explícitos: revisar esos sitios y mantener límites estructurales.
+
+Un stream preParsing que hace pipe inmediatamente puede emitir antes de que Fastify instale su listener; tras413 también puede quedarse sin ese listener. Usar lectura perezosa, preservar receivedEncodedLength/gzip y probar por socket real además de app.inject. Esta unidad detectó y corrigió ese fallo; mantener la regresión permanente. Ubicar caracterizaciones por expresión estable cuando cambian imports/posiciones, conservando oráculos e IDs históricos. La sanitización de logs debe preservar statusCode/code que consumen las compuertas; probar4xx y5xx reales sin serializar mensajes/stack ni debilitar el clasificador. Guardar evidencias fuera de/tmp antes de relevar: los temporales desaparecieron al reiniciar y fue necesario repetir la validación.
+
+El contador cero omitidas de Vitest no incluye saltos opcionales del sandbox: informar separadamente el contrato Desktop/Cloud no ejecutado cuando falta DESKTOP_DIR.
+
+
+## 27 noviembre 2026 — C6: composición y respuestas diferidas
+
+Al extraer un dueño o controlador, los arneses aislados deben cargar sus dependencias reales en el orden de index.html. Una comprobación textual puede señalar una ubicación anterior: actualizar el alcance de lectura sin debilitar la condición y sin regenerar golden. Ejecutar suites focalizadas antes del full; comprobar también imports usados por el propio arnés (path). Setters React no son síncronos: mantener snapshot pendiente, leer el dueño en reanudaciones y resolver respuestas remotas por clave estable, nunca por índice/closure anterior. Las corridas interrumpidas o fallidas se conservan y no cuentan como aprobadas.

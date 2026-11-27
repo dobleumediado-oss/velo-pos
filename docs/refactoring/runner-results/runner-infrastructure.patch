@@ -1,0 +1,2118 @@
+--- /dev/null
++++ b/.github/workflows/refactor-profiles.yml
+@@ -0,0 +1,58 @@
++name: Perfiles de refactorización
++on:
++  push:
++    branches: ['refactor/**']
++  pull_request:
++  workflow_dispatch:
++    inputs:
++      profile:
++        description: 'Perfil de campaña (full incluye quick primero)'
++        required: true
++        default: quick
++        type: choice
++        options: [quick, full]
++permissions:
++  contents: read
++concurrency:
++  group: refactor-profiles-${{ github.ref }}-${{ github.event_name }}
++  cancel-in-progress: true
++jobs:
++  profiles:
++    runs-on: windows-latest
++    timeout-minutes: 45
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-node@v4
++        with:
++          node-version: 22
++          cache: npm
++      - run: npm ci
++      - run: npm run rebuild
++      - id: quick
++        run: npm run verify:quick
++      - name: Preparar recursos públicos de electron-builder
++        if: github.event_name == 'workflow_dispatch' && inputs.profile == 'full'
++        run: node scripts/test-runner-package.cjs --prepare-cache
++      - id: full
++        run: npm run verify:full
++        if: github.event_name == 'workflow_dispatch' && inputs.profile == 'full'
++      - uses: actions/upload-artifact@v4
++        if: always() && steps.quick.outputs.report != ''
++        with:
++          name: runner-quick-${{ github.run_id }}
++          path: |
++            ${{ steps.quick.outputs.report }}/results.json
++            ${{ steps.quick.outputs.report }}/coverage-summary.json
++            ${{ steps.quick.outputs.report }}/vitest-summary.json
++          if-no-files-found: warn
++          retention-days: 7
++      - uses: actions/upload-artifact@v4
++        if: always() && steps.full.outputs.report != ''
++        with:
++          name: runner-full-${{ github.run_id }}
++          path: |
++            ${{ steps.full.outputs.report }}/results.json
++            ${{ steps.full.outputs.report }}/coverage-summary.json
++            ${{ steps.full.outputs.report }}/vitest-summary.json
++          if-no-files-found: warn
++          retention-days: 7
+--- a/.github/workflows/windows-readiness.yml
++++ b/.github/workflows/windows-readiness.yml
+@@ -5,6 +5,7 @@
+ on:
+   push:
+     branches:
++      - 'refactor/**'
+       - 'codex/**'
+       - 'claude/**'
+       - 'fix/**'
+--- a/AI_HANDOFF.md
++++ b/AI_HANDOFF.md
+@@ -1,3 +1,16 @@
++# Relevo actual: runners antes de C3 — 24 noviembre 2026
++
++Rama refactor/arquitectura-1.66.6; commit base a2e7e61babb4ec47922766cae2198c371ac6194d. Plan de infraestructura aprobado por Wilfer; C3 NO autorizada todavía. No commits/push/tags/merge/despliegues.
++
++Implementados verify:quick/full, guardas de red/entorno, temporales sintéticos, cobertura y workflows refactor/**. Desktop completo93/93 y rápido13/13; Cloud completo798/798 sin omitidas, sandbox API6/6, rápido644 y154 omitidas intencionales. Ver docs/refactoring/24-RUNNER-INFRASTRUCTURE.md y 25-RUNNER-VALIDATION.md para comandos, tiempos, cobertura y todos los límites. Código comercial preservado por hashes C2; documentación DeepSeek/C1/C2 conservada.
++
++Cambios propios: scripts/velo-runner.cjs, runner-network-guard.cjs, runner-coverage.cjs, test-runner-safety.cjs; package scripts y workflows; Desktop añade scripts test-runner-*, runner-electron-profile.cjs y aislamiento/salida en cuatro GUI; Cloud añade proveedor coverage-v8, vitest.config.ts, sandbox/env.sh y run.sh. Documentación24/25, runner-results y LESSONS. Reversa por parche propio comprobado, nunca reset global. Hay cambios anteriores sin commit.
++
++Pendientes: Actions/Windows no ejecutados, browser E2E POS/login/roles no diseñado, Playwright no instalado, hardware/instaladores y todas las versiones de upgrade fuera de validación local. No usar credenciales reales ni data/velo.db. Próximo paso: presentar resultados y esperar instrucción para C3, sin reiniciar auditoría ni extraer módulos nuevos.
++
++---
++## Historial de relevo preservado
++
+ # Relevo actual — C2 cerrada, 24 noviembre 2026
+ 
+ Desktop: /Users/mac/.local/share/opencode/worktree/eeddcb/velo-1666, refactor/arquitectura-1.66.6, base a2e7e61. Cloud: /Users/mac/.local/share/opencode/worktree/eeddcb/velo-cloud-refactor, refactor/arquitectura-cloud, base ec1ae9d. Sin commits nuevos. Trabajar exclusivamente en estos worktrees; preservar DeepSeek, estabilización y C1. Sin commits, merges, pushes ni despliegues autorizados.
+--- a/LESSONS.md
++++ b/LESSONS.md
+@@ -87,3 +87,11 @@
+ Los fixtures de comparación IPC deben fijar fechas generadas de unidades: received_at variaba entre corridas y produjo una diferencia temporal sin cambio de código de negocio. Fijar el dato sintético y volver a ejecutar los callbacks originales y los nuevos, manteniendo el campo en la comparación.
+ 
+ C2: test-sale-offers leía solo pos.js y falló al mover renderCart aunque el código visual seguía intacto. Antes de extraer vistas, buscar todas las pruebas que leen la ruta física; usar scripts/helpers/pos-sources según index.html y acompañar las assertions textuales con ejecución del renderer (regalo en cero, precio normal intacto). No atribuir un fallo de arnés a producción ni declararlo resuelto sin repetirlo.
++
++
++## 24 noviembre 2026 — runners antes de C3
++- Electron puede devolver 0 con process.exitCode=1 seguido de app.quit(); verificar salida real mediante un fallo inyectado y app.exit(1). El probe debe usar un argumento de modo inequívoco y verificar la fuente: Chromium inserta flags en argv.
++- No depender de un fixture guardado solo en /private/tmp. Crear SQLite/PG propios y datos sintéticos, mantener resultados compactos en docs.
++- UTF8 no garantiza casefold Unicode con locale C; fijar en_US.UTF-8 y verificar lower() antes de atribuir una falla a la refactorización.
++- NODE_V8_COVERAGE de procesos no cubre por sí solo las máquinas virtuales de Vitest. Verificar archivos realmente medidos y usar el proveedor oficial cuando haga falta. Seleccionar su versión desde el lockfile/instalación efectiva, no desde el límite mínimo del manifiesto; el primer intento 3.2.4 se corrigió a 3.2.7 antes de validar.
++- No excluir archivos integration.test del perfil rápido: contienen 18 pruebas siempre activas. Comparar identidades de casos, no solo recuentos.
+--- /dev/null
++++ b/docs/refactoring/24-RUNNER-INFRASTRUCTURE.md
+@@ -0,0 +1,105 @@
++# Infraestructura de runners antes de C3
++
++24 noviembre 2026. Plan aprobado por Wilfer. C3 NO iniciada. Resultados efectivos y limitaciones: [25-RUNNER-VALIDATION.md](25-RUNNER-VALIDATION.md).
++
++## Arquitectura y comandos
++
++Se reutilizan los scripts Electron/SQLite y contratos IPC de Desktop, Vitest/ESLint/TypeScript/Prisma de Cloud y el sandbox HTTP existente. No se sustituyó ningún framework ni se eliminó ninguna prueba. Los runners son independientes y se ejecutan desde su worktree:
++
++```sh
++npm ci
++# Solo Desktop: reconstruir better-sqlite3 para el ABI Electron cuando corresponda.
++npm run rebuild
++npm run verify:quick
++npm run verify:full
++```
++
++Cloud no necesita `rebuild`. En Desktop, antes del primer perfil completo, preparar los recursos públicos que electron-builder ya necesita:
++
++```sh
++node scripts/test-runner-package.cjs --prepare-cache
++```
++
++La preparación permite descargas del toolchain con entorno filtrado, sin ejecutar la aplicación, firmar ni publicar. El perfil completo vuelve a activar el bloqueo de red Node y usa Electron instalado. No equivale a una prueba de aislamiento físico sin Internet: ejecutables nativos quedan fuera de esa guarda. No usar `db:reset`, scripts de release ni `--publish always` para validar.
++
++Ejecutar un perfil por vez dentro del mismo worktree: Prisma, TypeScript y build generan salidas compartidas. Desktop y Cloud pueden ejecutarse independientemente. Cada ejecución imprime su directorio temporal `velo-runner-*`, conserva resultados JSON, logs privados y cobertura. Fallo o timeout detiene los pasos dependientes; no continuar C3 sobre una regresión. El timeout se registra como tal, nunca como PASS.
++
++## Desktop: rápido y completo
++
++Rápido: guarda de red, sintaxis V8 de JS raíz/src/lib sin ejecutar, contratos IPC, banca, lectura/presentación C2, IPC de campaña, POS, permisos, fechas y empaquetado estático. Son 13 componentes; no son 13 casos individuales. Desktop no tiene ESLint ni TypeScript propios: el parser comprueba sintaxis, no tipos ni lint semántico. No se impuso un framework nuevo al código comercial.
++
++Completo: unión sin duplicados de `npm test` y `test:tech-readiness`, CRM/contratos/empaquetado, upgrade SQLite sintético, pruebas GUI existentes y paquete nativo desempaquetado sin publicar. Incluye repositorios, transacciones, permisos, ventas/facturación sintéticas, impresión y controles de salida Electron. `test-runner-upgrade.cjs` crea y elimina exclusivamente su SQLite temporal; comprueba esquema y repetición, no todas las versiones históricas. Nunca toma `data/velo.db` como fixture.
++
++Las cuatro suites GUI reciben un perfil Electron temporal y bloqueo de solicitudes Chromium externas. Un control positivo comprueba loopback/perfil/bloqueo; otro inyecta fallos únicamente en memoria para exigir código de salida 1 en PDF, Excel, conteo, reporte y seguridad. El PDF recibido terminaba con código 0 al fallar: se corrigió su propagación de error y se preservó su limpieza de temporales.
++
++`test-runner-package.cjs` usa `electron-builder --dir --publish never`, desactiva descubrimiento de firma y revisa el ASAR: módulos extraídos presentes y ausencia de `.env`/datos operativos. La validación local fue macOS x64 sin firma. Los cuatro instaladores Windows continúan en el workflow existente mediante `buildPilot`; NO se construyeron aquí ni se certifica Windows a partir de macOS.
++
++## Cloud: rápido y completo
++
++Rápido: Prisma generate, lint, typecheck y los 644 casos siempre activos de Vitest; 154 casos PostgreSQL se omiten explícitamente. Se conservan 18 casos unitarios que viven en archivos llamados integration.test: no se filtran por nombre. Usa hasta dos workers y una URL loopback deliberadamente inoperante, sin RUN_DB_TESTS. No recoge cobertura Vitest para limitar sobrecarga. No se demostró mejora total de velocidad en este host.
++
++Completo: mismos preparativos; PostgreSQL 16 desechable; rol de aplicación NOSUPERUSER/NOCREATEDB/NOCREATEROLE/NOBYPASSRLS; verificación SQL del rol y minúsculas Unicode; migraciones únicamente en ese clúster; Vitest serial con RUN_DB_TESTS=1 y cobertura; compuerta contra omisiones; build con NODE_ENV=production; sandbox HTTP existente en una segunda base nueva con datos sintéticos. El modo de compilación producción no conecta con producción ni despliega.
++
++Requiere `initdb`, `pg_ctl`, `psql` y locale `en_US.UTF-8`. macOS usa `/usr/local/bin`; para otra ubicación exportar `VELO_PG_BIN`. Ubuntu hospedado prepara `/usr/lib/postgresql/16/bin`. Cloud completo local Windows se rechaza expresamente: usar Linux hospedado. No se acepta DATABASE_URL del operador ni se reutiliza un servidor PostgreSQL existente. UTF8 con locale C no equivale a casefold Unicode; el runner prueba esa condición antes de migrar.
++
++Se crea directorio/puerto propios, escucha solo loopback y usa trust para este entorno sintético en una máquina confiable. No es aislamiento frente a otros usuarios hostiles de la misma máquina. Se apaga el clúster al terminar normalmente o fallar; fallo del apagado devuelve error. Si se fuerza SIGKILL o se cancela el sistema, comprobar y apagar exclusivamente el clúster propio impreso con `pg_ctl -D <directorio>/postgres stop`. Nunca usar un data-dir ajeno.
++
++El sandbox usa SANDBOX_DIR/SANDBOX_STATE_FILE dentro del temporal, puerto propio y ECF_WATCHER=off; confirma que la API lanzada sigue viva y publicó su puerto antes de enviar credenciales ficticias. Cualquier 5xx falla la suite. El contrato cruzado opcional con Desktop se omite para mantener el runner Cloud independiente; no se da por probado.
++
++## Cobertura: alcance y dependencia justificada
++
++Desktop reutiliza NODE_V8_COVERAGE sin dependencias: unión de rangos de funciones observados en scripts cargados de raíz/src/lib, excluyendo vendor/generados. No es porcentaje global, líneas ni ramas. Archivos nunca cargados no forman parte del denominador.
++
++La cobertura nativa de procesos no registra el TypeScript ejecutado en las máquinas virtuales de Vitest; sus primeros resúmenes Cloud vacíos NO son cobertura de 0% del producto. Se añadió únicamente `@vitest/coverage-v8@3.2.7`, proveedor oficial opcional de la versión 3.2.7 fijada por el lockfile, sin actualizar Vitest. Justificación: medición de líneas/ramas/funciones TypeScript con remapeo AST que la instrumentación anterior no ofrece. Alternativas: duplicar runner con Istanbul o inventar un recolector; se descartaron. [Documentación oficial](https://v3.vitest.dev/guide/coverage).
++
++Cloud completo activa el proveedor, incluye explícitamente apps/api/src, apps/web/src y packages/*/src; incluye archivos sin cargar, excluye .d.ts y salidas generadas; exporta text-summary/json-summary al temporal. No hay umbrales artificiales. No equivale a cobertura E2E del navegador ni del servidor compilado del sandbox. La dependencia y su lockfile quedan reproducibles con npm ci. Las limitaciones y avisos de dependencias constan en 25.
++
++## DevOps: workflows locales
++
++Windows existente reconoce `refactor/**`, conservando sus triggers y opción buildPilot. Cloud CI conserva PR/manual y agrega push refactor, permisos contents:read, timeout y Vitest serial. El nuevo refactor-profiles.yml usa Windows hospedado para Desktop y Ubuntu24.04 para Cloud, permisos contents:read y cancelación por ref/evento. Ejecuta quick en PR/push refactor; manual permite quick o full (full hace quick primero). Los workflows anteriores conservan sus controles completos automáticos; el nuevo no duplica otro full automático.
++
++Artefactos: solo results.json y resúmenes de Vitest/cobertura, retención 7 días, publicación condicionada a que exista el directorio de salida. No adjuntar .env, clúster, SQLite, estado de login, logs crudos ni cobertura V8 cruda. Ningún workflow nuevo publica instaladores, despliega o usa runners autohospedados. YAML parseado localmente; GitHub Actions NO ejecutado en esta tarea, sin push autorizado. No confundir configuración con validación remota.
++
++## Playwright y flujos sin protección
++
++Playwright aportaría navegación/autenticación/POS en navegador, capacidad que falta actualmente. Se evaluó y no se instaló: primero hace falta diseñar fixtures estables de login/roles/POS y un web server de prueba completamente aislado; las pruebas GUI específicas de Electron y API existentes se reutilizaron ahora. [Electron es experimental](https://playwright.dev/docs/api/class-electron); [instalación oficial](https://playwright.dev/docs/intro). La brecha de E2E comercial en navegador queda ABIERTA, no cubierta por DOM simulado/API ni por screenshots. Tampoco se validó hardware real de impresión, emisión fiscal o actualización instalada en clientes.
++
++## Inventario de cambios por archivo
++
++| Archivo(s) | Responsabilidad del cambio |
++| --- | --- |
++| scripts/velo-runner.cjs (ambos) | Coordinar perfiles, entorno, temporales, tiempos, fallo/timeout e informes. |
++| scripts/runner-network-guard.cjs (ambos) | Limitar conexiones Node a loopback en las pruebas. |
++| scripts/test-runner-safety.cjs (ambos) | Comprobar entorno y rechazo externo/conexión local. |
++| scripts/runner-coverage.cjs (ambos) | Resumir rangos V8 nativos; no sustituye cobertura Vitest. |
++| package.json (ambos) | Entradas verify:quick/full; Cloud añade proveedor oficial V8. |
++| package-lock.json (Cloud) | Fijar proveedor/transitivas para npm ci; Vitest mantiene 3.2.7. |
++| vitest.config.ts (Cloud) | Alcance explícito de cobertura y reporteros, apagada salvo petición del perfil. |
++| scripts/sandbox/env.sh (Cloud) | Directorio/estado externos configurables y watcher fiscal apagado. |
++| scripts/sandbox/run.sh (Cloud) | Logs/estado por ejecución y confirmar la API propia antes de usarla. |
++| scripts/test-runner-syntax.cjs (Desktop) | Sintaxis sin ejecutar producción ni alterar vendor. |
++| scripts/test-runner-upgrade.cjs (Desktop) | SQLite sintética reproducible para la suite existente. |
++| scripts/test-runner-package.cjs (Desktop) | Paquete temporal sin firma/publicación y revisión de ASAR. |
++| scripts/runner-electron-profile.cjs (Desktop) | userData temporal y bloqueo de red Chromium. |
++| scripts/test-runner-electron-safety.cjs (Desktop) | Prueba positiva de perfil/loopback/bloqueo. |
++| scripts/test-runner-electron-exit.cjs (Desktop) | Probar códigos de salida y fuente correcta con fallos en memoria. |
++| scripts/test-pdf-compatibility.js (Desktop) | Usar perfil temporal, limpiar temporales y propagar fallo con salida 1. |
++| scripts/test-inventory-count-ui.js (Desktop) | Adoptar aislamiento del perfil GUI; conservar aserciones. |
++| scripts/test-excel-ui.js (Desktop) | Adoptar aislamiento del perfil GUI; conservar aserciones. |
++| scripts/test-report-export-ecf-ui.js (Desktop) | Adoptar aislamiento del perfil GUI; conservar fixture C2 recibido. |
++| .github/workflows/refactor-profiles.yml (ambos) | Quick automático y full manual, hospedados, resúmenes como artifacts. |
++| .github/workflows/windows-readiness.yml (Desktop) | Añadir refactor/** sin cambiar el control de instaladores. |
++| .github/workflows/ci.yml (Cloud) | Añadir refactor/**, permisos mínimos, timeout y pruebas seriales. |
++| docs/refactoring/24-RUNNER-INFRASTRUCTURE.md | Comandos, arquitectura, seguridad y límites reproducibles. |
++| docs/refactoring/25-RUNNER-VALIDATION.md y runner-results/*.json | Resultados reales, tiempos, cobertura y clasificación de fallos. |
++| docs/refactoring/runner-results/runner-infrastructure.patch | Reversa exclusiva de esta tarea, excluye el propio parche. |
++| AI_HANDOFF.md (ambos) | Estado actual y siguiente paso, conservando el historial previo. |
++| LESSONS.md (ambos) | Evitar falsos éxitos, fixtures efímeros y mediciones engañosas. |
++
++El lockfile actualiza la metainformación apps/web de 0.2.7 a la versión 0.2.8 que ya tenía su manifiesto recibido, sin editar ese manifiesto ni su código. js-tokens10 es requerido por ast-v8-to-istanbul del proveedor, mientras strip-literal conserva js-tokens9 anidado; tinyspy pasa de 4.0.4 a 4.0.6 al resolver la cadena de desarrollo existente. No se actualizó una versión mayor del framework ni dependencias comerciales para esta tarea.
++
++## Seguridad, revisión y reversa
++
++Entorno de hijos por allowlist, VELO_ENV_FILE sintético existente, proveedores externos apagados, guarda fetch/http/https/Socket en Node y guarda Chromium en las suites GUI; el autotest prueba rechazo externo y loopback operativo. No es sandbox frente a código hostil que quite la guarda, otros ejecutables nativos, UDP o todas las APIs del SO. No se usaron secretos, bases reales ni datos de clientes, no se alteró lógica comercial, migraciones o secuencias fiscales.
++
++La revisión compara código de producción contra los hashes del ZIP de auditoría C2, preserva DeepSeek/C1/C2 y comprueba un parche inverso solo de esta tarea. Respaldos recibidos: /private/tmp/velo-runners-backups. Nunca reset/restore global: contienen cambios previos ajenos. Comprobar el parche propio con `git apply --reverse --check` antes de cualquier reversa y revisar hunks si hubo trabajo posterior. La documentación y resúmenes se conservan dentro de docs/refactoring; las evidencias temporales pueden expirar.
+--- /dev/null
++++ b/docs/refactoring/25-RUNNER-VALIDATION.md
+@@ -0,0 +1,69 @@
++# Validación real de runners — 24 noviembre 2026
++
++C3 NO iniciada. Infraestructura implementada en los dos worktrees autorizados; sin commits, pushes, tags, merges ni despliegues. Estos resultados son locales macOS x64 con Node22.14.0, Electron instalado y PostgreSQL16; no certifican GitHub Actions ni Windows.
++
++## QA: perfiles finales
++
++Comandos ejecutados desde cada worktree: `npm run verify:quick` y `npm run verify:full`.
++
++| Ejecución | Componentes | Suma de tiempos por paso | Sufijo de carpeta temporal |
++| --- | --- | --- | --- |
++| desktop-full | 93/93 PASS | 155.550 s | `3kpBj9` |
++| desktop-quick | 13/13 PASS | 30.966 s | `pEZaS2` |
++| cloud-full | 16/16 PASS | 419.376 s | `Sihh2g` |
++| cloud-quick | 5/5 PASS | 83.977 s | `HBEBbq` |
++
++Los tiempos suman pasos, no son un benchmark comparable entre máquinas ni promesa de velocidad. Los componentes Desktop contienen múltiples casos/aserciones; no sumar sus números a los casos Vitest.
++
++- Desktop completo final: 93 componentes aprobados, incluidos SQLite/transacciones/permisos/facturación sintética/impresión, GUI, IPC, upgrade sintético, seguridad Electron y fallos sintéticos con salida 1. Paquete macOS desempaquetado sin firma/publicación y ASAR verificado. Rápido: 13/13.
++- Cloud completo final: lint, typecheck, Prisma generate y migraciones aisladas, 798/798 casos Vitest aprobados, 0 fallidos, 0 omitidos. Las 154 pruebas PostgreSQL/RLS antes pendientes se ejecutaron. Build posterior en modo producción aprobado. Sandbox HTTP existente: 6/6 aprobadas sobre una segunda base sintética; contrato cruzado Desktop omitido expresamente. El clúster propio se apagó con resultado PASS.
++- Cloud rápido: 644 aprobados, 0 fallidos, 154 omitidos deliberadamente por no iniciar PostgreSQL. Conserva exactamente el conjunto de 644 casos activos de la ejecución previa, incluidos 18 dentro de archivos integration.test. SHA256 del conjunto ordenado archivo::nombre: `22661f7d19bd271b2b9df52ec84a5af279977ffec94dba4e375a037241149b9d`.
++- Preparación explícita del caché electron-builder aprobada; se descargó su recurso público icons-bundle.tar.gz. Ejecución posterior con guarda de red aprobada. No son cuatro instaladores ni prueba de publicación.
++- Controles Electron negativos persistentes: PDF/seguridad/conteo/Excel/reporte devolvieron 1 ante falla inyectada en memoria. Positivos PDF/seguridad devolvieron 0 con marcador de éxito y marcador de fuente real.
++
++## Cobertura inicial
++
++Desktop nativo: 76 archivos cargados, 2011/2305 rangos de funciones observados ejecutados. NO es porcentaje global de funciones, líneas ni ramas; faltan archivos nunca cargados y source maps. Resumen por archivo conservado.
++
++Cloud: proveedor oficial V8 3.2.7, perfil completo final, sin umbral. Incluye explícitamente código API/web/paquetes aunque no se cargue. Las páginas web sin pruebas reducen estos valores y siguen sin E2E comercial.
++
++| Métrica Cloud | Cubierto/total | Porcentaje del alcance configurado |
++| --- | --- | --- |
++| lines | 20412/37296 | 54.72% |
++| statements | 20412/37296 | 54.72% |
++| functions | 1207/1284 | 94% |
++| branches | 9727/12422 | 78.3% |
++
++Los primeros resúmenes nativos Cloud (0 archivos en quick, 2 archivos auxiliares en el full previo) NO medían el código Vitest. Se descartaron como línea base del producto. Native NODE_V8_COVERAGE no captura por sí solo las máquinas virtuales Vitest; se añadió la capacidad faltante mediante su proveedor oficial, conservando el runner 3.2.7 recibido.
++
++## Fallos encontrados y clasificación
++
++| Hallazgo real | Clasificación | Resolución / límite |
++| --- | --- | --- |
++| PDF: fallo sintético observado con salida 0 en el snapshot recibido | Preexistente en infraestructura de test | app.exit(1), limpieza antes de salir y prueba negativa persistente. No se cambió impresión comercial. |
++| Fixture de upgrade temporal C2 desaparecido | Infraestructura no reproducible recibida | Fixture sintético permanente en scripts; ninguna base real. |
++| Guarda Socket.connect omitía la forma normalizada de argumentos | Regresión del nuevo runner detectada por autotest | Se desenvolvió la forma array; autotest y suites posteriores PASS. |
++| node --check: error interno WeakRef con source map de Leaflet | Límite de la herramienta | Parser vm.Script sin ejecutar; vendor intacto. |
++| PostgreSQL: arranque falló con entorno locale heredado; C locale falló búsqueda con mayúsculas acentuadas (797/798) | Entorno nuevo incorrecto; supuesto de casefold Unicode del producto | Clúster en_US.UTF-8 y prueba SQL antes de migrar; 798/798. No se corrigió lógica comercial. Locale C sigue fuera de este entorno soportado. |
++| Primer Vitest completo excedió 600 s | Timeout de infraestructura, nunca PASS | Límite 1800 s, ejecución serial, registro TIMEOUT y apagado propio. |
++| Primeros probes Electron seleccionaban argv[2] ocupado por flags Chromium | Error del probe nuevo | Último argumento y marcador explícito de fuente; se repitieron negativos/positivos. Resultados anteriores no contados. |
++| Primer proveedor elegido por el mínimo ^3.2.4 | Error de selección de dependencia | Se contrastó lockfile: versión efectiva 3.2.7; proveedor final exacto 3.2.7. Vitest final conserva versión recibida. |
++| electron-builder sin icons-bundle en caché | Dependencia de toolchain faltante | Preparación pública explícita; paquete posterior PASS, sin firma/publicación. |
++
++No se atribuye ninguno de estos fallos a C2 sin evidencia. No se modificó código comercial para ocultar errores. Las ejecuciones fallidas y previas permanecen en temporales; los resúmenes seleccionados documentan cuáles cuentan como línea base.
++
++## Seguridad, revisión y límites
++
++`npm ci --no-audit --no-fund` final: PASS, 766 paquetes instalados en 18 s; luego se repitió verify:quick. Avisos de paquetes obsoletos conservados, sin actualizaciones automáticas. Auditoría npm consultada sin aplicar fixes: lockfile recibido 24 entradas afectadas (14 moderadas, 8 altas, 2 críticas); final 27 (17 moderadas, 8 altas, 2 críticas). Las tres entradas moderadas adicionales son @vitest/coverage-v8, test-exclude y glob, incluyendo propagación de avisos, NO tres vulnerabilidades independientes. Los avisos altos/críticos ya existían. El proveedor se ejecuta solo sobre código local confiable, no como servidor público; esto no elimina los avisos. npm propone cambios mayores para parte de la cadena Vitest; requieren otra unidad de mantenimiento, no se aplicaron para esta tarea. No declarar dependencias libres de vulnerabilidades.
++
++Entorno filtrado y archivos sintéticos, guardas Node/Chromium, rol sin bypass RLS, ECF watcher apagado, proveedores externos deshabilitados. No se usaron credenciales ni bases productivas; sin emisión fiscal real. El trust local está limitado al clúster loopback sintético en máquina confiable, no a usuarios hostiles del host.
++
++Workflows YAML parseados localmente; scripts CJS parseados; Bash comprobado con bash -n; git diff --check y reversa del parche propio comprobados. Archivos de producción Desktop143/Cloud514 comparados con hashes fuente del ZIP C2: sin diferencias por esta tarea. La revisión distingue cambios C1/C2/DeepSeek del parche de runners.
++
++Límites pendientes: sin ejecución remota de Actions/Windows; sin cuatro instaladores Windows; sin hardware de impresora; sin todas las versiones históricas de upgrade; sin E2E navegador POS/login/permisos; contrato opcional Desktop↔Cloud no ejecutado en este perfil. Playwright evaluado, no instalado. Cobertura Desktop parcial; cobertura Cloud no sustituye los E2E ausentes. No declarar cobertura completa.
++
++## Evidencia y continuidad
++
++Resúmenes persistidos en runner-results/ junto a este documento: resultados por paso, resumen Vitest y cobertura. Los logs y datos crudos quedan únicamente en las carpetas temporales impresas, que pueden expirar; no se adjuntan a CI por contener fixtures/estado sintético. Dependencias: herramientas existentes más proveedor oficial V8 necesario; sin otro framework, browser ni runner autohospedado.
++
++Reversa: parche propio runner-results/runner-infrastructure.patch, comprobar con git apply --reverse --check antes de aplicar. No restaurar el worktree contra HEAD: descartaría avances anteriores. El siguiente agente debe leer este documento y AI_HANDOFF.md, contrastar Git y esperar la instrucción para C3.
+--- /dev/null
++++ b/docs/refactoring/runner-results/desktop-full-coverage-summary.json
+@@ -0,0 +1,386 @@
++{
++  "method": "Native NODE_V8_COVERAGE; union of observed function ranges",
++  "limitations": "Only loaded/instrumented scripts; no source-map line or branch coverage; unloaded files excluded. Not total application coverage.",
++  "files": [
++    {
++      "file": "src/main/pdf-document.js",
++      "observedFunctions": 21,
++      "executedFunctions": 20
++    },
++    {
++      "file": "lib/url-safe.js",
++      "observedFunctions": 4,
++      "executedFunctions": 4
++    },
++    {
++      "file": "lib/portal-public-check.js",
++      "observedFunctions": 9,
++      "executedFunctions": 6
++    },
++    {
++      "file": "lib/whatsapp-url.js",
++      "observedFunctions": 3,
++      "executedFunctions": 3
++    },
++    {
++      "file": "lib/customer-phone.js",
++      "observedFunctions": 3,
++      "executedFunctions": 3
++    },
++    {
++      "file": "src/js/input-normalization.js",
++      "observedFunctions": 29,
++      "executedFunctions": 19
++    },
++    {
++      "file": "database.js",
++      "observedFunctions": 690,
++      "executedFunctions": 567
++    },
++    {
++      "file": "lib/dates.js",
++      "observedFunctions": 3,
++      "executedFunctions": 3
++    },
++    {
++      "file": "src/js/business-dates.js",
++      "observedFunctions": 12,
++      "executedFunctions": 12
++    },
++    {
++      "file": "lib/text-normalize.js",
++      "observedFunctions": 3,
++      "executedFunctions": 3
++    },
++    {
++      "file": "lib/desktop-ecf.js",
++      "observedFunctions": 13,
++      "executedFunctions": 10
++    },
++    {
++      "file": "lib/money.js",
++      "observedFunctions": 2,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/js/offer-allocation.js",
++      "observedFunctions": 26,
++      "executedFunctions": 26
++    },
++    {
++      "file": "lib/pending-invoices.js",
++      "observedFunctions": 12,
++      "executedFunctions": 12
++    },
++    {
++      "file": "lib/cash-session-totals.js",
++      "observedFunctions": 3,
++      "executedFunctions": 3
++    },
++    {
++      "file": "lib/user-operational-permissions.js",
++      "observedFunctions": 12,
++      "executedFunctions": 12
++    },
++    {
++      "file": "lib/ncf-sequences.js",
++      "observedFunctions": 30,
++      "executedFunctions": 29
++    },
++    {
++      "file": "src/main/salespeople-repo.js",
++      "observedFunctions": 83,
++      "executedFunctions": 78
++    },
++    {
++      "file": "src/main/checkout-orders-repo.js",
++      "observedFunctions": 23,
++      "executedFunctions": 23
++    },
++    {
++      "file": "src/main/repos/fixed-assets-repo.js",
++      "observedFunctions": 20,
++      "executedFunctions": 20
++    },
++    {
++      "file": "src/main/repos/conduce-repo.js",
++      "observedFunctions": 33,
++      "executedFunctions": 30
++    },
++    {
++      "file": "src/main/repos/crm-repo.js",
++      "observedFunctions": 68,
++      "executedFunctions": 61
++    },
++    {
++      "file": "src/main/repos/deliveries-repo.js",
++      "observedFunctions": 9,
++      "executedFunctions": 9
++    },
++    {
++      "file": "src/main/repos/settings-repo.js",
++      "observedFunctions": 6,
++      "executedFunctions": 6
++    },
++    {
++      "file": "src/main/repos/suppliers-repo.js",
++      "observedFunctions": 7,
++      "executedFunctions": 7
++    },
++    {
++      "file": "src/main/repos/maintenance-repo.js",
++      "observedFunctions": 9,
++      "executedFunctions": 8
++    },
++    {
++      "file": "src/main/repos/vehicles-repo.js",
++      "observedFunctions": 9,
++      "executedFunctions": 8
++    },
++    {
++      "file": "src/main/repos/reports-repo.js",
++      "observedFunctions": 12,
++      "executedFunctions": 12
++    },
++    {
++      "file": "src/main/repos/bank-recon-repo.js",
++      "observedFunctions": 28,
++      "executedFunctions": 28
++    },
++    {
++      "file": "src/main/repos/product-catalog-read-repo.js",
++      "observedFunctions": 7,
++      "executedFunctions": 7
++    },
++    {
++      "file": "src/main/sale-corrections-repo.js",
++      "observedFunctions": 89,
++      "executedFunctions": 88
++    },
++    {
++      "file": "lib/walk-in-credit.js",
++      "observedFunctions": 4,
++      "executedFunctions": 4
++    },
++    {
++      "file": "versioning.js",
++      "observedFunctions": 171,
++      "executedFunctions": 164
++    },
++    {
++      "file": "lib/inventory-count.js",
++      "observedFunctions": 24,
++      "executedFunctions": 24
++    },
++    {
++      "file": "lib/consignment-physical.js",
++      "observedFunctions": 11,
++      "executedFunctions": 11
++    },
++    {
++      "file": "lib/cloud-cutover-freeze.js",
++      "observedFunctions": 17,
++      "executedFunctions": 16
++    },
++    {
++      "file": "src/js/module-access.js",
++      "observedFunctions": 10,
++      "executedFunctions": 7
++    },
++    {
++      "file": "lib/login-rate-limit.js",
++      "observedFunctions": 5,
++      "executedFunctions": 5
++    },
++    {
++      "file": "src/main/ipc/handlers/banking.js",
++      "observedFunctions": 19,
++      "executedFunctions": 15
++    },
++    {
++      "file": "src/main/ipc/handlers/catalog-read.js",
++      "observedFunctions": 11,
++      "executedFunctions": 11
++    },
++    {
++      "file": "src/main/ipc/handlers/reports.js",
++      "observedFunctions": 9,
++      "executedFunctions": 9
++    },
++    {
++      "file": "src/main/ipc/handlers/crm.js",
++      "observedFunctions": 14,
++      "executedFunctions": 14
++    },
++    {
++      "file": "src/main/ipc/handlers/suppliers.js",
++      "observedFunctions": 6,
++      "executedFunctions": 6
++    },
++    {
++      "file": "src/main/ipc/handlers/branches.js",
++      "observedFunctions": 6,
++      "executedFunctions": 6
++    },
++    {
++      "file": "src/main/ipc/handlers/vehicles.js",
++      "observedFunctions": 7,
++      "executedFunctions": 7
++    },
++    {
++      "file": "src/main/ipc/handlers/techDescriptions.js",
++      "observedFunctions": 5,
++      "executedFunctions": 5
++    },
++    {
++      "file": "lib/pos-authorization-policy.js",
++      "observedFunctions": 10,
++      "executedFunctions": 10
++    },
++    {
++      "file": "src/main/business-context.js",
++      "observedFunctions": 18,
++      "executedFunctions": 17
++    },
++    {
++      "file": "lib/sql-safe.js",
++      "observedFunctions": 2,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/main/ipc-bridge.js",
++      "observedFunctions": 26,
++      "executedFunctions": 14
++    },
++    {
++      "file": "src/main/net-client.js",
++      "observedFunctions": 11,
++      "executedFunctions": 6
++    },
++    {
++      "file": "src/main/connection.js",
++      "observedFunctions": 9,
++      "executedFunctions": 7
++    },
++    {
++      "file": "lib/equiparts-import.js",
++      "observedFunctions": 62,
++      "executedFunctions": 60
++    },
++    {
++      "file": "lib/normalize-financial.js",
++      "observedFunctions": 3,
++      "executedFunctions": 3
++    },
++    {
++      "file": "src/js/cash-close-policy.js",
++      "observedFunctions": 7,
++      "executedFunctions": 7
++    },
++    {
++      "file": "src/js/printer-profiles.js",
++      "observedFunctions": 33,
++      "executedFunctions": 31
++    },
++    {
++      "file": "src/js/zpl-labels.js",
++      "observedFunctions": 51,
++      "executedFunctions": 46
++    },
++    {
++      "file": "lib/print-engines.js",
++      "observedFunctions": 68,
++      "executedFunctions": 32
++    },
++    {
++      "file": "src/main/print-reference.js",
++      "observedFunctions": 4,
++      "executedFunctions": 4
++    },
++    {
++      "file": "src/main/excel-report.js",
++      "observedFunctions": 17,
++      "executedFunctions": 17
++    },
++    {
++      "file": "src/main/system-doctor.js",
++      "observedFunctions": 60,
++      "executedFunctions": 54
++    },
++    {
++      "file": "src/main/server-service.js",
++      "observedFunctions": 60,
++      "executedFunctions": 49
++    },
++    {
++      "file": "lib/network-addresses.js",
++      "observedFunctions": 8,
++      "executedFunctions": 8
++    },
++    {
++      "file": "src/main/terminal-handoff.js",
++      "observedFunctions": 24,
++      "executedFunctions": 24
++    },
++    {
++      "file": "src/main/service-config.js",
++      "observedFunctions": 11,
++      "executedFunctions": 8
++    },
++    {
++      "file": "src/main/net-server.js",
++      "observedFunctions": 16,
++      "executedFunctions": 10
++    },
++    {
++      "file": "lib/tech-catalog.js",
++      "observedFunctions": 6,
++      "executedFunctions": 6
++    },
++    {
++      "file": "src/main/service-portal.js",
++      "observedFunctions": 31,
++      "executedFunctions": 29
++    },
++    {
++      "file": "license.js",
++      "observedFunctions": 16,
++      "executedFunctions": 15
++    },
++    {
++      "file": "lib/cloud-migration-package.js",
++      "observedFunctions": 23,
++      "executedFunctions": 22
++    },
++    {
++      "file": "lib/tech-test-data.js",
++      "observedFunctions": 13,
++      "executedFunctions": 13
++    },
++    {
++      "file": "lib/cloud-direct.js",
++      "observedFunctions": 56,
++      "executedFunctions": 46
++    },
++    {
++      "file": "lib/cloud-direct-flow.js",
++      "observedFunctions": 32,
++      "executedFunctions": 20
++    },
++    {
++      "file": "lib/desktop-business-import.js",
++      "observedFunctions": 9,
++      "executedFunctions": 8
++    },
++    {
++      "file": "lib/control-report.js",
++      "observedFunctions": 15,
++      "executedFunctions": 13
++    },
++    {
++      "file": "lib/continuity-backup.js",
++      "observedFunctions": 7,
++      "executedFunctions": 7
++    }
++  ]
++}
+\ No newline at end of file
+--- /dev/null
++++ b/docs/refactoring/runner-results/desktop-full-results.json
+@@ -0,0 +1,757 @@
++{
++  "profile": "full",
++  "cloud": false,
++  "runtime": {
++    "node": "v22.14.0",
++    "v8": "12.4.254.21-node.22",
++    "platform": "darwin",
++    "arch": "x64",
++    "packageVersion": "1.66.6"
++  },
++  "results": [
++    {
++      "name": "runner-safety",
++      "code": 0,
++      "coverageEnabled": false,
++      "status": "PASS",
++      "seconds": 0.077,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/runner-safety.log"
++    },
++    {
++      "name": "syntax",
++      "code": 0,
++      "coverageEnabled": false,
++      "status": "PASS",
++      "seconds": 0.273,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/syntax.log"
++    },
++    {
++      "name": "electron-safety",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.744,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/electron-safety.log"
++    },
++    {
++      "name": "electron-exit-codes",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 3.963,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/electron-exit-codes.log"
++    },
++    {
++      "name": "test:url",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.4,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_url.log"
++    },
++    {
++      "name": "test:input-normalization",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.443,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_input-normalization.log"
++    },
++    {
++      "name": "test:text-case",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.766,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_text-case.log"
++    },
++    {
++      "name": "test:business-dates",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.553,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_business-dates.log"
++    },
++    {
++      "name": "test:user-permissions",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.809,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_user-permissions.log"
++    },
++    {
++      "name": "test:login",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.41,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_login.log"
++    },
++    {
++      "name": "test:ipc-contract",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.361,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_ipc-contract.log"
++    },
++    {
++      "name": "test:banking-handlers",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.359,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_banking-handlers.log"
++    },
++    {
++      "name": "test:c2-catalog",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 2.404,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_c2-catalog.log"
++    },
++    {
++      "name": "test:c2-catalog-ipc",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.459,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_c2-catalog-ipc.log"
++    },
++    {
++      "name": "test:c2-presentation",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.453,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_c2-presentation.log"
++    },
++    {
++      "name": "test:campaign-bank",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.406,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_campaign-bank.log"
++    },
++    {
++      "name": "test:campaign-reports",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.391,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_campaign-reports.log"
++    },
++    {
++      "name": "test:campaign-fleet",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.323,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_campaign-fleet.log"
++    },
++    {
++      "name": "test:campaign-directory",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.387,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_campaign-directory.log"
++    },
++    {
++      "name": "test:campaign-ipc",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.367,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_campaign-ipc.log"
++    },
++    {
++      "name": "test:pos-modules",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.393,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_pos-modules.log"
++    },
++    {
++      "name": "test:deliveries-repo",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.345,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_deliveries-repo.log"
++    },
++    {
++      "name": "test:sidebar",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.384,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_sidebar.log"
++    },
++    {
++      "name": "test:pos",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.531,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_pos.log"
++    },
++    {
++      "name": "test:pos-policy",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.355,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_pos-policy.log"
++    },
++    {
++      "name": "test:data-loader",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.381,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_data-loader.log"
++    },
++    {
++      "name": "test:checkout",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.303,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_checkout.log"
++    },
++    {
++      "name": "test:customer-companies",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.526,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_customer-companies.log"
++    },
++    {
++      "name": "test:client-account",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.378,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_client-account.log"
++    },
++    {
++      "name": "test:business",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 2.016,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_business.log"
++    },
++    {
++      "name": "test:import",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.708,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_import.log"
++    },
++    {
++      "name": "test:all-in-one",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.614,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_all-in-one.log"
++    },
++    {
++      "name": "test:all-in-one-integration",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 2.022,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_all-in-one-integration.log"
++    },
++    {
++      "name": "test:financial",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.456,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_financial.log"
++    },
++    {
++      "name": "test:fixed-assets",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.368,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_fixed-assets.log"
++    },
++    {
++      "name": "test:conduce-repo",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.292,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_conduce-repo.log"
++    },
++    {
++      "name": "test:external-expenses",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.251,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_external-expenses.log"
++    },
++    {
++      "name": "test:payment-ui",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.413,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_payment-ui.log"
++    },
++    {
++      "name": "test:cash-ui",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.344,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_cash-ui.log"
++    },
++    {
++      "name": "test:cash-policy",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.28,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_cash-policy.log"
++    },
++    {
++      "name": "test:cash-income",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.296,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_cash-income.log"
++    },
++    {
++      "name": "test:cash-expense",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.296,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_cash-expense.log"
++    },
++    {
++      "name": "test:icons",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.322,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_icons.log"
++    },
++    {
++      "name": "test:printing",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.945,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_printing.log"
++    },
++    {
++      "name": "test:excel",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.013,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_excel.log"
++    },
++    {
++      "name": "test:excel-ui",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.195,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_excel-ui.log"
++    },
++    {
++      "name": "test:report-export-ui",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.666,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_report-export-ui.log"
++    },
++    {
++      "name": "test:pdf-compatibility",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 7.602,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_pdf-compatibility.log"
++    },
++    {
++      "name": "test:pending-invoices",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.613,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_pending-invoices.log"
++    },
++    {
++      "name": "test:sqlite-runtime",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.247,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_sqlite-runtime.log"
++    },
++    {
++      "name": "test:salespeople",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.483,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_salespeople.log"
++    },
++    {
++      "name": "test:payroll-documents",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.403,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_payroll-documents.log"
++    },
++    {
++      "name": "test:documents",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.483,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_documents.log"
++    },
++    {
++      "name": "test:sales-workflow",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.524,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_sales-workflow.log"
++    },
++    {
++      "name": "test:sale-corrections",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.976,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_sale-corrections.log"
++    },
++    {
++      "name": "test:additional-charges",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.544,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_additional-charges.log"
++    },
++    {
++      "name": "test:sales-history-performance",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.935,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_sales-history-performance.log"
++    },
++    {
++      "name": "test:system-doctor",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.384,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_system-doctor.log"
++    },
++    {
++      "name": "test:ncf",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.618,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_ncf.log"
++    },
++    {
++      "name": "test:server-service",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 6.964,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_server-service.log"
++    },
++    {
++      "name": "test:experience",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.408,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_experience.log"
++    },
++    {
++      "name": "test:product-units",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.545,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_product-units.log"
++    },
++    {
++      "name": "test:serialized-sale",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.583,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_serialized-sale.log"
++    },
++    {
++      "name": "test:service-orders",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.617,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_service-orders.log"
++    },
++    {
++      "name": "test:service-portal",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.58,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_service-portal.log"
++    },
++    {
++      "name": "test:trade-in-warranty",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.594,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_trade-in-warranty.log"
++    },
++    {
++      "name": "test:suite-license",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.548,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_suite-license.log"
++    },
++    {
++      "name": "test:tech-lifecycle",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.689,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_tech-lifecycle.log"
++    },
++    {
++      "name": "test:cloud-migration-package",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 3.666,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_cloud-migration-package.log"
++    },
++    {
++      "name": "test:cloud-cutover",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 2.707,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_cloud-cutover.log"
++    },
++    {
++      "name": "test:tech-test-data",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.932,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_tech-test-data.log"
++    },
++    {
++      "name": "test:cloud-direct",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.507,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_cloud-direct.log"
++    },
++    {
++      "name": "release:check",
++      "code": 0,
++      "coverageEnabled": false,
++      "status": "PASS",
++      "seconds": 16.416,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/release_check.log"
++    },
++    {
++      "name": "test:suite-invariants",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.453,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_suite-invariants.log"
++    },
++    {
++      "name": "test:global-search",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 3.317,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_global-search.log"
++    },
++    {
++      "name": "test:walk-in-credit",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.924,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_walk-in-credit.log"
++    },
++    {
++      "name": "test:sale-cancellation-payments",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 2.009,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_sale-cancellation-payments.log"
++    },
++    {
++      "name": "test:sale-offers",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.832,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_sale-offers.log"
++    },
++    {
++      "name": "test:desktop-ecf",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.94,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_desktop-ecf.log"
++    },
++    {
++      "name": "test:imei-consistency",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.591,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_imei-consistency.log"
++    },
++    {
++      "name": "test:inventory-count",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.856,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_inventory-count.log"
++    },
++    {
++      "name": "test:inventory-count-ui",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 2.144,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_inventory-count-ui.log"
++    },
++    {
++      "name": "test:manual-backup",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.798,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_manual-backup.log"
++    },
++    {
++      "name": "test:desktop-business-import",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.591,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_desktop-business-import.log"
++    },
++    {
++      "name": "test:consignment-physical",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.704,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_consignment-physical.log"
++    },
++    {
++      "name": "test:continuity-picker",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.402,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_continuity-picker.log"
++    },
++    {
++      "name": "test:control-report",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.717,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_control-report.log"
++    },
++    {
++      "name": "test:terminal-handoff",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 0.689,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_terminal-handoff.log"
++    },
++    {
++      "name": "test:tech-premium",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 2.714,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_tech-premium.log"
++    },
++    {
++      "name": "test:crm",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.618,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/test_crm.log"
++    },
++    {
++      "name": "verify:packaging",
++      "code": 0,
++      "coverageEnabled": false,
++      "status": "PASS",
++      "seconds": 0.371,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/verify_packaging.log"
++    },
++    {
++      "name": "upgrade-synthetic",
++      "code": 0,
++      "coverageEnabled": true,
++      "status": "PASS",
++      "seconds": 1.743,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/upgrade-synthetic.log"
++    },
++    {
++      "name": "package-unpacked",
++      "code": 0,
++      "coverageEnabled": false,
++      "status": "PASS",
++      "seconds": 11.128,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-3kpBj9/package-unpacked.log"
++    }
++  ]
++}
+--- /dev/null
++++ b/docs/refactoring/runner-results/desktop-quick-coverage-summary.json
+@@ -0,0 +1,221 @@
++{
++  "method": "Native NODE_V8_COVERAGE; union of observed function ranges",
++  "limitations": "Only loaded/instrumented scripts; no source-map line or branch coverage; unloaded files excluded. Not total application coverage.",
++  "files": [
++    {
++      "file": "lib/url-safe.js",
++      "observedFunctions": 4,
++      "executedFunctions": 4
++    },
++    {
++      "file": "lib/portal-public-check.js",
++      "observedFunctions": 9,
++      "executedFunctions": 6
++    },
++    {
++      "file": "lib/whatsapp-url.js",
++      "observedFunctions": 3,
++      "executedFunctions": 3
++    },
++    {
++      "file": "lib/customer-phone.js",
++      "observedFunctions": 3,
++      "executedFunctions": 3
++    },
++    {
++      "file": "src/js/business-dates.js",
++      "observedFunctions": 12,
++      "executedFunctions": 12
++    },
++    {
++      "file": "lib/dates.js",
++      "observedFunctions": 3,
++      "executedFunctions": 3
++    },
++    {
++      "file": "src/main/ipc/handlers/banking.js",
++      "observedFunctions": 19,
++      "executedFunctions": 15
++    },
++    {
++      "file": "database.js",
++      "observedFunctions": 435,
++      "executedFunctions": 125
++    },
++    {
++      "file": "lib/text-normalize.js",
++      "observedFunctions": 3,
++      "executedFunctions": 1
++    },
++    {
++      "file": "lib/desktop-ecf.js",
++      "observedFunctions": 6,
++      "executedFunctions": 1
++    },
++    {
++      "file": "lib/money.js",
++      "observedFunctions": 2,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/js/offer-allocation.js",
++      "observedFunctions": 26,
++      "executedFunctions": 13
++    },
++    {
++      "file": "lib/pending-invoices.js",
++      "observedFunctions": 6,
++      "executedFunctions": 3
++    },
++    {
++      "file": "lib/cash-session-totals.js",
++      "observedFunctions": 3,
++      "executedFunctions": 2
++    },
++    {
++      "file": "lib/user-operational-permissions.js",
++      "observedFunctions": 12,
++      "executedFunctions": 12
++    },
++    {
++      "file": "lib/ncf-sequences.js",
++      "observedFunctions": 21,
++      "executedFunctions": 7
++    },
++    {
++      "file": "src/main/salespeople-repo.js",
++      "observedFunctions": 51,
++      "executedFunctions": 6
++    },
++    {
++      "file": "src/main/checkout-orders-repo.js",
++      "observedFunctions": 13,
++      "executedFunctions": 3
++    },
++    {
++      "file": "src/main/repos/fixed-assets-repo.js",
++      "observedFunctions": 14,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/main/repos/conduce-repo.js",
++      "observedFunctions": 18,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/main/repos/crm-repo.js",
++      "observedFunctions": 19,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/main/repos/deliveries-repo.js",
++      "observedFunctions": 9,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/main/repos/settings-repo.js",
++      "observedFunctions": 5,
++      "executedFunctions": 4
++    },
++    {
++      "file": "src/main/repos/suppliers-repo.js",
++      "observedFunctions": 7,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/main/repos/maintenance-repo.js",
++      "observedFunctions": 9,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/main/repos/vehicles-repo.js",
++      "observedFunctions": 8,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/main/repos/reports-repo.js",
++      "observedFunctions": 9,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/main/repos/bank-recon-repo.js",
++      "observedFunctions": 12,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/main/repos/product-catalog-read-repo.js",
++      "observedFunctions": 7,
++      "executedFunctions": 7
++    },
++    {
++      "file": "src/main/sale-corrections-repo.js",
++      "observedFunctions": 46,
++      "executedFunctions": 12
++    },
++    {
++      "file": "lib/walk-in-credit.js",
++      "observedFunctions": 4,
++      "executedFunctions": 4
++    },
++    {
++      "file": "versioning.js",
++      "observedFunctions": 171,
++      "executedFunctions": 159
++    },
++    {
++      "file": "lib/inventory-count.js",
++      "observedFunctions": 13,
++      "executedFunctions": 2
++    },
++    {
++      "file": "lib/consignment-physical.js",
++      "observedFunctions": 9,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/main/ipc/handlers/catalog-read.js",
++      "observedFunctions": 11,
++      "executedFunctions": 11
++    },
++    {
++      "file": "src/main/ipc/handlers/reports.js",
++      "observedFunctions": 9,
++      "executedFunctions": 9
++    },
++    {
++      "file": "src/main/ipc/handlers/crm.js",
++      "observedFunctions": 14,
++      "executedFunctions": 14
++    },
++    {
++      "file": "src/main/ipc/handlers/suppliers.js",
++      "observedFunctions": 6,
++      "executedFunctions": 6
++    },
++    {
++      "file": "src/main/ipc/handlers/branches.js",
++      "observedFunctions": 6,
++      "executedFunctions": 6
++    },
++    {
++      "file": "src/main/ipc/handlers/vehicles.js",
++      "observedFunctions": 7,
++      "executedFunctions": 7
++    },
++    {
++      "file": "src/main/ipc/handlers/techDescriptions.js",
++      "observedFunctions": 5,
++      "executedFunctions": 5
++    },
++    {
++      "file": "lib/cloud-cutover-freeze.js",
++      "observedFunctions": 16,
++      "executedFunctions": 2
++    },
++    {
++      "file": "src/js/module-access.js",
++      "observedFunctions": 10,
++      "executedFunctions": 7
++    }
++  ]
++}
+\ No newline at end of file
+--- /dev/null
++++ b/docs/refactoring/runner-results/desktop-quick-results.json
+@@ -0,0 +1,104 @@
++{
++  "profile": "quick",
++  "cloud": false,
++  "runtime": {
++    "node": "v22.14.0",
++    "v8": "12.4.254.21-node.22",
++    "platform": "darwin",
++    "arch": "x64",
++    "packageVersion": "1.66.6"
++  },
++  "results": [
++    {
++      "name": "runner-safety",
++      "code": 0,
++      "status": "PASS",
++      "seconds": 0.374,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-pEZaS2/runner-safety.log"
++    },
++    {
++      "name": "syntax",
++      "code": 0,
++      "status": "PASS",
++      "seconds": 0.961,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-pEZaS2/syntax.log"
++    },
++    {
++      "name": "test:url",
++      "code": 0,
++      "status": "PASS",
++      "seconds": 1.602,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-pEZaS2/test_url.log"
++    },
++    {
++      "name": "test:business-dates",
++      "code": 0,
++      "status": "PASS",
++      "seconds": 1.724,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-pEZaS2/test_business-dates.log"
++    },
++    {
++      "name": "test:ipc-contract",
++      "code": 0,
++      "status": "PASS",
++      "seconds": 1.441,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-pEZaS2/test_ipc-contract.log"
++    },
++    {
++      "name": "test:banking-handlers",
++      "code": 0,
++      "status": "PASS",
++      "seconds": 1.388,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-pEZaS2/test_banking-handlers.log"
++    },
++    {
++      "name": "test:c2-catalog",
++      "code": 0,
++      "status": "PASS",
++      "seconds": 9.497,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-pEZaS2/test_c2-catalog.log"
++    },
++    {
++      "name": "test:c2-catalog-ipc",
++      "code": 0,
++      "status": "PASS",
++      "seconds": 4.375,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-pEZaS2/test_c2-catalog-ipc.log"
++    },
++    {
++      "name": "test:c2-presentation",
++      "code": 0,
++      "status": "PASS",
++      "seconds": 1.411,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-pEZaS2/test_c2-presentation.log"
++    },
++    {
++      "name": "test:campaign-ipc",
++      "code": 0,
++      "status": "PASS",
++      "seconds": 1.281,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-pEZaS2/test_campaign-ipc.log"
++    },
++    {
++      "name": "test:pos",
++      "code": 0,
++      "status": "PASS",
++      "seconds": 1.346,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-pEZaS2/test_pos.log"
++    },
++    {
++      "name": "test:user-permissions",
++      "code": 0,
++      "status": "PASS",
++      "seconds": 4.445,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-pEZaS2/test_user-permissions.log"
++    },
++    {
++      "name": "verify:packaging",
++      "code": 0,
++      "status": "PASS",
++      "seconds": 1.121,
++      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-pEZaS2/verify_packaging.log"
++    }
++  ]
++}
+--- /dev/null
++++ b/docs/refactoring/runner-results/electron-negative-results.json
+@@ -0,0 +1 @@
++[{"mode":"pdf","code":1,"expectedCode":1,"markerFound":true,"sourceMarkerFound":true,"error":null},{"mode":"safety","code":1,"expectedCode":1,"markerFound":true,"sourceMarkerFound":true,"error":null},{"mode":"inventory","code":1,"expectedCode":1,"markerFound":true,"sourceMarkerFound":true,"error":null},{"mode":"excel","code":1,"expectedCode":1,"markerFound":true,"sourceMarkerFound":true,"error":null},{"mode":"report","code":1,"expectedCode":1,"markerFound":true,"sourceMarkerFound":true,"error":null}]
+--- /dev/null
++++ b/docs/refactoring/runner-results/electron-positive-results.json
+@@ -0,0 +1 @@
++[{"mode":"pdf","code":0,"expectedCode":0,"markerFound":true,"sourceMarkerFound":true,"error":null},{"mode":"safety","code":0,"expectedCode":0,"markerFound":true,"sourceMarkerFound":true,"error":null}]
+--- /dev/null
++++ b/docs/refactoring/runner-results/pdf-received-false-green.json
+@@ -0,0 +1,5 @@
++{
++  "source": "snapshot PDF recibido antes de infraestructura",
++  "code": 0,
++  "syntheticErrorObserved": true
++}
+\ No newline at end of file
+--- a/package.json
++++ b/package.json
+@@ -4,6 +4,8 @@
+   "description": "Sistema POS desktop profesional para comercios, repuestos, sucursales y operaciones empresariales",
+   "main": "main.js",
+   "scripts": {
++    "verify:quick": "node scripts/velo-runner.cjs quick",
++    "verify:full": "node scripts/velo-runner.cjs full",
+     "start": "electron .",
+     "dev": "electron . --dev",
+     "dev:pos": "electron . --dev",
+--- /dev/null
++++ b/scripts/runner-coverage.cjs
+@@ -0,0 +1,20 @@
++'use strict';
++const fs=require('node:fs'),path=require('node:path'),{fileURLToPath}=require('node:url');
++module.exports=function summarize(directory,root){
++ const files=new Map();
++ for(const name of fs.readdirSync(directory)){
++  if(!name.endsWith('.json'))continue;
++  let report;try{report=JSON.parse(fs.readFileSync(path.join(directory,name),'utf8'));}catch{continue;}
++  for(const script of report.result||[]){
++   if(!script.url.startsWith('file:'))continue;
++   let file;try{file=fileURLToPath(script.url);}catch{continue;}
++   const rel=path.relative(root,file);
++   if(rel.startsWith('..')||rel.split(path.sep).some(part=>['node_modules','.next','dist','build','vendor'].includes(part))||(! /^(src|lib|apps|packages)[/\\]/.test(rel)&&!['main.js','database.js','versioning.js','preload.js','license.js','logger.js'].includes(rel)))continue;
++   const observed=files.get(rel)||new Map();files.set(rel,observed);
++   for(const fn of script.functions){const range=fn.ranges[0];if(!range)continue;const key=range.startOffset+':'+range.endOffset+':'+fn.functionName;observed.set(key,(observed.get(key)||false)||range.count>0);}
++  }
++ }
++ const rows=[...files].map(([file,fns])=>({file,observedFunctions:fns.size,executedFunctions:[...fns.values()].filter(Boolean).length}));
++ const result={method:'Native NODE_V8_COVERAGE; union of observed function ranges',limitations:'Only loaded/instrumented scripts; no source-map line or branch coverage; unloaded files excluded. Not total application coverage.',files:rows};
++ fs.writeFileSync(path.join(directory,'..','coverage-summary.json'),JSON.stringify(result,null,2));return result;
++};
+--- /dev/null
++++ b/scripts/runner-electron-profile.cjs
+@@ -0,0 +1,21 @@
++'use strict';
++module.exports=function configure(){
++ const profile=process.env.VELO_RUNNER_PROFILE;
++ if(!profile)return; // Compatibilidad con invocaciones antiguas fuera del runner.
++ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
++ const parent=path.dirname(profile);
++ if(path.dirname(parent)!==os.tmpdir()||!/^velo-runner-[a-z0-9]+$/i.test(path.basename(parent))||path.basename(profile)!=='electron-user-data')throw Error('Perfil Electron fuera del temporal propio');
++ fs.mkdirSync(profile,{recursive:true,mode:0o700});
++ const {app,session}=require('electron');
++ app.setPath('userData',profile);app.setPath('sessionData',profile);
++ app.commandLine.appendSwitch('disable-background-networking');
++ const stats={blocked:0};
++ const guard=s=>s.webRequest.onBeforeRequest((details,callback)=>{
++  let allowed=false;
++  try{const u=new URL(details.url);allowed=['file:','data:','blob:','about:','devtools:'].includes(u.protocol)||(['http:','https:','ws:','wss:'].includes(u.protocol)&&['localhost','127.0.0.1','[::1]'].includes(u.hostname));}catch{}
++  if(!allowed)stats.blocked++;
++  callback({cancel:!allowed});
++ });
++ app.on('session-created',guard);app.whenReady().then(()=>guard(session.defaultSession));
++ return stats;
++};
+--- /dev/null
++++ b/scripts/runner-network-guard.cjs
+@@ -0,0 +1,19 @@
++'use strict';
++// Defensa de pruebas Node: únicamente loopback; no se cargan credenciales reales.
++const net=require('node:net'),http=require('node:http'),https=require('node:https');
++function local(host){return !host||['localhost','127.0.0.1','::1','[::1]'].includes(host);}
++function assertHost(host){if(!local(host))throw Error('RUNNER_NETWORK_BLOCKED: '+String(host).replace(/[^a-zA-Z0-9.:-]/g,''));}
++const connect=net.Socket.prototype.connect;
++net.Socket.prototype.connect=function(...args){
++ let first=args[0];
++ if(Array.isArray(first))first=first[0];
++ if(typeof first==='object')assertHost(first.host||first.hostname);
++ else if(typeof first==='number')assertHost(typeof args[1]==='string'?args[1]:null);
++ else if(typeof first==='string'&&!first.startsWith('/')&&!first.startsWith('\\\\'))throw Error('RUNNER_NETWORK_BLOCKED: conexión no local');
++ return connect.apply(this,args);
++};
++for(const api of [http,https])for(const key of ['request','get']){
++ const original=api[key];api[key]=function(input,...args){const host=typeof input==='string'||input instanceof URL?new URL(input).hostname:input?.hostname||input?.host;assertHost(host);return original.call(this,input,...args);};
++}
++const fetch=globalThis.fetch;
++if(fetch)globalThis.fetch=function(input,...args){assertHost(new URL(typeof input==='string'||input instanceof URL?input:input.url).hostname);return fetch.call(this,input,...args);};
+--- a/scripts/test-excel-ui.js
++++ b/scripts/test-excel-ui.js
+@@ -1,5 +1,6 @@
+ #!/usr/bin/env node
+ 'use strict';
++require('./runner-electron-profile.cjs')();
+ 
+ const fs = require('fs');
+ const path = require('path');
+--- a/scripts/test-inventory-count-ui.js
++++ b/scripts/test-inventory-count-ui.js
+@@ -1,5 +1,6 @@
+ #!/usr/bin/env node
+ 'use strict';
++require('./runner-electron-profile.cjs')();
+ 
+ const fs = require('node:fs');
+ const path = require('node:path');
+--- a/scripts/test-pdf-compatibility.js
++++ b/scripts/test-pdf-compatibility.js
+@@ -1,4 +1,5 @@
+ 'use strict';
++require('./runner-electron-profile.cjs')();
+ 
+ const assert = require('assert');
+ const fs = require('fs');
+@@ -315,12 +316,16 @@
+   console.log(`PDF QA: ${results.length} documentos compatibles generados en ${outputDir}`);
+ }
+ 
+-app.whenReady().then(run).then(() => app.quit()).catch(error => {
+-  console.error(error.stack || error.message || error);
+-  process.exitCode = 1;
+-  app.quit();
+-}).finally(() => {
++function cleanupGeneratedHtml() {
+   for (const tempFile of generatedTempFiles) {
+     try { if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile); } catch {}
+   }
++}
++app.whenReady().then(run).then(() => {
++  cleanupGeneratedHtml();
++  app.quit();
++}).catch(error => {
++  console.error(error.stack || error.message || error);
++  cleanupGeneratedHtml();
++  app.exit(1);
+ });
+--- a/scripts/test-report-export-ecf-ui.js
++++ b/scripts/test-report-export-ecf-ui.js
+@@ -1,5 +1,6 @@
+ #!/usr/bin/env node
+ 'use strict';
++require('./runner-electron-profile.cjs')();
+ 
+ // Regresión de dos fallos vistos en Desktop 1.66.3:
+ //  1. Excel/PDF del reporte financiero solo llevaban las 1,000 facturas más
+--- /dev/null
++++ b/scripts/test-runner-electron-exit.cjs
+@@ -0,0 +1,32 @@
++'use strict';
++const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),Module=require('node:module');
++const root=path.resolve(__dirname,'..');
++const modes={pdf:'test-pdf-compatibility.js',safety:'test-runner-electron-safety.cjs',inventory:'test-inventory-count-ui.js',excel:'test-excel-ui.js',report:'test-report-export-ecf-ui.js'};
++if(process.versions.electron){
++ const {app}=require('electron');
++ process.on('uncaughtException',()=>{console.error('RUNNER_PROBE_BOOTSTRAP_FAILED');app.exit(1);});
++ const mode=process.argv.at(-1),positive=mode.endsWith('-positive'),base=mode.replace('-positive','');
++ if(!modes[base])throw Error('Modo de prueba no permitido');
++ process.env.VELO_RUNNER_PROFILE=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'velo-runner-')),'electron-user-data');
++ const file=path.join(__dirname,modes[base]);let source=fs.readFileSync(file,'utf8');
++ if(!positive){
++  if(base==='pdf')source=source.replace('app.whenReady().then(run)',"app.whenReady().then(()=>{throw Error('SYNTHETIC_RUNNER_FAILURE')})");
++  else source=source.replace(/^(\s*)assert\./m,"$1throw Error('SYNTHETIC_RUNNER_FAILURE');\n$1assert.");
++  if(!source.includes("throw Error('SYNTHETIC_RUNNER_FAILURE')"))throw Error('No se inyectó la falla sintética');
++ }
++ console.log('RUNNER_PROBE_SOURCE:'+path.basename(file));
++ const mod=new Module(file);mod.filename=file;mod.paths=Module._nodeModulePaths(path.dirname(file));mod._compile(source,file);
++}else{
++ const {spawnSync}=require('node:child_process');
++ const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>['PATH','HOME','USERPROFILE','SYSTEMROOT','TEMP','TMP','TMPDIR','COMSPEC','PATHEXT','DISPLAY','NODE_V8_COVERAGE'].includes(k.toUpperCase())));
++ env.NODE_OPTIONS='--require '+JSON.stringify(path.join(__dirname,'runner-network-guard.cjs').split(path.sep).join('/'));
++ const positive=process.argv[2]==='--positive';
++ const results=[];
++ for(const mode of positive?['pdf','safety']:Object.keys(modes)){
++  const r=spawnSync(require('electron'),['--no-sandbox',__filename,mode+(positive?'-positive':'')],{cwd:root,env,encoding:'utf8',timeout:120000});
++  const marker=positive?(mode==='pdf'?'PDF QA:':'PASS perfil temporal'):'SYNTHETIC_RUNNER_FAILURE';
++  results.push({mode,code:r.status,expectedCode:positive?0:1,markerFound:(r.stdout+r.stderr).includes(marker),sourceMarkerFound:(r.stdout+r.stderr).includes('RUNNER_PROBE_SOURCE:'+modes[mode]),error:r.error?.code||null});
++ }
++ console.log(JSON.stringify(results));
++ if(results.some(r=>r.code!==r.expectedCode||!r.markerFound||!r.sourceMarkerFound))process.exitCode=1;
++}
+--- /dev/null
++++ b/scripts/test-runner-electron-safety.cjs
+@@ -0,0 +1,17 @@
++'use strict';
++const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict');
++if(!process.env.VELO_RUNNER_PROFILE)process.env.VELO_RUNNER_PROFILE=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'velo-runner-')),'electron-user-data');
++const stats=require('./runner-electron-profile.cjs')();
++const {app,BrowserWindow}=require('electron');
++let server,failed=false;
++app.whenReady().then(async()=>{
++ assert.equal(app.getPath('userData'),process.env.VELO_RUNNER_PROFILE);
++ server=require('node:http').createServer((_,res)=>{res.setHeader('Access-Control-Allow-Origin','*');res.end('synthetic-loopback');});
++ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
++ const win=new BrowserWindow({show:false,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true}});
++ await win.loadURL('data:text/html,<title>Runner seguro</title>');
++ assert.equal(await win.webContents.executeJavaScript(`fetch('http://127.0.0.1:${server.address().port}').then(r=>r.text())`),'synthetic-loopback');
++ assert.equal(await win.webContents.executeJavaScript("fetch('https://example.com').then(()=>false,()=>true)"),true);
++ assert.ok(stats.blocked>0,'Chromium debe cancelar la solicitud antes de salir');
++ win.destroy();console.log('PASS perfil temporal Electron, loopback y bloqueo Chromium');
++}).catch(error=>{console.error(error);failed=true;}).finally(()=>{if(server)server.close();app.exit(failed?1:0);});
+--- /dev/null
++++ b/scripts/test-runner-package.cjs
+@@ -0,0 +1,19 @@
++'use strict';
++const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
++const root=path.resolve(__dirname,'..'),out=fs.mkdtempSync(path.join(os.tmpdir(),'velo-unpacked-'));
++const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>['PATH','HOME','USERPROFILE','SystemRoot','SYSTEMROOT','TEMP','TMP','TMPDIR','COMSPEC','PATHEXT','NODE_V8_COVERAGE'].includes(k.toUpperCase())));
++Object.assign(env,{CSC_IDENTITY_AUTO_DISCOVERY:'false',NODE_OPTIONS:'--require '+JSON.stringify(path.join(__dirname,'runner-network-guard.cjs').split(path.sep).join('/'))});
++if(process.argv[2]&&process.argv[2]!=='--prepare-cache')throw Error('Argumento no permitido');
++// Etapa explícita de preparación del toolchain; nunca ejecutar la app ni publicar.
++if(process.argv[2]==='--prepare-cache')delete env.NODE_OPTIONS;
++const result=spawnSync(process.execPath,[require.resolve('electron-builder/out/cli/cli.js'),'--dir','--publish','never','--config.npmRebuild=false','--config.electronDist='+path.join(root,'node_modules/electron/dist'),'--config.directories.output='+out],{
++ cwd:root,env,stdio:'inherit',timeout:600000,
++});
++if(result.error)throw result.error;
++if(result.status!==0)process.exit(result.status??1);
++function archives(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?archives(path.join(dir,e.name)):e.name==='app.asar'?[path.join(dir,e.name)]:[]);}
++const found=archives(out);if(found.length!==1)throw Error('Se esperaba un app.asar');
++const names=require('@electron/asar').listPackage(found[0]).map(name=>name.replace(/\\/g,'/'));
++for(const name of ['/database.js','/main.js','/src/main/ipc/handlers/catalog-read.js','/src/js/pos/cart-view.js'])if(!names.includes(name))throw Error('Falta módulo en asar: '+name);
++if(names.some(n=>n.startsWith('/data/')||n.includes('/.env')))throw Error('Datos operativos dentro del paquete');
++console.log('PASS paquete temporal sin publicar: '+out);
+--- /dev/null
++++ b/scripts/test-runner-safety.cjs
+@@ -0,0 +1,16 @@
++'use strict';
++const assert=require('node:assert/strict');
++require('./runner-network-guard.cjs');
++const fs=require('node:fs'),path=require('node:path');
++const root=path.resolve(__dirname,'..');
++for(const sub of ['', 'apps/api', 'apps/api/prisma', 'apps/web']){
++ const dir=path.join(root,sub);if(!fs.existsSync(dir))continue;
++ for(const name of fs.readdirSync(dir))if(name.startsWith('.env')&&name!=='.env.example')throw Error('Retirar del worktree el archivo de entorno antes de probar: '+path.join(sub,name));
++}
++
++for(const key of ['GH_TOKEN','GITHUB_TOKEN','AWS_ACCESS_KEY_ID','AWS_SECRET_ACCESS_KEY','SMTP_PASSWORD','RESEND_API_KEY','DESKTOP_LICENSE_SIGNING_KEY','CSC_LINK','CSC_KEY_PASSWORD'])if(process.env[key])throw Error('Variable sensible heredada por el runner: '+key);
++assert.throws(()=>require('node:net').connect({host:'example.com',port:443}),/RUNNER_NETWORK_BLOCKED/);
++assert.throws(()=>require('node:https').get('https://example.com'),/RUNNER_NETWORK_BLOCKED/);
++assert.throws(()=>fetch('https://example.com'),/RUNNER_NETWORK_BLOCKED/);
++const server=require('node:net').createServer(socket=>socket.end());
++server.listen(0,'127.0.0.1',()=>{const client=require('node:net').connect({host:'127.0.0.1',port:server.address().port});client.on('close',()=>server.close(()=>console.log('PASS: destinos externos rechazados y loopback operativo')));});
+--- /dev/null
++++ b/scripts/test-runner-syntax.cjs
+@@ -0,0 +1,6 @@
++const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),Module=require('node:module');
++const root=path.resolve(__dirname,'..');let count=0;
++function check(file){new vm.Script(Module.wrap(fs.readFileSync(file,'utf8')),{filename:file});count++;}
++function walk(dir){for(const e of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,e.name);if(e.isDirectory())walk(file);else if(e.name.endsWith('.js'))check(file);}}
++for(const name of fs.readdirSync(root))if(name.endsWith('.js'))check(path.join(root,name));
++for(const dir of ['src','lib'])walk(path.join(root,dir));console.log('PASS sintaxis de '+count+' JS; parser V8 sin ejecutar código; no sustituye lint semántico ni typecheck');
+--- /dev/null
++++ b/scripts/test-runner-upgrade.cjs
+@@ -0,0 +1,10 @@
++'use strict';
++const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
++const dir=fs.mkdtempSync(path.join(os.tmpdir(),'velo-upgrade-runner-'));
++const DB=require('../database');
++try{
++ DB.initDB(dir);require('../versioning').initVersioning(DB.getDB(),dir);
++ const file=DB.getDB().name;DB.getDB().close();
++ const result=spawnSync(process.execPath,[path.join(__dirname,'test-suite-upgrade-safety.js'),file],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},stdio:'inherit'});
++ if(result.error)throw result.error;process.exitCode=result.status??1;
++}finally{try{DB.getDB().close();}catch{}fs.rmSync(dir,{recursive:true,force:true});}
+--- /dev/null
++++ b/scripts/velo-runner.cjs
+@@ -0,0 +1,77 @@
++'use strict';
++const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
++const {spawn}=require('node:child_process');
++const root=path.resolve(__dirname,'..'),pkg=require('../package.json');
++const profile=process.argv[2]||'quick',cloud=pkg.name==='velo-cloud';
++if(!['quick','full'].includes(profile))throw Error('Perfil permitido: quick o full');
++const out=fs.mkdtempSync(path.join(os.tmpdir(),'velo-runner-')),results=[];
++fs.mkdirSync(path.join(out,'coverage'));
++if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,'report='+out+'\n');
++// No heredar variables de aplicación, tokens ni archivos .env del operador.
++const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>['PATH','HOME','USERPROFILE','SystemRoot','SYSTEMROOT','TEMP','TMP','TMPDIR','COMSPEC','PATHEXT','DISPLAY'].includes(k.toUpperCase())));
++Object.assign(env,{LC_ALL:'C',LANG:'C',VELO_RUNNER_PROFILE:path.join(out,'electron-user-data'),NODE_ENV:'test',CI:'1',MAIL_PROVIDER:'disabled',OBJECT_STORAGE_PROVIDER:'disabled',RESET_TOKEN_DELIVERY:'disabled',NEXT_TELEMETRY_DISABLED:'1',VELO_ENV_FILE:path.join(out,'test.env'),NODE_V8_COVERAGE:path.join(out,'coverage'),NODE_OPTIONS:'--require '+JSON.stringify(path.join(__dirname,'runner-network-guard.cjs').split(path.sep).join('/'))});
++fs.writeFileSync(env.VELO_ENV_FILE,'# Entorno sintético exclusivo del runner\n',{mode:0o600});
++const npm=process.platform==='win32'?'npm.cmd':'npm';
++let cluster=false;
++async function run(name,cmd,args,options={}){
++ const start=Date.now(),log=path.join(out,name.replace(/[^\w-]/g,'_')+'.log');
++ const fd=fs.openSync(log,'w');
++ const childEnv={...env,...options.env};
++ if(!/^(test:|vitest$|upgrade-synthetic$|sandbox-api$|electron-safety$|electron-exit-codes$)/.test(name))delete childEnv.NODE_V8_COVERAGE;
++ const code=await new Promise(resolve=>{
++  const child=spawn(cmd,args,{cwd:root,env:childEnv,stdio:[options.input?'pipe':'ignore',fd,fd],detached:process.platform!=='win32',shell:process.platform==='win32'&&cmd===npm});
++  let timed=false;const timer=setTimeout(()=>{timed=true;if(process.platform==='win32'){require('node:child_process').spawnSync('taskkill',['/pid',String(child.pid),'/T','/F']);}else{try{process.kill(-child.pid,'SIGTERM');}catch{child.kill();}}},options.timeout||600000);
++  child.on('error',()=>{clearTimeout(timer);resolve(127);});
++  child.on('close',code=>{clearTimeout(timer);resolve(timed?124:code??1);});
++  if(options.input){child.stdin.on('error',()=>{});child.stdin.end(options.input);}
++ });
++ fs.closeSync(fd);results.push({name,code,coverageEnabled:Boolean(childEnv.NODE_V8_COVERAGE),status:code===0?'PASS':code===124?'TIMEOUT':'FAIL',seconds:(Date.now()-start)/1000,log});
++ fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({profile,cloud,runtime:{node:process.version,v8:process.versions.v8,platform:process.platform,arch:process.arch,packageVersion:pkg.version},results},null,2));
++ console.log(`${code===0?'PASS':'FAIL'} ${name} (${results.at(-1).seconds}s)`);
++ if(code&&!options.allowFailure)throw Error('Falló '+name+'; ver '+log);
++}
++const npmRun=name=>run(name,npm,['run',name]);
++async function database(){
++ if(process.platform==='win32')throw Error('PostgreSQL aislado local requiere pg_ctl/initdb POSIX; usar runner hospedado Linux');
++ const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const port=s.address().port;s.close(()=>resolve(port));});});
++ const bin=process.env.VELO_PG_BIN||'/usr/local/bin';
++ const data=path.join(out,'postgres');fs.mkdirSync(path.join(out,'socket'));
++ await run('pg-init',path.join(bin,'initdb'),['-D',data,'-U','velo_runner_admin','--auth=trust','--no-locale','-E','UTF8']);
++ await run('pg-start',path.join(bin,'pg_ctl'),['-D',data,'-l',path.join(out,'postgres.log'),'-o',`-h 127.0.0.1 -p ${port} -k ${path.join(out,'socket')}`,'-w','start']);cluster=true;
++ await run('pg-role',path.join(bin,'psql'),['-h','127.0.0.1','-p',String(port),'-U','velo_runner_admin','-d','postgres','-v','ON_ERROR_STOP=1'],{input:'CREATE ROLE velo_runner_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;\nCREATE DATABASE velo_runner_sandbox OWNER velo_runner_app;\n'});
++ env.DATABASE_URL=`postgresql://velo_runner_app@127.0.0.1:${port}/velo_runner_sandbox?schema=public`;
++ env.RUN_DB_TESTS='1';
++ await run('pg-runtime-role',path.join(bin,'psql'),[env.DATABASE_URL.split('?')[0],'-v','ON_ERROR_STOP=1','-c',"DO $$ BEGIN IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname=current_user AND (rolsuper OR rolbypassrls)) THEN RAISE EXCEPTION 'Rol inseguro'; END IF; END $$;"]);
++ await npmRun('db:migrate:deploy');
++}
++async function main(){
++ console.log('Informes: '+out);
++ await run('runner-safety',process.execPath,['scripts/test-runner-safety.cjs']);
++ if(cloud){
++  env.DATABASE_URL='postgresql://disabled@127.0.0.1:1/velo_runner_disabled';
++  await npmRun('db:generate');await npmRun('lint');await npmRun('typecheck');
++  if(profile==='full')await database();
++  await run('vitest',process.execPath,['node_modules/vitest/vitest.mjs','run','--no-file-parallelism','--reporter=default','--reporter=json','--outputFile='+path.join(out,'vitest.json')],{timeout:1800000});
++  if(profile==='full')await npmRun('build');
++ }else{
++  await run('syntax',process.execPath,['scripts/test-runner-syntax.cjs']);
++  if(profile==='full')await run('electron-safety',process.execPath,['node_modules/electron/cli.js','--no-sandbox','scripts/test-runner-electron-safety.cjs']);
++  if(profile==='full')await run('electron-exit-codes',process.execPath,['scripts/test-runner-electron-exit.cjs']);
++  const quick=['test:url','test:business-dates','test:ipc-contract','test:banking-handlers','test:c2-catalog','test:c2-catalog-ipc','test:c2-presentation','test:campaign-ipc','test:pos','test:user-permissions','verify:packaging'];
++  const all=[...new Set(['test','test:tech-readiness'].flatMap(k=>pkg.scripts[k].split(' && ').map(x=>x.replace('npm run ','').trim())).concat(['test:crm','verify:packaging','test:ipc-contract']))];
++  for(const name of profile==='quick'?quick:all){
++   if(!pkg.scripts[name]||/publish always|createReleaseTag|resetDB/.test(pkg.scripts[name]))throw Error('Comando no permitido: '+name);
++   await npmRun(name);
++  }
++  if(profile==='full'){
++   await run('upgrade-synthetic',process.execPath,['scripts/run-electron-node.js','scripts/test-runner-upgrade.cjs']);
++   await run('package-unpacked',process.execPath,['scripts/test-runner-package.cjs']);
++  }
++ }
++}
++main().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(async()=>{
++ if(cluster||fs.existsSync(path.join(out,'postgres','postmaster.pid')))await run('pg-stop',path.join(process.env.VELO_PG_BIN||'/usr/local/bin','pg_ctl'),['-D',path.join(out,'postgres'),'-m','fast','-w','stop'],{allowFailure:true});
++ if(results.at(-1)?.name==='pg-stop'&&results.at(-1).code)process.exitCode=1;
++ require('./runner-coverage.cjs')(path.join(out,'coverage'),root);
++ console.log('Resultados conservados: '+out);
++});

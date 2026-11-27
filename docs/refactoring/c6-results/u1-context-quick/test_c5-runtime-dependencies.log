@@ -1,0 +1,7 @@
+
+> velo-pos@1.66.6 test:c5-runtime-dependencies
+> node scripts/test-c5-runtime-dependencies.cjs
+
+PASS seguridad runtime: 18 redirecciones sensibles rechazadas; mismo origen conserva autenticación; sin tráfico
+PASS YAML: límite de trabajo para fuentes vacías y merge válido conservado
+PASS patrones: expansión y filtrado válidos de archivos preservados

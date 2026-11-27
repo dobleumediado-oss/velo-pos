@@ -1,0 +1,822 @@
+{
+  "profile": "full",
+  "cloud": false,
+  "runtime": {
+    "node": "v22.14.0",
+    "v8": "12.4.254.21-node.22",
+    "platform": "darwin",
+    "arch": "x64",
+    "packageVersion": "1.66.6"
+  },
+  "results": [
+    {
+      "name": "runner-safety",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.115,
+      "log": "runner-safety.log"
+    },
+    {
+      "name": "syntax",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.345,
+      "log": "syntax.log"
+    },
+    {
+      "name": "electron-safety",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.228,
+      "log": "electron-safety.log"
+    },
+    {
+      "name": "electron-exit-codes",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 7.183,
+      "log": "electron-exit-codes.log"
+    },
+    {
+      "name": "test:c5-electron",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.107,
+      "log": "test_c5-electron.log"
+    },
+    {
+      "name": "test:c5-startup",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.969,
+      "log": "test_c5-startup.log"
+    },
+    {
+      "name": "test:c5-authorization",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.052,
+      "log": "test_c5-authorization.log"
+    },
+    {
+      "name": "test:c4-pos",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.517,
+      "log": "test_c4-pos.log"
+    },
+    {
+      "name": "test:c3-pos",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.4,
+      "log": "test_c3-pos.log"
+    },
+    {
+      "name": "test:url",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.408,
+      "log": "test_url.log"
+    },
+    {
+      "name": "test:input-normalization",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.392,
+      "log": "test_input-normalization.log"
+    },
+    {
+      "name": "test:text-case",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.565,
+      "log": "test_text-case.log"
+    },
+    {
+      "name": "test:business-dates",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.452,
+      "log": "test_business-dates.log"
+    },
+    {
+      "name": "test:user-permissions",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.37,
+      "log": "test_user-permissions.log"
+    },
+    {
+      "name": "test:login",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.546,
+      "log": "test_login.log"
+    },
+    {
+      "name": "test:ipc-contract",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.507,
+      "log": "test_ipc-contract.log"
+    },
+    {
+      "name": "test:banking-handlers",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.472,
+      "log": "test_banking-handlers.log"
+    },
+    {
+      "name": "test:c2-catalog",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.747,
+      "log": "test_c2-catalog.log"
+    },
+    {
+      "name": "test:c2-catalog-ipc",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.414,
+      "log": "test_c2-catalog-ipc.log"
+    },
+    {
+      "name": "test:c2-presentation",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.183,
+      "log": "test_c2-presentation.log"
+    },
+    {
+      "name": "test:campaign-bank",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.968,
+      "log": "test_campaign-bank.log"
+    },
+    {
+      "name": "test:campaign-reports",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.691,
+      "log": "test_campaign-reports.log"
+    },
+    {
+      "name": "test:campaign-fleet",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.622,
+      "log": "test_campaign-fleet.log"
+    },
+    {
+      "name": "test:campaign-directory",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.647,
+      "log": "test_campaign-directory.log"
+    },
+    {
+      "name": "test:campaign-ipc",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.626,
+      "log": "test_campaign-ipc.log"
+    },
+    {
+      "name": "test:pos-modules",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.503,
+      "log": "test_pos-modules.log"
+    },
+    {
+      "name": "test:deliveries-repo",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.52,
+      "log": "test_deliveries-repo.log"
+    },
+    {
+      "name": "test:sidebar",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.421,
+      "log": "test_sidebar.log"
+    },
+    {
+      "name": "test:pos",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.618,
+      "log": "test_pos.log"
+    },
+    {
+      "name": "test:pos-policy",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.436,
+      "log": "test_pos-policy.log"
+    },
+    {
+      "name": "test:data-loader",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.55,
+      "log": "test_data-loader.log"
+    },
+    {
+      "name": "test:checkout",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.484,
+      "log": "test_checkout.log"
+    },
+    {
+      "name": "test:customer-companies",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.639,
+      "log": "test_customer-companies.log"
+    },
+    {
+      "name": "test:client-account",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.446,
+      "log": "test_client-account.log"
+    },
+    {
+      "name": "test:business",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.197,
+      "log": "test_business.log"
+    },
+    {
+      "name": "test:import",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.717,
+      "log": "test_import.log"
+    },
+    {
+      "name": "test:all-in-one",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.694,
+      "log": "test_all-in-one.log"
+    },
+    {
+      "name": "test:all-in-one-integration",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.119,
+      "log": "test_all-in-one-integration.log"
+    },
+    {
+      "name": "test:financial",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.832,
+      "log": "test_financial.log"
+    },
+    {
+      "name": "test:fixed-assets",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.692,
+      "log": "test_fixed-assets.log"
+    },
+    {
+      "name": "test:conduce-repo",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.696,
+      "log": "test_conduce-repo.log"
+    },
+    {
+      "name": "test:external-expenses",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.012,
+      "log": "test_external-expenses.log"
+    },
+    {
+      "name": "test:payment-ui",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.651,
+      "log": "test_payment-ui.log"
+    },
+    {
+      "name": "test:cash-ui",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.581,
+      "log": "test_cash-ui.log"
+    },
+    {
+      "name": "test:cash-policy",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.514,
+      "log": "test_cash-policy.log"
+    },
+    {
+      "name": "test:cash-income",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.225,
+      "log": "test_cash-income.log"
+    },
+    {
+      "name": "test:cash-expense",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.175,
+      "log": "test_cash-expense.log"
+    },
+    {
+      "name": "test:icons",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.556,
+      "log": "test_icons.log"
+    },
+    {
+      "name": "test:printing",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.606,
+      "log": "test_printing.log"
+    },
+    {
+      "name": "test:excel",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.423,
+      "log": "test_excel.log"
+    },
+    {
+      "name": "test:excel-ui",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.996,
+      "log": "test_excel-ui.log"
+    },
+    {
+      "name": "test:report-export-ui",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.739,
+      "log": "test_report-export-ui.log"
+    },
+    {
+      "name": "test:pdf-compatibility",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 10.826,
+      "log": "test_pdf-compatibility.log"
+    },
+    {
+      "name": "test:pending-invoices",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.646,
+      "log": "test_pending-invoices.log"
+    },
+    {
+      "name": "test:sqlite-runtime",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.405,
+      "log": "test_sqlite-runtime.log"
+    },
+    {
+      "name": "test:salespeople",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.783,
+      "log": "test_salespeople.log"
+    },
+    {
+      "name": "test:payroll-documents",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.419,
+      "log": "test_payroll-documents.log"
+    },
+    {
+      "name": "test:documents",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.742,
+      "log": "test_documents.log"
+    },
+    {
+      "name": "test:sales-workflow",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.506,
+      "log": "test_sales-workflow.log"
+    },
+    {
+      "name": "test:sale-corrections",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.055,
+      "log": "test_sale-corrections.log"
+    },
+    {
+      "name": "test:additional-charges",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.583,
+      "log": "test_additional-charges.log"
+    },
+    {
+      "name": "test:sales-history-performance",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.85,
+      "log": "test_sales-history-performance.log"
+    },
+    {
+      "name": "test:system-doctor",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.312,
+      "log": "test_system-doctor.log"
+    },
+    {
+      "name": "test:ncf",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.552,
+      "log": "test_ncf.log"
+    },
+    {
+      "name": "test:server-service",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 7.135,
+      "log": "test_server-service.log"
+    },
+    {
+      "name": "test:experience",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.465,
+      "log": "test_experience.log"
+    },
+    {
+      "name": "test:product-units",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.75,
+      "log": "test_product-units.log"
+    },
+    {
+      "name": "test:serialized-sale",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.583,
+      "log": "test_serialized-sale.log"
+    },
+    {
+      "name": "test:service-orders",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.771,
+      "log": "test_service-orders.log"
+    },
+    {
+      "name": "test:service-portal",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.638,
+      "log": "test_service-portal.log"
+    },
+    {
+      "name": "test:trade-in-warranty",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.545,
+      "log": "test_trade-in-warranty.log"
+    },
+    {
+      "name": "test:suite-license",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.6,
+      "log": "test_suite-license.log"
+    },
+    {
+      "name": "test:tech-lifecycle",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.72,
+      "log": "test_tech-lifecycle.log"
+    },
+    {
+      "name": "test:cloud-migration-package",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 3.304,
+      "log": "test_cloud-migration-package.log"
+    },
+    {
+      "name": "test:cloud-cutover",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.331,
+      "log": "test_cloud-cutover.log"
+    },
+    {
+      "name": "test:tech-test-data",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.808,
+      "log": "test_tech-test-data.log"
+    },
+    {
+      "name": "test:cloud-direct",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.489,
+      "log": "test_cloud-direct.log"
+    },
+    {
+      "name": "test:c5-supported-runtime",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.224,
+      "log": "test_c5-supported-runtime.log"
+    },
+    {
+      "name": "test:c5-app-smoke",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 5.745,
+      "log": "test_c5-app-smoke.log"
+    },
+    {
+      "name": "test:c5-runtime",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 9.832,
+      "log": "test_c5-runtime.log"
+    },
+    {
+      "name": "release:check",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 18.041,
+      "log": "release_check.log"
+    },
+    {
+      "name": "test:suite-invariants",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.44,
+      "log": "test_suite-invariants.log"
+    },
+    {
+      "name": "test:global-search",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.921,
+      "log": "test_global-search.log"
+    },
+    {
+      "name": "test:walk-in-credit",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.7,
+      "log": "test_walk-in-credit.log"
+    },
+    {
+      "name": "test:sale-cancellation-payments",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.667,
+      "log": "test_sale-cancellation-payments.log"
+    },
+    {
+      "name": "test:sale-offers",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.938,
+      "log": "test_sale-offers.log"
+    },
+    {
+      "name": "test:desktop-ecf",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.056,
+      "log": "test_desktop-ecf.log"
+    },
+    {
+      "name": "test:imei-consistency",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.473,
+      "log": "test_imei-consistency.log"
+    },
+    {
+      "name": "test:inventory-count",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.561,
+      "log": "test_inventory-count.log"
+    },
+    {
+      "name": "test:inventory-count-ui",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 6.843,
+      "log": "test_inventory-count-ui.log"
+    },
+    {
+      "name": "test:manual-backup",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.647,
+      "log": "test_manual-backup.log"
+    },
+    {
+      "name": "test:desktop-business-import",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.43,
+      "log": "test_desktop-business-import.log"
+    },
+    {
+      "name": "test:consignment-physical",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.521,
+      "log": "test_consignment-physical.log"
+    },
+    {
+      "name": "test:continuity-picker",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.397,
+      "log": "test_continuity-picker.log"
+    },
+    {
+      "name": "test:control-report",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.528,
+      "log": "test_control-report.log"
+    },
+    {
+      "name": "test:terminal-handoff",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.638,
+      "log": "test_terminal-handoff.log"
+    },
+    {
+      "name": "test:tech-premium",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.547,
+      "log": "test_tech-premium.log"
+    },
+    {
+      "name": "test:crm",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.53,
+      "log": "test_crm.log"
+    },
+    {
+      "name": "verify:packaging",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.384,
+      "log": "verify_packaging.log"
+    },
+    {
+      "name": "upgrade-synthetic",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.551,
+      "log": "upgrade-synthetic.log"
+    },
+    {
+      "name": "package-unpacked",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 13.355,
+      "log": "package-unpacked.log"
+    }
+  ],
+  "exitCode": 0
+}

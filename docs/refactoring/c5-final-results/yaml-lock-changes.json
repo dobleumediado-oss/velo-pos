@@ -1,0 +1,7 @@
+[
+  {
+    "path": "node_modules/js-yaml",
+    "before": "4.3.0",
+    "after": "4.3.2"
+  }
+]

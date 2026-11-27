@@ -1,0 +1,56 @@
+{
+  "method": "Native NODE_V8_COVERAGE; union of observed function ranges",
+  "limitations": "Only loaded/instrumented scripts; no source-map line or branch coverage; unloaded files excluded. Not total application coverage.",
+  "files": [
+    {
+      "file": "apps/api/scripts/prisma.mjs",
+      "observedFunctions": 2,
+      "executedFunctions": 2
+    },
+    {
+      "file": "apps/api/src/db.ts",
+      "observedFunctions": 6,
+      "executedFunctions": 5
+    },
+    {
+      "file": "apps/api/src/load-env.ts",
+      "observedFunctions": 3,
+      "executedFunctions": 3
+    },
+    {
+      "file": "apps/api/src/lib/crypto.ts",
+      "observedFunctions": 11,
+      "executedFunctions": 3
+    },
+    {
+      "file": "apps/api/src/config.ts",
+      "observedFunctions": 11,
+      "executedFunctions": 7
+    },
+    {
+      "file": "apps/api/src/lib/production-config.ts",
+      "observedFunctions": 6,
+      "executedFunctions": 6
+    },
+    {
+      "file": "apps/api/src/services/platform.ts",
+      "observedFunctions": 7,
+      "executedFunctions": 5
+    },
+    {
+      "file": "apps/api/src/lib/errors.ts",
+      "observedFunctions": 7,
+      "executedFunctions": 3
+    },
+    {
+      "file": "apps/api/src/lib/license.ts",
+      "observedFunctions": 5,
+      "executedFunctions": 3
+    },
+    {
+      "file": "apps/api/src/lib/platform-auth.ts",
+      "observedFunctions": 8,
+      "executedFunctions": 2
+    }
+  ]
+}

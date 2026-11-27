@@ -1,0 +1,5 @@
+
+> velo-pos@1.66.6 test:c5-supported-runtime
+> electron --no-sandbox scripts/test-c5-supported-runtime.cjs
+
+PASS C5 supported runtime: preload productivo sandbox, 50 IPC concurrentes y updater real con feed sintético/no-update/update-available; sin descargar ni instalar

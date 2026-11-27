@@ -1,0 +1,11 @@
+# C3 — plan autorizado, 24 noviembre 2026
+
+Arquitectura: partir del cierre de runners; preservar fachadas HTML/IPC y offline. Desarrollo: U1 catálogo/búsqueda puros, U2 controlador de lector con estado privado, U3 coordinación de borradores con colaboradores explícitos; U4 Cloud catálogo independiente de React/API. Simplificar antes de mover: coincidencias normalizadas una vez, rama común de alta, refresco de vistas compartido. No unificar filtros distintos: el grid incluye marca y categoría; el scan parcial no.
+
+QA: caracterizar código recibido con productos, reloj, DOM y almacenamiento sintéticos; comparar trazas/estado antes y después. verify:quick tras cada unidad Desktop/Cloud; verify:full en ambas al cierre. Nuevas suites se registran sin eliminar las existentes. Si hay regresión, detener la siguiente unidad. Seguridad: sin cambios fiscales/comerciales/transaccionales, datos o credenciales reales. DevOps: conservar perfiles y workflows; sin publicar. Documentación: métricas netas frente a traslado y mapa actualizado. Revisión: diff propio completo y reversa comprobada, conservar DeepSeek/C1/C2/runners.
+
+Alcance: Desktop src/js/pos.js, pos/catalog-view.js, nuevos pos/catalog-query.js, scanner.js y drafts-controller.js, index.html, pruebas y registro npm/runners; Cloud página POS y nuevo lib/pos-catalog.ts con pruebas. database.js y main.js se miden y mapean, pero no se extraen escrituras ni transacciones sin caracterización específica. Los objetivos de tamaño siguen pendientes.
+
+Riesgos: códigos con ceros iniciales, primera coincidencia, marca solo en grid, ráfagas/Enter/precios manuales, un único listener, recuperación local por usuario/negocio, límite de pestañas y conduces. Contratos globals usados por HTML se mantienen; se elimina estado window del listener. Datos sintéticos y reloj fijo para comparar. Respaldos exclusivos en /private/tmp/velo-c3; nunca reset global.
+
+Límites heredados: GitHub Actions remoto, instaladores Windows, E2E comerciales de navegador/hardware pendientes. Cobertura parcial no significa validación total. Cloud conserva 798 pruebas (154 PostgreSQL/RLS); ejecutar full en clúster sintético al cierre. Sin commits, merges, pushes, tags o despliegues.

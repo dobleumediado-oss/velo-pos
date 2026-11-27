@@ -1,0 +1,53 @@
+{
+  "profile": "quick",
+  "cloud": true,
+  "runtime": {
+    "node": "v22.14.0",
+    "v8": "12.4.254.21-node.22",
+    "platform": "darwin",
+    "arch": "x64",
+    "packageVersion": "0.1.0"
+  },
+  "results": [
+    {
+      "name": "runner-safety",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.085,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-hdUzJn/runner-safety.log"
+    },
+    {
+      "name": "db:generate",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 4.2,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-hdUzJn/db_generate.log"
+    },
+    {
+      "name": "lint",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 9.918,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-hdUzJn/lint.log"
+    },
+    {
+      "name": "typecheck",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 20.284,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-hdUzJn/typecheck.log"
+    },
+    {
+      "name": "vitest",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 58.585,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-hdUzJn/vitest.log"
+    }
+  ]
+}

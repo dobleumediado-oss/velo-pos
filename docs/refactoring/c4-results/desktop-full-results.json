@@ -1,0 +1,773 @@
+{
+  "profile": "full",
+  "cloud": false,
+  "runtime": {
+    "node": "v22.14.0",
+    "v8": "12.4.254.21-node.22",
+    "platform": "darwin",
+    "arch": "x64",
+    "packageVersion": "1.66.6"
+  },
+  "results": [
+    {
+      "name": "runner-safety",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.091,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/runner-safety.log"
+    },
+    {
+      "name": "syntax",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.277,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/syntax.log"
+    },
+    {
+      "name": "electron-safety",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.868,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/electron-safety.log"
+    },
+    {
+      "name": "electron-exit-codes",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 4.356,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/electron-exit-codes.log"
+    },
+    {
+      "name": "test:c4-pos",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.44,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_c4-pos.log"
+    },
+    {
+      "name": "test:c3-pos",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.418,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_c3-pos.log"
+    },
+    {
+      "name": "test:url",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.408,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_url.log"
+    },
+    {
+      "name": "test:input-normalization",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.496,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_input-normalization.log"
+    },
+    {
+      "name": "test:text-case",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.675,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_text-case.log"
+    },
+    {
+      "name": "test:business-dates",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.504,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_business-dates.log"
+    },
+    {
+      "name": "test:user-permissions",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.005,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_user-permissions.log"
+    },
+    {
+      "name": "test:login",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.42,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_login.log"
+    },
+    {
+      "name": "test:ipc-contract",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.548,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_ipc-contract.log"
+    },
+    {
+      "name": "test:banking-handlers",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.416,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_banking-handlers.log"
+    },
+    {
+      "name": "test:c2-catalog",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.363,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_c2-catalog.log"
+    },
+    {
+      "name": "test:c2-catalog-ipc",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.594,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_c2-catalog-ipc.log"
+    },
+    {
+      "name": "test:c2-presentation",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.463,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_c2-presentation.log"
+    },
+    {
+      "name": "test:campaign-bank",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.576,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_campaign-bank.log"
+    },
+    {
+      "name": "test:campaign-reports",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.656,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_campaign-reports.log"
+    },
+    {
+      "name": "test:campaign-fleet",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.805,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_campaign-fleet.log"
+    },
+    {
+      "name": "test:campaign-directory",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.832,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_campaign-directory.log"
+    },
+    {
+      "name": "test:campaign-ipc",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.467,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_campaign-ipc.log"
+    },
+    {
+      "name": "test:pos-modules",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.488,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_pos-modules.log"
+    },
+    {
+      "name": "test:deliveries-repo",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.587,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_deliveries-repo.log"
+    },
+    {
+      "name": "test:sidebar",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.469,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_sidebar.log"
+    },
+    {
+      "name": "test:pos",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.643,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_pos.log"
+    },
+    {
+      "name": "test:pos-policy",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.442,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_pos-policy.log"
+    },
+    {
+      "name": "test:data-loader",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.479,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_data-loader.log"
+    },
+    {
+      "name": "test:checkout",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.698,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_checkout.log"
+    },
+    {
+      "name": "test:customer-companies",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.065,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_customer-companies.log"
+    },
+    {
+      "name": "test:client-account",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.514,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_client-account.log"
+    },
+    {
+      "name": "test:business",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 3.223,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_business.log"
+    },
+    {
+      "name": "test:import",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.056,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_import.log"
+    },
+    {
+      "name": "test:all-in-one",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.89,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_all-in-one.log"
+    },
+    {
+      "name": "test:all-in-one-integration",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.893,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_all-in-one-integration.log"
+    },
+    {
+      "name": "test:financial",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.364,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_financial.log"
+    },
+    {
+      "name": "test:fixed-assets",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.433,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_fixed-assets.log"
+    },
+    {
+      "name": "test:conduce-repo",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.467,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_conduce-repo.log"
+    },
+    {
+      "name": "test:external-expenses",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.171,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_external-expenses.log"
+    },
+    {
+      "name": "test:payment-ui",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.91,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_payment-ui.log"
+    },
+    {
+      "name": "test:cash-ui",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.692,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_cash-ui.log"
+    },
+    {
+      "name": "test:cash-policy",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.569,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_cash-policy.log"
+    },
+    {
+      "name": "test:cash-income",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.403,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_cash-income.log"
+    },
+    {
+      "name": "test:cash-expense",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.469,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_cash-expense.log"
+    },
+    {
+      "name": "test:icons",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.573,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_icons.log"
+    },
+    {
+      "name": "test:printing",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.513,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_printing.log"
+    },
+    {
+      "name": "test:excel",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.335,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_excel.log"
+    },
+    {
+      "name": "test:excel-ui",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.951,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_excel-ui.log"
+    },
+    {
+      "name": "test:report-export-ui",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.548,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_report-export-ui.log"
+    },
+    {
+      "name": "test:pdf-compatibility",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 10.248,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_pdf-compatibility.log"
+    },
+    {
+      "name": "test:pending-invoices",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.909,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_pending-invoices.log"
+    },
+    {
+      "name": "test:sqlite-runtime",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.514,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_sqlite-runtime.log"
+    },
+    {
+      "name": "test:salespeople",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.828,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_salespeople.log"
+    },
+    {
+      "name": "test:payroll-documents",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.433,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_payroll-documents.log"
+    },
+    {
+      "name": "test:documents",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.915,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_documents.log"
+    },
+    {
+      "name": "test:sales-workflow",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.743,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_sales-workflow.log"
+    },
+    {
+      "name": "test:sale-corrections",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.444,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_sale-corrections.log"
+    },
+    {
+      "name": "test:additional-charges",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.192,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_additional-charges.log"
+    },
+    {
+      "name": "test:sales-history-performance",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.18,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_sales-history-performance.log"
+    },
+    {
+      "name": "test:system-doctor",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.61,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_system-doctor.log"
+    },
+    {
+      "name": "test:ncf",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.888,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_ncf.log"
+    },
+    {
+      "name": "test:server-service",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 7.125,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_server-service.log"
+    },
+    {
+      "name": "test:experience",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.442,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_experience.log"
+    },
+    {
+      "name": "test:product-units",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.708,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_product-units.log"
+    },
+    {
+      "name": "test:serialized-sale",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.672,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_serialized-sale.log"
+    },
+    {
+      "name": "test:service-orders",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.764,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_service-orders.log"
+    },
+    {
+      "name": "test:service-portal",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.817,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_service-portal.log"
+    },
+    {
+      "name": "test:trade-in-warranty",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.677,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_trade-in-warranty.log"
+    },
+    {
+      "name": "test:suite-license",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.589,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_suite-license.log"
+    },
+    {
+      "name": "test:tech-lifecycle",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.714,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_tech-lifecycle.log"
+    },
+    {
+      "name": "test:cloud-migration-package",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 3.726,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_cloud-migration-package.log"
+    },
+    {
+      "name": "test:cloud-cutover",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.844,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_cloud-cutover.log"
+    },
+    {
+      "name": "test:tech-test-data",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.822,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_tech-test-data.log"
+    },
+    {
+      "name": "test:cloud-direct",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.513,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_cloud-direct.log"
+    },
+    {
+      "name": "release:check",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 15.12,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/release_check.log"
+    },
+    {
+      "name": "test:suite-invariants",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.424,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_suite-invariants.log"
+    },
+    {
+      "name": "test:global-search",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.952,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_global-search.log"
+    },
+    {
+      "name": "test:walk-in-credit",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.769,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_walk-in-credit.log"
+    },
+    {
+      "name": "test:sale-cancellation-payments",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.504,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_sale-cancellation-payments.log"
+    },
+    {
+      "name": "test:sale-offers",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.297,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_sale-offers.log"
+    },
+    {
+      "name": "test:desktop-ecf",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 3.286,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_desktop-ecf.log"
+    },
+    {
+      "name": "test:imei-consistency",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 3.934,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_imei-consistency.log"
+    },
+    {
+      "name": "test:inventory-count",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 3.619,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_inventory-count.log"
+    },
+    {
+      "name": "test:inventory-count-ui",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 3.372,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_inventory-count-ui.log"
+    },
+    {
+      "name": "test:manual-backup",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.226,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_manual-backup.log"
+    },
+    {
+      "name": "test:desktop-business-import",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.349,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_desktop-business-import.log"
+    },
+    {
+      "name": "test:consignment-physical",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.491,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_consignment-physical.log"
+    },
+    {
+      "name": "test:continuity-picker",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.647,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_continuity-picker.log"
+    },
+    {
+      "name": "test:control-report",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.529,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_control-report.log"
+    },
+    {
+      "name": "test:terminal-handoff",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.079,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_terminal-handoff.log"
+    },
+    {
+      "name": "test:tech-premium",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 4.232,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_tech-premium.log"
+    },
+    {
+      "name": "test:crm",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.55,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/test_crm.log"
+    },
+    {
+      "name": "verify:packaging",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.674,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/verify_packaging.log"
+    },
+    {
+      "name": "upgrade-synthetic",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 2.865,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/upgrade-synthetic.log"
+    },
+    {
+      "name": "package-unpacked",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 24.583,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-ajBo8z/package-unpacked.log"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+# C5 — Última unidad: presupuesto de entradas Zod 3
+
+26 noviembre 2026. Aprobación del usuario: mitigar recursos sin migrar Zod ni Electron. Arquitectura: frontera Fastify para body/query/params, límites iterativos antes de handlers; exportación Excel por cabecera/hoja/fila para no acumular errores de todo el reporte; manifiesto de paquete Desktop después de descifrar, antes de Zod. No tocar reglas fiscales/comerciales ni autoridad. Desarrollo: módulo de límites, integración app/export/decoder. Seguridad: no registrar ZodError con valores; salida pública acotada y sin reflejar valores enum/literal/claves desconocidas. QA: reproducer 3000 celdas, tamaños/profundidad/anchura/nodos, comparación con esquema anterior, máximos comerciales, presupuesto de errores y medición de rendimiento; después full Cloud. Desktop no cambia runtime: conservar resultados full previos y hashes. DevOps: PG y HTTP locales sintéticos, sin publicación. Revisión: diff, hashes C5, lock sin cambios. Documentación: resultados, riesgos con responsables/fecha/reapertura y relevo. No C6/C7.
+
+Límites comunes candidatos: cuerpo HTTP existente 1 MiB salvo overrides existentes (Excel25, migración23, snapshot2 MiB); profundidad24, 50,000 nodos, 1000 elementos por colección. Excel conserva 20 hojas/60 columnas/100,000 filas por hoja/60 celdas por fila; presupuesto estructural16,000,000 nodos sujeto al body25MiB. Manifiesto descifrado conserva tamaño8MiB y 1000 tablas/archivos, con presupuesto estructural común. Errores públicos:32 mensajes, longitud240; errores simples fiscales intactos. Estos límites de recursos son explícitos, no nuevos límites financieros.
+
+Respaldo durable: /Users/mac/.local/share/opencode/backups/c5-zod-boundary-20261126-2dagp0_8; manifest con ramas, HEAD y hashes. No restaurar HEAD ni descartar cambios previos.
+
+## Resultado27noviembre2026
+
+Ejecutado y verificado en49. El presupuesto definitivo general es250,000 nodos y10,000 claves, preservando recepciones masivas y mapas de revisión actuales; arrays1000 y profundidad24. Se añadieron presupuesto4096 estándar por solicitud, validación Excel por fila y scanner JSON previo al parser, con regresión HTTP real del orden de listeners corregida. No confundir el candidato inicial50,000 con el valor instalado.

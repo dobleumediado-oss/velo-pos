@@ -1,0 +1,33 @@
+
+> velo-pos@1.66.6 verify:full
+> node scripts/velo-runner.cjs full
+
+Informes: /var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-hQTEDx
+PASS runner-safety (0.087s)
+PASS syntax (0.209s)
+PASS electron-safety (0.994s)
+PASS electron-exit-codes (4.704s)
+PASS test:c5-electron (1.369s)
+PASS test:c5-startup (0.565s)
+PASS test:c5-authorization (0.739s)
+PASS test:c4-pos (0.403s)
+PASS test:c3-pos (0.377s)
+PASS test:url (0.321s)
+PASS test:input-normalization (0.432s)
+PASS test:text-case (1.275s)
+PASS test:business-dates (0.325s)
+PASS test:user-permissions (1.217s)
+PASS test:login (0.293s)
+PASS test:ipc-contract (0.295s)
+PASS test:banking-handlers (0.29s)
+PASS test:c2-catalog (1.715s)
+PASS test:c2-catalog-ipc (1.123s)
+PASS test:c2-presentation (0.363s)
+PASS test:campaign-bank (1.152s)
+PASS test:campaign-reports (1.112s)
+PASS test:campaign-fleet (1.134s)
+PASS test:campaign-directory (1.1s)
+PASS test:campaign-ipc (0.303s)
+FAIL test:pos-modules (0.29s)
+Falló test:pos-modules; ver /var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-hQTEDx/test_pos-modules.log
+Resultados conservados: /var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-hQTEDx

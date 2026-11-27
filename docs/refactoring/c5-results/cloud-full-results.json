@@ -1,0 +1,141 @@
+{
+  "profile": "full",
+  "cloud": true,
+  "runtime": {
+    "node": "v22.14.0",
+    "v8": "12.4.254.21-node.22",
+    "platform": "darwin",
+    "arch": "x64",
+    "packageVersion": "0.1.0"
+  },
+  "results": [
+    {
+      "name": "runner-safety",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.07,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/runner-safety.log"
+    },
+    {
+      "name": "db:generate",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 4.476,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/db_generate.log"
+    },
+    {
+      "name": "lint",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 9.165,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/lint.log"
+    },
+    {
+      "name": "typecheck",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 18.883,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/typecheck.log"
+    },
+    {
+      "name": "pg-init",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 1.214,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/pg-init.log"
+    },
+    {
+      "name": "pg-start",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.141,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/pg-start.log"
+    },
+    {
+      "name": "pg-role",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.175,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/pg-role.log"
+    },
+    {
+      "name": "pg-runtime-role",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.038,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/pg-runtime-role.log"
+    },
+    {
+      "name": "pg-unicode",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.033,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/pg-unicode.log"
+    },
+    {
+      "name": "db:migrate:deploy",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 2.541,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/db_migrate_deploy.log"
+    },
+    {
+      "name": "vitest",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 340.117,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/vitest.log"
+    },
+    {
+      "name": "vitest-no-skips",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.131,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/vitest-no-skips.log"
+    },
+    {
+      "name": "build",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 23.954,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/build.log"
+    },
+    {
+      "name": "e2e-database",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.139,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/e2e-database.log"
+    },
+    {
+      "name": "sandbox-api",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 10.38,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/sandbox-api.log"
+    },
+    {
+      "name": "pg-stop",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.427,
+      "log": "/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-tXd0hy/pg-stop.log"
+    }
+  ]
+}

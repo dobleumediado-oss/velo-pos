@@ -1,0 +1,44 @@
+{
+  "exitCode": 0,
+  "seconds": 48.242,
+  "platform": "macOS x64",
+  "electron": "43.8.13",
+  "publish": "never",
+  "signed": false,
+  "output": "/private/tmp/velo-c5-supported-k8tcpp4m/mac-package",
+  "artifacts": [
+    {
+      "name": "Velo POS-1.66.6-mac.zip.blockmap",
+      "bytes": 146550,
+      "sha256": "481c37e82879f18ae741da3c3302765ec6a0535b473bc177620b4e92839655f3"
+    },
+    {
+      "name": "latest-mac.yml",
+      "bytes": 494,
+      "sha256": "3b365db2a2d8483b4518a28db40e07fd61c188eed820a39335ca7fa20db85189"
+    },
+    {
+      "name": "builder-debug.yml",
+      "bytes": 1582,
+      "sha256": "ca5ddd1d357d3c3f2dc492c0424c4f8027eb8ba88c1f20bb779f32734da7bfd9"
+    },
+    {
+      "name": "Velo POS-1.66.6-mac.zip",
+      "bytes": 142199015,
+      "sha256": "492586e7e016841f077dcefc4f2e9a7c45b22086bfd04efbc082b30748a60967"
+    },
+    {
+      "name": "Velo POS-1.66.6.dmg.blockmap",
+      "bytes": 150838,
+      "sha256": "6e8b1974adb41a2c85b087fb38bf3dde2a30e07a1b843b17122e50db91a0fcd7"
+    },
+    {
+      "name": "Velo POS-1.66.6.dmg",
+      "bytes": 143997670,
+      "sha256": "a17d82871aacdf19b7ac0a60f43da8a813f1e9adb66bf32904c56a79aee702cc"
+    }
+  ],
+  "zipIntegrity": "PASS",
+  "zipForbiddenEntries": [],
+  "dmgIntegrity": "PASS"
+}

@@ -1,0 +1,5 @@
+
+> velo-pos@1.66.6 test:c6-modal
+> node scripts/test-c6-modal.js
+
+C6 modal: apertura, contratos fiscales de lectura, generaciones, respuestas tardías y dependencias explícitas PASS

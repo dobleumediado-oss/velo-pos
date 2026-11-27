@@ -1,0 +1,75 @@
+{
+  "desktop": {
+    "before": 103048,
+    "after": 103143,
+    "net": 95,
+    "files": {
+      "src/js/pos.js": {
+        "before": 4256,
+        "after": 3510,
+        "delta": -746,
+        "rawAdded": 121,
+        "rawRemoved": 867,
+        "byteDelta": -41130
+      },
+      "src/js/pos/customer-selection.js": {
+        "before": 0,
+        "after": 423,
+        "delta": 423,
+        "rawAdded": 423,
+        "rawRemoved": 0,
+        "byteDelta": 20223
+      },
+      "src/js/pos/payment-modal-view.js": {
+        "before": 0,
+        "after": 403,
+        "delta": 403,
+        "rawAdded": 403,
+        "rawRemoved": 0,
+        "byteDelta": 25263
+      },
+      "src/js/pos/runtime.js": {
+        "before": 0,
+        "after": 15,
+        "delta": 15,
+        "rawAdded": 15,
+        "rawRemoved": 0,
+        "byteDelta": 652
+      }
+    }
+  },
+  "cloud": {
+    "before": 46843,
+    "after": 46864,
+    "net": 21,
+    "files": {
+      "apps/web/src/app/(platform)/pos/page.tsx": {
+        "before": 1220,
+        "after": 1194,
+        "delta": -26,
+        "rawAdded": 11,
+        "rawRemoved": 37,
+        "byteDelta": -2203
+      },
+      "apps/web/src/lib/pos-tickets.ts": {
+        "before": 0,
+        "after": 47,
+        "delta": 47,
+        "rawAdded": 47,
+        "rawRemoved": 0,
+        "byteDelta": 2873
+      }
+    }
+  },
+  "totals": {
+    "rawAdded": 1020,
+    "rawRemoved": 904,
+    "net": 116,
+    "newModuleLines": 888
+  },
+  "textualRelocationLowerBound": {
+    "customers": 300,
+    "modal": 356,
+    "cloud": 23
+  }
+}

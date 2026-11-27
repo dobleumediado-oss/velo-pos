@@ -2,10 +2,10 @@
 
 [← Volver a CLAUDE.md](../CLAUDE.md) · Relacionados: [Servidor](server-service.md) · [Multi-terminal](multi-terminal-sync.md) · [Flujos documentales](document-workflows.md) · [Clientes empresa](clientes-empresas.md) · [Contabilidad](accounting-module.md) · [Impresión](printing-module.md) · [Release](release-process.md)
 
-Aplicación **Electron v29** de punto de venta (POS) **offline** para micro-negocios de República Dominicana (tiendas de auto repuestos, etc.).
+Aplicación **Electron** de punto de venta (POS) **offline** para micro-negocios de República Dominicana (tiendas de auto repuestos, etc.). La versión exacta del runtime se consulta en `package.json` (43.8.13 durante C5).
 
 ## Stack
-- **Electron v29** — `contextIsolation: true`, `nodeIntegration: false`.
+- **Electron 43.8.13 en C5** — `contextIsolation: true`, `nodeIntegration: false`; la fuente vigente de la versión es `package.json`.
 - **better-sqlite3** — SQLite síncrono, modo WAL, foreign keys ON.
 - **Patrón IPC**: el proceso main maneja toda la BD vía `ipcMain.handle()`; el renderer llama vía `contextBridge` → `window.api`.
 - **preload.js** — puente seguro; solo se exponen las llamadas IPC de la whitelist.

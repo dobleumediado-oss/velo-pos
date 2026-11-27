@@ -1,0 +1,292 @@
+
+> velo-pos@1.66.6 test:c5-app-smoke
+> node scripts/test-c5-app-smoke.cjs
+
+[MIGRATE] deliveries.customer_name agregada
+[DB] Columna ecf_status agregada a sales
+[DB] Columna ecf_qr agregada a sales
+[DB] Columna ecf_pdf agregada a sales
+[DB] Columna ecf_sent_at agregada a sales
+[MIGRATE v2] sales.numero_factura agregada
+[MIGRATE v2] sales.numero_factura_fmt agregada
+[MIGRATE v2] sales.old_id_factura agregada
+[MIGRATE v2] sales.import_source agregada
+[MIGRATE v2] payments.numero_recibo agregada
+[MIGRATE v2] payments.old_id_pago_detalle agregada
+[MIGRATE v2] payments.import_source agregada
+[MIGRATE v2] customers.old_id_cliente agregada
+[MIGRATE v2] customers.import_source agregada
+[BACKUP] Respaldo previo a correcciones de factura: velo_pre_sale_corrections_2026-11-25T21-01-40-921Z.db
+[BACKUP] Respaldo previo a corrección de productos: velo_pre_product_corrections_2026-11-25T21-01-40-923Z.db
+[DB] Insertando datos iniciales...
+[GASTOS] Categorías y config inicializadas
+[INIT] Tipos de mantenimiento inicializados
+[DB] Super Admin inicializado (contraseña derivada del hardware).
+[DB] Sistema listo para usar.
+[DB] Iniciada en: /private/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-app-smoke-6iwKh5/data/velo.db
+[MIGRATION] Aplicando v1.0.0: Esquema inicial
+[MIGRATION] ✓ v1.0.0 aplicada
+[MIGRATION] Aplicando v1.0.1: Agregar campo address a customers
+[MIGRATION] ✓ v1.0.1 aplicada
+[MIGRATION] Aplicando v1.0.2: Agregar campo description a products
+[MIGRATION] ✓ v1.0.2 aplicada
+[MIGRATION] Aplicando v1.0.3: Agregar cash_session_id a payments para cuadre de caja
+[MIGRATION] ✓ v1.0.3 aplicada
+[MIGRATION] Aplicando v1.0.4: Permitir rol superadmin en tabla users
+[MIGRATION] ✓ v1.0.4 aplicada
+[MIGRATION] Aplicando v1.0.5: Agregar columna ncf a sales y contador ncf_counter en settings
+[MIGRATION] ✓ v1.0.5 aplicada
+[MIGRATION] Aplicando v1.0.6: Eliminar tabla users_new huerfana
+[MIGRATION] ✓ v1.0.6 aplicada
+[MIGRATION] Aplicando v1.0.7: Agregar columna created_at a sales si no existe
+[MIGRATION] ✓ v1.0.7 aplicada
+[MIGRATION] Aplicando v1.0.8: Agregar ncf_counter y password_changed a settings si no existen
+[MIGRATION] ✓ v1.0.8 aplicada
+[MIGRATION] Aplicando v1.0.9: Agregar columna barcode a products para codigo de barras
+[MIGRATION] ✓ v1.0.9 aplicada
+[MIGRATION] Aplicando v1.1.0: Crear tablas de proveedores y ordenes de compra
+[MIGRATION 1.1.0] tablas suppliers y purchase_orders creadas
+[MIGRATION] ✓ v1.1.0 aplicada
+[MIGRATION] Aplicando v1.1.1: Agregar campo condition a products para productos usados/especiales
+[MIGRATION] ✓ v1.1.1 aplicada
+[MIGRATION] Aplicando v1.4.1: Agregar password_changed a users y barcode a products
+[MIGRATION 1.4.1] password_changed agregado a users
+[MIGRATION] ✓ v1.4.1 aplicada
+[MIGRATION] Aplicando v1.4.2: Agregar settings de módulo de etiquetas de código de barras
+[MIGRATION 1.4.2] settings de etiquetas agregados
+[MIGRATION] ✓ v1.4.2 aplicada
+[MIGRATION] Aplicando v1.5.2: UI: Dashboard Chart.js, WhatsApp, importador IA, updater, barcode designer
+[MIGRATION 1.5.2] UI y funcionalidades consolidadas — sin cambios de schema
+[MIGRATION] ✓ v1.5.2 aplicada
+[MIGRATION] Aplicando v1.5.3: Agregar fiscal_enabled — negocios sin RNC no ven NCF ni ITBIS
+[MIGRATION 1.5.3] fiscal_enabled=0 (sin RNC)
+[MIGRATION] ✓ v1.5.3 aplicada
+[MIGRATION] Aplicando v1.5.4: Módulo Gastos y Cuentas por Pagar — tablas, categorías y config
+[MIGRATION 1.5.4] Módulo de gastos creado
+[MIGRATION] ✓ v1.5.4 aplicada
+[MIGRATION] Aplicando v1.5.5: Módulos: Sucursales, Vehículos, Mantenimiento, Envíos, NCF Avanzado + switches
+[MIGRATION 1.5.5] Módulos Sucursales/Vehículos/Envíos/NCF creados
+[MIGRATION] ✓ v1.5.5 aplicada
+[MIGRATION] Aplicando v1.6.0: Módulo Bancos/Cuentas Financieras — tablas y cuenta Caja General inicial
+[MIGRATION 1.6.0] Módulo Bancos/Cuentas Financieras creado
+[MIGRATION] ✓ v1.6.0 aplicada
+[MIGRATION] Aplicando v1.6.1: Módulo Contabilidad — catálogo de cuentas, asientos y configuración
+[MIGRATION 1.6.1] Módulo Contabilidad — tablas creadas
+[MIGRATION] ✓ v1.6.1 aplicada
+[MIGRATION] Aplicando v1.6.2: Catálogo de cuentas inicial y mapeo contable para RD
+[MIGRATION 1.6.2] Catálogo de cuentas y configuración contable creados
+[MIGRATION] ✓ v1.6.2 aplicada
+[MIGRATION] Aplicando v1.6.3: Agregar module_contabilidad a settings
+[MIGRATION 1.6.3] module_contabilidad agregado a settings
+[MIGRATION] ✓ v1.6.3 aplicada
+[MIGRATION] Aplicando v1.6.4: Permisos por rol para cada módulo
+[MIGRATION 1.6.4] Permisos por rol creados
+[MIGRATION] ✓ v1.6.4 aplicada
+[MIGRATION] Aplicando v1.6.5: Índices de rendimiento y seguridad adicionales
+[MIGRATION 1.6.5] Índices adicionales creados
+[MIGRATION] ✓ v1.6.5 aplicada
+[MIGRATION] Aplicando v1.6.6: Índice de auditoría por entidad y referencia
+[MIGRATION 1.6.6] Índice audit_entity_ref creado
+[MIGRATION] ✓ v1.6.6 aplicada
+[MIGRATION] Aplicando v1.9.0: Corrige aviso de cambio de contraseña obligatorio que se disparaba siempre por un bug de lectura — marcar usuarios existentes como ya cambiada para no interrumpirlos de golpe
+[MIGRATION 1.9.0] Instalación nueva sin ventas — no se aplica backfill
+[MIGRATION] ✓ v1.9.0 aplicada
+[MIGRATION] Aplicando v1.9.6: Corrige nombre del cliente FRANCISCO ORTIZ → FRANCISCO YSAC ORTIZ ROSARIO
+[MIGRATION 1.9.6] Cliente ya tiene el nombre correcto o no existe — sin cambios
+[MIGRATION] ✓ v1.9.6 aplicada
+[MIGRATION] Aplicando v1.10.9: Repara catálogo contable vacío (re-siembra idempotente del plan de cuentas)
+[MIGRATION 1.10.9] Catálogo contable: 65 → 65 cuentas
+[MIGRATION] ✓ v1.10.9 aplicada
+[MIGRATION] Aplicando v1.10.10: Módulo de Conduce / Nota de Entrega (delivery_notes) — documento de entrega, NO fiscal
+[MIGRATION 1.10.10] Módulo de Conduce creado (tablas + settings)
+[MIGRATION] ✓ v1.10.10 aplicada
+[MIGRATION] Aplicando v1.11.2: Bancos: columna transfer_group para enlazar y anular juntas las dos patas de una transferencia
+[MIGRATION 1.11.2] Columna transfer_group añadida a financial_movements
+[MIGRATION] ✓ v1.11.2 aplicada
+[MIGRATION] Aplicando v1.11.3: Fiscal: ncf_log.modifies_ncf — nota de crédito B04 referencia el NCF de la factura devuelta
+[MIGRATION 1.11.3] Columna modifies_ncf añadida a ncf_log
+[MIGRATION] ✓ v1.11.3 aplicada
+[MIGRATION] Aplicando v1.11.4: Fiscal: ncf_log.status/voided_at — marca NCF de factura anulada para el reporte 608
+[MIGRATION 1.11.4] Columna status añadida a ncf_log
+[MIGRATION 1.11.4] Columna voided_at añadida a ncf_log
+[MIGRATION] ✓ v1.11.4 aplicada
+[MIGRATION] Aplicando v1.14.1-conciliacion: Bancos: conciliación bancaria — estado de conciliado en movimientos + tabla de líneas de extracto
+[MIGRATION conciliacion] Columna reconciled añadida a financial_movements
+[MIGRATION conciliacion] Columna reconciled_at añadida a financial_movements
+[MIGRATION conciliacion] Tabla bank_statement_lines creada
+[MIGRATION] ✓ v1.14.1-conciliacion aplicada
+[MIGRATION] Aplicando v1.14.2-activos: Activos fijos: registro de activos + depreciación (línea recta)
+[MIGRATION activos] Tablas fixed_assets y depreciation_entries creadas
+[MIGRATION] ✓ v1.14.2-activos aplicada
+[MIGRATION] Aplicando v1.14.1: Multi-terminal: terminal_id en cash_sessions (caja por terminal)
+[MIGRATION 1.14.1] Columna terminal_id añadida a cash_sessions
+[MIGRATION] ✓ v1.14.1 aplicada
+[MIGRATION] Aplicando v1.17.9: Contabilidad: enlazar historial de costo/precio con ajuste de inventario
+[MIGRATION 1.17.9] Historial de precios enlazado a contabilidad
+[MIGRATION] ✓ v1.17.9 aplicada
+[MIGRATION] Aplicando v1.21.0: Cuentas bancarias: subtipo (Ahorros/Corriente) + enlace venta↔cuenta financiera
+[MIGRATION 1.21.0] financial_accounts.account_subtype agregada
+[MIGRATION] ✓ v1.21.0 aplicada
+[MIGRATION] Aplicando v1.21.1: Contabilidad: sanear reversos técnicos y reconstruir saldos vigentes
+[MIGRATION 1.21.1] Reversos saneados y saldos contables reconstruidos
+[MIGRATION] ✓ v1.21.1 aplicada
+[MIGRATION] Aplicando v1.21.2: Contabilidad simple: eliminar asientos de reverso heredados
+[MIGRATION 1.21.2] 0 reverso(s) eliminado(s); saldos reconstruidos
+[MIGRATION] ✓ v1.21.2 aplicada
+[MIGRATION] Aplicando v1.21.3: Ventas multimoneda y detalle profesional de pagos con tarjeta
+[MIGRATION 1.21.3] Moneda y datos de tarjeta agregados a ventas
+[MIGRATION] ✓ v1.21.3 aplicada
+[MIGRATION] Aplicando v1.21.4: Perfiles universales de impresión y soporte 2Connect 2C-LP427B de 108mm/203dpi
+[MIGRATION 1.21.4] Perfiles universales de impresión agregados
+[MIGRATION] ✓ v1.21.4 aplicada
+[MIGRATION] Aplicando v1.22.0: Módulo profesional de vendedores, comisiones, viáticos y nómina
+[MIGRATION 1.22.0] Vendedores, comisiones, viáticos y nómina creados
+[MIGRATION] ✓ v1.22.0 aplicada
+[MIGRATION] Aplicando v1.24.1: Conservar el saldo individual de facturas históricas pendientes
+[MIGRATION 1.24.1] Saldo individual de facturas históricas habilitado
+[MIGRATION] ✓ v1.24.1 aplicada
+[MIGRATION] Aplicando v1.25.0: Preventa y despacho con órdenes de cobro compartidas entre terminales
+[MIGRATION 1.25.0] Órdenes de cobro y reservas de inventario habilitadas
+[MIGRATION] ✓ v1.25.0 aplicada
+[MIGRATION] Aplicando v1.26.1: Clientes persona/empresa, representantes y snapshots documentales
+[MIGRATION 1.26.1] Empresas, representantes y snapshots habilitados
+[MIGRATION] ✓ v1.26.1 aplicada
+[MIGRATION] Aplicando v1.28.0: Mejoras integrales de POS: teléfonos múltiples, cargos, conversión USD y fecha documental
+[MIGRATION 1.28.0] Flujos avanzados de venta habilitados
+[MIGRATION] ✓ v1.28.0 aplicada
+[MIGRATION] Aplicando v1.30.0-sale-corrections: Corrección controlada de facturas: fechas separadas, permisos e historial inmutable
+[MIGRATION 1.30.0-sale-corrections] Correcciones controladas habilitadas
+[MIGRATION] ✓ v1.30.0-sale-corrections aplicada
+[MIGRATION] Aplicando v1.30.0-product-corrections: Corrección de productos: notas de crédito, facturas complementarias y documentos enlazados
+[MIGRATION 1.30.0-product-corrections] Corrección de productos habilitada
+[MIGRATION] ✓ v1.30.0-product-corrections aplicada
+[MIGRATION] Aplicando v1.32.1-payment-allocations: Distribución de un recibo de abono entre múltiples facturas
+[MIGRATION 1.32.1-payment-allocations] Abonos multi-factura habilitados
+[MIGRATION] ✓ v1.32.1-payment-allocations aplicada
+[MIGRATION] Aplicando v1.34.1-reconcile-cancelled-payments: Reconciliar balances inflados por abonos anulados
+[MIGRATION 1.34.1] 0 balance(s) conciliado(s) desde documentos vigentes
+[MIGRATION] ✓ v1.34.1-reconcile-cancelled-payments aplicada
+[MIGRATION] Aplicando v1.34.2-reconcile-cash-session-totals: Recalcular totales de caja desde facturas vigentes
+[MIGRATION 1.34.2] 0/0 sesión(es) conciliada(s)
+[MIGRATION] ✓ v1.34.2-reconcile-cash-session-totals aplicada
+[MIGRATION] Aplicando v1.34.3-reconcile-cancelled-payment-accounting: Retirar de libros los asientos residuales de abonos anulados
+[MIGRATION 1.34.3] 0 asiento(s) de abono anulado retirado(s); 65 cuenta(s) reconstruida(s)
+[MIGRATION] ✓ v1.34.3-reconcile-cancelled-payment-accounting aplicada
+[MIGRATION] Aplicando v1.34.4-payment-lifecycle-hardening: Abonos atómicos: caja, bancos, documentos, impresión e índices
+[MIGRATION 1.34.4] Ciclo de vida de abonos reforzado
+[MIGRATION] ✓ v1.34.4-payment-lifecycle-hardening aplicada
+[MIGRATION] Aplicando v1.35.2-normalize-legacy-ncf: Normalizar NCF serie B y reparar secuencias con el tipo duplicado
+[MIGRATION 1.35.2] NCF normalizados: 0 factura(s), 0 registro(s), 0 referencia(s), 0 secuencia(s); 0 conflicto(s)
+[MIGRATION] ✓ v1.35.2-normalize-legacy-ncf aplicada
+[MIGRATION] Aplicando v1.36.1-recover-malformed-ncf-evidence: Restaurar evidencia NCF mal formada y recalcular secuencias desde documentos válidos
+[MIGRATION 1.36.1] Evidencia NCF restaurada: 0 factura(s), 0 registro(s), 0 referencia(s); 0 secuencia(s) conciliada(s); 0 conflicto(s)
+[MIGRATION] ✓ v1.36.1-recover-malformed-ncf-evidence aplicada
+[MIGRATION] Aplicando v1.38.3-crm-cerebro: CRM Cerebro (F0): tablas base para scoring de clientes, interacciones, etiquetas y enriquecimiento web de productos. Módulo apagado por defecto.
+[MIGRATION 1.38.3-crm-cerebro] Tablas base del CRM Cerebro creadas (módulo apagado por defecto)
+[MIGRATION] ✓ v1.38.3-crm-cerebro aplicada
+[MIGRATION] Aplicando v1.38.4-crm-inventory-care: CRM Cerebro F2b: salud física del inventario — atributos de caducidad y mantenimiento por producto, con plantillas por categoría.
+[MIGRATION 1.38.4-crm-inventory-care] Atributos de caducidad/mantenimiento y plantillas de categoría listos
+[MIGRATION] ✓ v1.38.4-crm-inventory-care aplicada
+[MIGRATION] Aplicando v1.40.3-asiento-numero-factura: Los asientos de venta/devolución citan el número visible de la factura (00002386 / FAC-…) en lugar del id técnico de la fila. Solo corrige el texto del concepto y de las líneas; jamás toca montos, cuentas ni fechas.
+[MIGRATION 1.40.3-asiento-numero-factura] Asientos con número de factura corregido: 0
+[MIGRATION] ✓ v1.40.3-asiento-numero-factura aplicada
+[MIGRATION] Aplicando v1.41.0-product-units-serialized: VELO SUITE: inventario serializado (opcional). Agrega products.serialized (default 0) y la tabla product_units para rastrear equipos por IMEI/serial. Aditivo e inerte para auto-repuestos (serialized=0): product_units queda vacía y el flujo de venta no cambia. Lo consume VELO TECH POS (R5).
+[MIGRATION 1.41.0-product-units-serialized] Inventario serializado listo (apagado por defecto)
+[MIGRATION] ✓ v1.41.0-product-units-serialized aplicada
+[MIGRATION] Aplicando v1.41.0-sale-item-unit-link: VELO SUITE: enlaza cada línea de venta con la unidad serializada vendida (sale_items.product_unit_id). Aditivo: NULL para toda venta fungible existente (auto-repuestos), que no cambia.
+[MIGRATION 1.41.0-sale-item-unit-link] sale_items.product_unit_id listo
+[MIGRATION] ✓ v1.41.0-sale-item-unit-link aplicada
+[MIGRATION] Aplicando v1.41.0-service-orders: VELO TECH POS R6: órdenes de servicio y sus partidas. Migración aditiva e inerte para VELO POS.
+[MIGRATION 1.41.0-service-orders] Órdenes de servicio listas (módulo TECH)
+[MIGRATION] ✓ v1.41.0-service-orders aplicada
+[MIGRATION] Aplicando v1.41.0-trade-in-warranty: VELO TECH POS R7: compra de usados como parte de pago y garantía consultable por IMEI.
+[MIGRATION 1.41.0-trade-in-warranty] Trade-in y garantía por IMEI listos
+[MIGRATION] ✓ v1.41.0-trade-in-warranty aplicada
+[MIGRATION] Aplicando v1.42.0-service-workshop: VELO TECH POS: taller profesional con recepción del equipo, trazabilidad, presupuestos versionados, reservas de piezas, control de calidad, técnicos y garantía de reparación.
+[MIGRATION 1.42.0-service-workshop] Taller profesional habilitado
+[MIGRATION] ✓ v1.42.0-service-workshop aplicada
+[MIGRATION] Aplicando v1.43.0-service-customer-portal: VELO TECH POS: portal seguro para seguimiento, aprobación de presupuestos, notificaciones y garantía mediante Tailscale Funnel.
+[MIGRATION 1.43.0-service-customer-portal] Portal de clientes listo
+[MIGRATION] ✓ v1.43.0-service-customer-portal aplicada
+[MIGRATION] Aplicando v1.44.0-user-operational-permissions: Permisos por usuario para límite de ventas a crédito y administración exclusiva de inventario.
+[MIGRATION 1.44.0-user-operational-permissions] Permisos operativos por usuario listos
+[MIGRATION] ✓ v1.44.0-user-operational-permissions aplicada
+[MIGRATION] Aplicando v1.45.0-user-module-access-center: Centro profesional de acceso por usuario para todos los módulos y límites operativos.
+[MIGRATION 1.45.0-user-module-access-center] Políticas modulares por usuario listas
+[MIGRATION] ✓ v1.45.0-user-module-access-center aplicada
+[MIGRATION] Aplicando v1.46.0-tech-premium-operations: VELO TECH POS: recepción serializada por compra, taller con evidencias/agenda/tiempos, abastecimiento, mensajería verificable, catálogo avanzado y continuidad operativa.
+[MIGRATION 1.46.0-tech-premium-operations] Operación TECH premium lista
+[MIGRATION] ✓ v1.46.0-tech-premium-operations aplicada
+[MIGRATION] Aplicando v1.48.0-tech-device-lifecycle: VELO TECH POS: batería y descripción por unidad, garantía en recepción, compra documentada de equipos usados a particulares y contrato configurable.
+[MIGRATION 1.48.0-tech-device-lifecycle] Ciclo de equipos TECH listo
+[MIGRATION] ✓ v1.48.0-tech-device-lifecycle aplicada
+[MIGRATION] Aplicando v1.48.1-external-commission-expenses: Gastos: comisiones a personas externas con beneficiario identificado y recibo independiente.
+[MIGRATION 1.48.1-external-commission-expenses] Comisiones externas listas
+[MIGRATION] ✓ v1.48.1-external-commission-expenses aplicada
+[MIGRATION] Aplicando v1.48.2-pos-authorization-controls: POS: límites configurables para autorizar descuentos y reducciones manuales de precio.
+[MIGRATION 1.48.2-pos-authorization-controls] Controles de autorización del POS listos
+[MIGRATION] ✓ v1.48.2-pos-authorization-controls aplicada
+[MIGRATION] Aplicando v1.48.3-pos-resilience-credit-controls: POS: umbrales de aumento de precio, asignación controlada de crédito y base para recuperación de tickets.
+[MIGRATION 1.48.3-pos-resilience-credit-controls] Umbrales ampliados del POS listos
+[MIGRATION] ✓ v1.48.3-pos-resilience-credit-controls aplicada
+[MIGRATION] Aplicando v1.48.4-conduce-charges-pos-conversion: Conduces: cargos adicionales persistentes y conversión trazable desde Punto de Venta.
+[MIGRATION 1.48.4-conduce-charges-pos-conversion] Cargos y conversión de conduces listos
+[MIGRATION] ✓ v1.48.4-conduce-charges-pos-conversion aplicada
+[MIGRATION] Aplicando v1.49.5-income-receipt-currency: Recibos de ingreso: dinero recibido en dólares con su tasa, conservando el equivalente en pesos.
+[MIGRATION 1.49.5-income-receipt-currency] Recibos de ingreso en dólares listos
+[MIGRATION] ✓ v1.49.5-income-receipt-currency aplicada
+[MIGRATION] Aplicando v1.49.6-additional-charges-tax: Cargos adicionales: ITBIS configurable del negocio y cuenta propia de ingresos por servicios.
+[MIGRATION 1.49.6-additional-charges-tax] Cargos adicionales con ITBIS configurable listos
+[MIGRATION] ✓ v1.49.6-additional-charges-tax aplicada
+[MIGRATION] Aplicando v1.50.3-income-receipt-customer: Recibo de ingreso: queda enlazado al cliente registrado cuando se elige uno.
+[MIGRATION 1.50.3-income-receipt-customer] Recibos de ingreso enlazables a un cliente
+[MIGRATION] ✓ v1.50.3-income-receipt-customer aplicada
+[MIGRATION] Aplicando v1.50.4-sale-offers: Oferta en ventas: conserva por línea el regalo y el valor absorbido.
+[MIGRATION 1.50.4-sale-offers] Trazabilidad de ofertas por línea lista
+[MIGRATION] ✓ v1.50.4-sale-offers aplicada
+[MIGRATION] Aplicando v1.51.1-sale-cancellation-payments: Destino trazable de abonos al anular facturas.
+[MIGRATION 1.51.1-sale-cancellation-payments] Destino de abonos trazable listo
+[MIGRATION] ✓ v1.51.1-sale-cancellation-payments aplicada
+[MIGRATION] Aplicando v1.54.2-walk-in-credit: Compras de paso con abono y saldo exclusivo por factura
+[MIGRATION] ✓ v1.54.2-walk-in-credit aplicada
+[MIGRATION] Aplicando v1.55.0-inventory-count: Conteo físico masivo en borrador con confirmación por producto e IMEI
+[MIGRATION] ✓ v1.55.0-inventory-count aplicada
+[MIGRATION] Aplicando v1.55.0-consignment-custody: Custodia física de artículos consignados, separada de inventario y ventas
+[MIGRATION] ✓ v1.55.0-consignment-custody aplicada
+[MIGRATION] Aplicando v1.62.1-invoice-tax-toggle: ITBIS opcional por factura, sin alterar precios ni inventario.
+[MIGRATION] ✓ v1.62.1-invoice-tax-toggle aplicada
+[MIGRATION] Aplicando v1.66.6-ecf-range-active: Rangos e-NCF que se pueden desactivar sin borrarlos.
+[MIGRATION] ✓ v1.66.6-ecf-range-active aplicada
+[MIGRATION] 82 migración(es) aplicada(s)
+[BACKUP] ✓ Backup automático: velo_2026-11-25.db
+[VERSION] App v1.66.6 lista
+PASS C5 aplicación real aislada: main, preload, renderer, SQLite/migraciones, login, terminal, sesión y suplantación denegada; sin facturas
+
+Error occurred in handler for 'print:getPrinters': Error: La sesión no es válida. Vuelve a iniciar sesión.
+    at failure (/private/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-app-smoke-6iwKh5/app/src/main/ipc-security.js:5:39)
+    at Object.begin (/private/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-app-smoke-6iwKh5/app/src/main/ipc-security.js:80:100)
+    at _execute (/private/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-app-smoke-6iwKh5/app/src/main/ipc-bridge.js:43:46)
+    at /private/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-app-smoke-6iwKh5/app/src/main/ipc-bridge.js:192:35
+    at Session.<anonymous> (node:electron/js2c/browser_init:2:119566)
+    at Session.emit (node:events:514:28) {
+  code: 'SESSION_REQUIRED'
+}
+Error occurred in handler for 'users:create': Error: La sesión no es válida. Vuelve a iniciar sesión.
+    at failure (/private/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-app-smoke-6iwKh5/app/src/main/ipc-security.js:5:39)
+    at Object.begin (/private/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-app-smoke-6iwKh5/app/src/main/ipc-security.js:80:100)
+    at _execute (/private/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-app-smoke-6iwKh5/app/src/main/ipc-bridge.js:43:46)
+    at /private/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-app-smoke-6iwKh5/app/src/main/ipc-bridge.js:192:35
+    at Session.<anonymous> (node:electron/js2c/browser_init:2:119566)
+    at Session.emit (node:events:514:28) {
+  code: 'SESSION_REQUIRED'
+}
+Error occurred in handler for 'users:create': Error: Sin permisos para esta operación
+    at failure (/private/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-app-smoke-6iwKh5/app/src/main/ipc-security.js:5:39)
+    at Object.begin (/private/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-app-smoke-6iwKh5/app/src/main/ipc-security.js:89:60)
+    at _execute (/private/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-app-smoke-6iwKh5/app/src/main/ipc-bridge.js:43:46)
+    at /private/var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-app-smoke-6iwKh5/app/src/main/ipc-bridge.js:192:35
+    at Session.<anonymous> (node:electron/js2c/browser_init:2:119566)
+    at Session.emit (node:events:514:28) {
+  code: 'FORBIDDEN'
+}
+

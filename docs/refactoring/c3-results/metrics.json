@@ -1,0 +1,51 @@
+{
+  "desktop": {
+    "beforeLines": 102999,
+    "afterLines": 103048,
+    "netDelta": 49,
+    "changedProductionFiles": {
+      "src/js/pos.js": {
+        "before": 4418,
+        "after": 4256,
+        "delta": -162
+      },
+      "src/js/pos/catalog-view.js": {
+        "before": 105,
+        "after": 95,
+        "delta": -10
+      },
+      "src/js/pos/catalog-query.js": {
+        "before": 0,
+        "after": 29,
+        "delta": 29
+      },
+      "src/js/pos/scanner.js": {
+        "before": 0,
+        "after": 82,
+        "delta": 82
+      },
+      "src/js/pos/drafts-controller.js": {
+        "before": 0,
+        "after": 110,
+        "delta": 110
+      }
+    }
+  },
+  "cloud": {
+    "beforeLines": 46825,
+    "afterLines": 46843,
+    "netDelta": 18,
+    "changedProductionFiles": {
+      "apps/web/src/app/(platform)/pos/page.tsx": {
+        "before": 1226,
+        "after": 1220,
+        "delta": -6
+      },
+      "apps/web/src/lib/pos-catalog.ts": {
+        "before": 0,
+        "after": 24,
+        "delta": 24
+      }
+    }
+  }
+}

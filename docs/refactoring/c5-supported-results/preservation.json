@@ -1,0 +1,34 @@
+{
+  "desktop": {
+    "branch": "refactor/arquitectura-1.66.6",
+    "head": "a2e7e61babb4ec47922766cae2198c371ac6194d",
+    "unchangedSensitiveFiles": {
+      "main.js": "d43687e4ca7ba672a237f9d8bc5acb4ab7374e76e0fcf8b39acca2670a097640",
+      "preload.js": "1e4175f4273664925806a7b8abeebc1e9daabf4ad02ebd12c2710c4a39bfb528",
+      "database.js": "7c21e2e4580049a6343a7671434cba1a974f5c5b8a5a43f195192832f7ec37d6",
+      "versioning.js": "da58436411d6e47796d9d5534dd1f2b0a2c6b81f647de76f4e13503475ad89cd",
+      "src/main/ipc-security.js": "f73eba2a842658bdcfdc65e88dbe733016943fe8be51164b5bce2faecf17db0c",
+      "src/main/ipc-policy.js": "2525d5229b61cc69a0147190bb653b59485d10b6ad03e8cd85f924afb7d033a9",
+      "src/main/ipc-bridge.js": "de83792318a383915f114f1a2e21c3400d8d96835a8985b52b5a5e41ee49a093",
+      "src/main/net-client.js": "22506031c6fce2a94342ae1dfb5f2ea54351ea2eefe35a91eeb95319336daa94",
+      "src/main/console-authority.js": "3635f49eb07cbfa5695a9a63403a721c7f1cb4514a4391bcebeb4a72ba2ffa9c",
+      "lib/support-access.js": "7c0f53224ef5de5e50eec16ceecdedbca8d929985508d157ddd913d3b9b7d9d4"
+    }
+  },
+  "cloud": {
+    "branch": "refactor/arquitectura-cloud",
+    "head": "ec1ae9d42f340ecf6d1740c2682ac04520e34d06",
+    "unchangedSensitiveFiles": {
+      "packages/contracts/src/index.ts": "0799d248e4379d3415ba215e62cc94c2e6f4f23ef677a7bad0f5df0d81e7e0a7",
+      "apps/api/src/routes/fiscal.ts": "50f9f85702abbc497854b3f5ce384b484558e8ad847fe3f2b88bba0faadf71eb",
+      "apps/api/src/routes/parties.ts": "8d5f30a6974f0244bd0474f88755bad19923f6ec1342f067303eb62e197d5703",
+      "apps/api/src/app.ts": "e637705bd73c154a055df497353680186c78bbc23fb1c15b0532212de08c1083",
+      "apps/api/src/lib/auth.ts": "1895f20765022ec07b05e351ae84c7b20a299c57b5c74f782299c8f09259ffef",
+      "apps/api/src/db.ts": "95176d7f565f3f66574892c8d3b701e6671d9bbd3f21edab0151e6ecb686224e",
+      "apps/bridge/main.cjs": "dd07f2496093d822a96f98bfca85cefa7e7c8c833294caf36d15d70c75e56620",
+      "apps/bridge/preload.cjs": "6a4c4a2969ad6af23a0613966f251c426b4c92dbf9a9e9c5d5cea7bb5d9b8aa9",
+      "apps/bridge/engines.cjs": "dcc17a041c18fb45bfb2d89af9456bfb75f9d336d6a24d339ca6ee5474a95ad6",
+      "apps/bridge/updater.cjs": "f7fd301d1e955acf13215a05c6392830c22a40b2e34b03f85a4c8e228fce2f32"
+    }
+  }
+}

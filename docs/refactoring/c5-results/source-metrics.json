@@ -1,0 +1,272 @@
+{
+  "desktop": {
+    "productionAdded": 449,
+    "productionRemoved": 90,
+    "productionNet": 359,
+    "files": [
+      {
+        "file": "docs/refactoring/34-C5-SECURITY-PLAN.md",
+        "new": true,
+        "beforeLines": 0,
+        "afterLines": 28,
+        "removed": 0,
+        "added": 28,
+        "production": false,
+        "sha256": "c00360583314caa3369eeb3f9e843225eb0b9ec374830c23b7de1019c66902d9"
+      },
+      {
+        "file": "preload.js",
+        "new": false,
+        "beforeLines": 693,
+        "afterLines": 694,
+        "removed": 0,
+        "added": 1,
+        "production": true,
+        "sha256": "1e4175f4273664925806a7b8abeebc1e9daabf4ad02ebd12c2710c4a39bfb528"
+      },
+      {
+        "file": "main.js",
+        "new": false,
+        "beforeLines": 10340,
+        "afterLines": 10374,
+        "removed": 29,
+        "added": 63,
+        "production": true,
+        "sha256": "d43687e4ca7ba672a237f9d8bc5acb4ab7374e76e0fcf8b39acca2670a097640"
+      },
+      {
+        "file": "package.json",
+        "new": false,
+        "beforeLines": 228,
+        "afterLines": 231,
+        "removed": 3,
+        "added": 6,
+        "production": false,
+        "sha256": "5df826508039f26305a43ba02ea51055fe5b0942d55ea3c2f569c0f659151e59"
+      },
+      {
+        "file": "scripts/test-runner-package.cjs",
+        "new": false,
+        "beforeLines": 19,
+        "afterLines": 19,
+        "removed": 1,
+        "added": 1,
+        "production": false,
+        "sha256": "da2fdcf147547fb70c4653ea79ecfb033b5cc6c202b32bf612f362a3e9b3d263"
+      },
+      {
+        "file": "scripts/velo-runner.cjs",
+        "new": false,
+        "beforeLines": 77,
+        "afterLines": 77,
+        "removed": 1,
+        "added": 1,
+        "production": false,
+        "sha256": "fa7b1ff79faea0af937a2708a26c1b97ce2cc94c8d3b2e8504fcbedc5c93ceaa"
+      },
+      {
+        "file": "scripts/test-c5-authorization.cjs",
+        "new": true,
+        "beforeLines": 0,
+        "afterLines": 260,
+        "removed": 0,
+        "added": 260,
+        "production": false,
+        "sha256": "cd3533706c0fa6188c6442c2792af4b123960fbdf39ddcd4ecc692ddd2650362"
+      },
+      {
+        "file": "src/js/app.js",
+        "new": false,
+        "beforeLines": 2673,
+        "afterLines": 2667,
+        "removed": 23,
+        "added": 17,
+        "production": true,
+        "sha256": "ecc9ffb4bc50589376813658930e86973339a72cac8dd8aa9fa4eb612db8c8de"
+      },
+      {
+        "file": "src/main/server-service.js",
+        "new": false,
+        "beforeLines": 567,
+        "afterLines": 575,
+        "removed": 0,
+        "added": 8,
+        "production": true,
+        "sha256": "4c5f682b0691dd2f6252c2abbf7ab68a570a3d72fa2566ba8218a19a5ca613e0"
+      },
+      {
+        "file": "src/main/ipc-policy.js",
+        "new": true,
+        "beforeLines": 0,
+        "afterLines": 76,
+        "removed": 0,
+        "added": 76,
+        "production": true,
+        "sha256": "2525d5229b61cc69a0147190bb653b59485d10b6ad03e8cd85f924afb7d033a9"
+      },
+      {
+        "file": "src/main/ipc-bridge.js",
+        "new": false,
+        "beforeLines": 220,
+        "afterLines": 247,
+        "removed": 19,
+        "added": 46,
+        "production": true,
+        "sha256": "de83792318a383915f114f1a2e21c3400d8d96835a8985b52b5a5e41ee49a093"
+      },
+      {
+        "file": "src/main/console-authority.js",
+        "new": true,
+        "beforeLines": 0,
+        "afterLines": 36,
+        "removed": 0,
+        "added": 36,
+        "production": true,
+        "sha256": "3635f49eb07cbfa5695a9a63403a721c7f1cb4514a4391bcebeb4a72ba2ffa9c"
+      },
+      {
+        "file": "src/main/net-server.js",
+        "new": false,
+        "beforeLines": 172,
+        "afterLines": 177,
+        "removed": 0,
+        "added": 5,
+        "production": true,
+        "sha256": "7ae49fcecc530df8e2a0ba7033de3a98e315ea1bb7131280bd50c209f3e30618"
+      },
+      {
+        "file": "src/main/net-client.js",
+        "new": false,
+        "beforeLines": 166,
+        "afterLines": 166,
+        "removed": 2,
+        "added": 2,
+        "production": true,
+        "sha256": "22506031c6fce2a94342ae1dfb5f2ea54351ea2eefe35a91eeb95319336daa94"
+      },
+      {
+        "file": "src/main/ipc-security.js",
+        "new": true,
+        "beforeLines": 0,
+        "afterLines": 142,
+        "removed": 0,
+        "added": 142,
+        "production": true,
+        "sha256": "f73eba2a842658bdcfdc65e88dbe733016943fe8be51164b5bce2faecf17db0c"
+      },
+      {
+        "file": "src/main/connection.js",
+        "new": false,
+        "beforeLines": 89,
+        "afterLines": 91,
+        "removed": 1,
+        "added": 3,
+        "production": true,
+        "sha256": "a115a5ff59d797866e090ebc39e62d73ef493d23a35757218a47e27547ac8bdf"
+      },
+      {
+        "file": "src/main/service-config.js",
+        "new": false,
+        "beforeLines": 145,
+        "afterLines": 147,
+        "removed": 0,
+        "added": 2,
+        "production": true,
+        "sha256": "b67098216e9d4e1d4880b5da17f0665e7eff8c65d35a1ff96a4ff38b5465ca37"
+      },
+      {
+        "file": "versioning.js",
+        "new": false,
+        "beforeLines": 3062,
+        "afterLines": 3070,
+        "removed": 15,
+        "added": 23,
+        "production": true,
+        "sha256": "da58436411d6e47796d9d5534dd1f2b0a2c6b81f647de76f4e13503475ad89cd"
+      },
+      {
+        "file": "scripts/test-c5-startup.cjs",
+        "new": true,
+        "beforeLines": 0,
+        "afterLines": 54,
+        "removed": 0,
+        "added": 54,
+        "production": false,
+        "sha256": "9c8b1965f85914b1cb30430bbb9485b42abf13d12acea83f18cee2e515103dc1"
+      },
+      {
+        "file": "lib/support-access.js",
+        "new": true,
+        "beforeLines": 0,
+        "afterLines": 24,
+        "removed": 0,
+        "added": 24,
+        "production": true,
+        "sha256": "7c0f53224ef5de5e50eec16ceecdedbca8d929985508d157ddd913d3b9b7d9d4"
+      },
+      {
+        "file": "src/js/pos/customer-selection.js",
+        "new": false,
+        "beforeLines": 423,
+        "afterLines": 423,
+        "removed": 1,
+        "added": 1,
+        "production": true,
+        "sha256": "bcbae865607d098cec5cd7af5cb8eaf7bba8172b35854ecf9e40d288dd6f866d"
+      },
+      {
+        "file": "scripts/test-c5-electron-identity.cjs",
+        "new": true,
+        "beforeLines": 0,
+        "afterLines": 45,
+        "removed": 0,
+        "added": 45,
+        "production": false,
+        "sha256": "f291995623b5f1c15cc49ae204df1f70fb420028e29e8a5173dcffb8dd6cc20c"
+      },
+      {
+        "file": "scripts/fixtures/c4-pos-trace-hashes.json",
+        "new": false,
+        "beforeLines": 98,
+        "afterLines": 98,
+        "removed": 2,
+        "added": 2,
+        "production": false,
+        "sha256": "c3a3271a0cf25fa66a38b663734bb4acf51c56482e081e0ffaeeabec2ebcda31"
+      },
+      {
+        "file": "scripts/test-server-service.js",
+        "new": false,
+        "beforeLines": 327,
+        "afterLines": 337,
+        "removed": 3,
+        "added": 13,
+        "production": false,
+        "sha256": "17c6f079fa4d8e7bbf03ed413400c71fd74abc5f76178a1953ba30ab447f5039"
+      }
+    ]
+  },
+  "cloud": {
+    "productionAdded": 0,
+    "productionRemoved": 0,
+    "productionNet": 0,
+    "files": [
+      {
+        "file": "tests/c5-session-authority.integration.test.ts",
+        "new": true,
+        "beforeLines": 0,
+        "afterLines": 84,
+        "removed": 0,
+        "added": 84,
+        "production": false,
+        "sha256": "a1fcaf1b23364b793e5dfb43c9d75b3285beec8bdb2749b28e4534727c33a844"
+      }
+    ]
+  },
+  "monoliths": {
+    "database.js": 13451,
+    "main.js": 10374,
+    "src/js/pos.js": 3510,
+    "cloud-pos": 1194
+  }
+}

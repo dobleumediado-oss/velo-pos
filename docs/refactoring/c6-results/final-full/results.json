@@ -1,0 +1,222 @@
+{
+  "profile": "full",
+  "cloud": false,
+  "runtime": {
+    "node": "v22.14.0",
+    "v8": "12.4.254.21-node.22",
+    "platform": "darwin",
+    "arch": "x64",
+    "packageVersion": "1.66.6"
+  },
+  "results": [
+    {
+      "name": "runner-safety",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.086,
+      "log": "runner-safety.log"
+    },
+    {
+      "name": "syntax",
+      "code": 0,
+      "coverageEnabled": false,
+      "status": "PASS",
+      "seconds": 0.21,
+      "log": "syntax.log"
+    },
+    {
+      "name": "electron-safety",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.001,
+      "log": "electron-safety.log"
+    },
+    {
+      "name": "electron-exit-codes",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 4.597,
+      "log": "electron-exit-codes.log"
+    },
+    {
+      "name": "test:c5-electron",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.373,
+      "log": "test_c5-electron.log"
+    },
+    {
+      "name": "test:c5-startup",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.562,
+      "log": "test_c5-startup.log"
+    },
+    {
+      "name": "test:c5-authorization",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.724,
+      "log": "test_c5-authorization.log"
+    },
+    {
+      "name": "test:c4-pos",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.407,
+      "log": "test_c4-pos.log"
+    },
+    {
+      "name": "test:c3-pos",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.384,
+      "log": "test_c3-pos.log"
+    },
+    {
+      "name": "test:url",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.319,
+      "log": "test_url.log"
+    },
+    {
+      "name": "test:input-normalization",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.37,
+      "log": "test_input-normalization.log"
+    },
+    {
+      "name": "test:text-case",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.252,
+      "log": "test_text-case.log"
+    },
+    {
+      "name": "test:business-dates",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.356,
+      "log": "test_business-dates.log"
+    },
+    {
+      "name": "test:user-permissions",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.338,
+      "log": "test_user-permissions.log"
+    },
+    {
+      "name": "test:login",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.337,
+      "log": "test_login.log"
+    },
+    {
+      "name": "test:ipc-contract",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.333,
+      "log": "test_ipc-contract.log"
+    },
+    {
+      "name": "test:banking-handlers",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.341,
+      "log": "test_banking-handlers.log"
+    },
+    {
+      "name": "test:c2-catalog",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.847,
+      "log": "test_c2-catalog.log"
+    },
+    {
+      "name": "test:c2-catalog-ipc",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.231,
+      "log": "test_c2-catalog-ipc.log"
+    },
+    {
+      "name": "test:c2-presentation",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.392,
+      "log": "test_c2-presentation.log"
+    },
+    {
+      "name": "test:campaign-bank",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.23,
+      "log": "test_campaign-bank.log"
+    },
+    {
+      "name": "test:campaign-reports",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.243,
+      "log": "test_campaign-reports.log"
+    },
+    {
+      "name": "test:campaign-fleet",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.276,
+      "log": "test_campaign-fleet.log"
+    },
+    {
+      "name": "test:campaign-directory",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 1.232,
+      "log": "test_campaign-directory.log"
+    },
+    {
+      "name": "test:campaign-ipc",
+      "code": 0,
+      "coverageEnabled": true,
+      "status": "PASS",
+      "seconds": 0.341,
+      "log": "test_campaign-ipc.log"
+    },
+    {
+      "name": "test:pos-modules",
+      "code": 1,
+      "coverageEnabled": true,
+      "status": "FAIL",
+      "seconds": 0.333,
+      "log": "test_pos-modules.log"
+    }
+  ],
+  "exitCode": 1
+}

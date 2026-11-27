@@ -1,0 +1,32 @@
+
+> velo-pos@1.66.6 verify:quick
+> node scripts/velo-runner.cjs quick
+
+Informes: /var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-1z7EZE
+PASS runner-safety (0.093s)
+PASS syntax (0.284s)
+PASS test:c6-ipc (0.304s)
+PASS test:c6-modal (0.319s)
+PASS test:c6-pos (0.341s)
+PASS test:c6-context (3.309s)
+PASS test:c5-runtime-dependencies (0.421s)
+PASS test:c5-supported-runtime (1.693s)
+PASS test:c5-app-smoke (4.861s)
+PASS test:c5-runtime (9.399s)
+PASS test:c5-electron (2.65s)
+PASS test:c5-startup (1.006s)
+PASS test:c5-authorization (1.563s)
+PASS test:c4-pos (0.826s)
+PASS test:c3-pos (0.789s)
+PASS test:url (0.692s)
+PASS test:business-dates (0.848s)
+PASS test:ipc-contract (0.828s)
+PASS test:banking-handlers (0.83s)
+PASS test:c2-catalog (5.21s)
+PASS test:c2-catalog-ipc (3.344s)
+PASS test:c2-presentation (1.642s)
+PASS test:campaign-ipc (1.274s)
+PASS test:pos (1.328s)
+PASS test:user-permissions (5.023s)
+PASS verify:packaging (1.353s)
+Resultados conservados: /var/folders/j1/vwsgdg7x7r37f56vhbyswq4m0000gn/T/velo-runner-1z7EZE
