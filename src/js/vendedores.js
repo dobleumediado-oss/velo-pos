@@ -31,13 +31,6 @@ function _venSellerOptions(selected, activeOnly=true) {
     `<option value="${s.id}" ${Number(selected)===Number(s.id)?'selected':''}>${_venEsc(s.code)} · ${_venEsc(s.name)} (${s.seller_type})</option>`).join('');
 }
 function _venRole(value) { return ({ventas:'Ventas',mecanica:'Mecánica',administracion:'Administración',otro:'Otra área'})[value] || 'Ventas'; }
-function _venModeLabel(s) {
-  if(s.commission_mode==='percent_sales')return `${s.commission_rate}% venta neta`;
-  if(s.commission_mode==='percent_margin')return `${s.commission_rate}% margen`;
-  if(s.commission_mode==='fixed_sale')return `${_venMoney(s.commission_fixed)} por venta`;
-  return 'Sin comisión';
-}
-
 function _venSellerPerformance(id) {
   return (_venState.dashboard?.rows || []).find(row => Number(row.id) === Number(id)) ||
     { id:Number(id), sales:0, margin:0, commission:0, expenses:0, salesCount:0 };

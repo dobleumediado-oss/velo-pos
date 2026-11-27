@@ -502,7 +502,7 @@
     if (automation.lowStock && low.length) items.push({ tone:'amber', icon:'alert', title:`${low.length} producto${low.length === 1 ? '' : 's'} con stock bajo`,
       detail:'Conviene preparar reposición antes de agotar existencias.', route:'inventario', tab:'bajo', priority:2 });
 
-    const dateToday = typeof today === 'function' ? today() : new Date().toISOString().slice(0,10);
+    const dateToday = typeof today === 'function' ? today() : VeloBusinessDates.localDateStr();
     const credits = (stateDB().customers || []).filter(customer =>
       Number(customer.balance || 0) > 0 && customer.id !== 1 && /^\d{4}-\d{2}-\d{2}$/.test(String(customer.credit_due || ''))
     ).map(customer => {
@@ -544,7 +544,7 @@
         const res = await window.api.expenses.getPayable({ requestUserId: currentUser()?.id });
         const payable = res?.data || [];
         const pending = payable.filter(x => !['pagado','anulado','rechazado'].includes(String(x.status || '').toLowerCase()));
-        const overduePayable = pending.filter(x => x.due_date && x.due_date < (typeof today === 'function' ? today() : new Date().toISOString().slice(0,10)));
+        const overduePayable = pending.filter(x => x.due_date && x.due_date < (typeof today === 'function' ? today() : VeloBusinessDates.localDateStr()));
         if (overduePayable.length) items.push({ tone:'red', icon:'receipt', title:`${overduePayable.length} cuenta${overduePayable.length === 1 ? '' : 's'} por pagar vencida${overduePayable.length === 1 ? '' : 's'}`,
           detail:'Obligaciones vencidas que requieren programación de pago.', route:'gastos', expenseTab:'por_pagar', priority:1 });
         else if (pending.length) items.push({ tone:'purple', icon:'receipt', title:`${pending.length} cuenta${pending.length === 1 ? '' : 's'} pendiente${pending.length === 1 ? '' : 's'}`,

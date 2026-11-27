@@ -14,6 +14,7 @@
 // ══════════════════════════════════════════════
 const http = require('http');
 const conn = require('./connection');
+const { isLoopback } = require('../../lib/network-addresses');
 
 const MAX_BODY = 12 * 1024 * 1024; // 12 MB (data URLs de logo, etc.)
 
@@ -23,10 +24,7 @@ function _sendJson(res, status, obj) {
   res.end(body);
 }
 
-function _isLoopback(address) {
-  const remote = String(address || '');
-  return remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
-}
+
 
 // Arranca el servidor. Retorna { server, port, close() }.
 // Config por funciones para leer siempre el valor vigente (clave/allowlist pueden
@@ -48,7 +46,7 @@ function startRpcServer({ port = 8443, host = '0.0.0.0', getAccessKey, getAllowl
     // El portal del cliente entra exclusivamente desde el supervisor local.
     // En instalaciones embebidas nunca se expone esta ruta por LAN/Tailscale.
     if (String(req.url || '').startsWith('/r/')) {
-      if (!_isLoopback(req.socket.remoteAddress) || typeof publicHandler !== 'function') {
+      if (!isLoopback(req.socket.remoteAddress) || typeof publicHandler !== 'function') {
         return _sendJson(res, 403, conn.makeResponse(false, null, conn.RPC_ERRORS.FORBIDDEN));
       }
       return Promise.resolve(publicHandler(req, res)).catch(error => {
@@ -131,6 +129,8 @@ function startRpcServer({ port = 8443, host = '0.0.0.0', getAccessKey, getAllowl
         const result = await dispatch(parsed.channel, parsed.args, {
           terminalId: parsed.auth && parsed.auth.terminalId,
           businessId: parsed.auth && parsed.auth.businessId,
+          sessionToken: parsed.auth && parsed.auth.sessionToken,
+          consoleProof: parsed.auth && parsed.auth.consoleProof,
         });
         if (result && result.__unknown === true) {
           return _sendJson(res, 404, conn.makeResponse(false, null, conn.RPC_ERRORS.UNKNOWN_CHANNEL));
@@ -138,6 +138,9 @@ function startRpcServer({ port = 8443, host = '0.0.0.0', getAccessKey, getAllowl
         return _sendJson(res, 200, conn.makeResponse(true, result));
       } catch (e) {
         log('error', 'rpc handler falló', { channel: parsed.channel, error: e.message });
+        if (['SESSION_REQUIRED','SESSION_INVALID','SESSION_REVOKED','IDENTITY_MISMATCH','UNTRUSTED_SENDER','FORBIDDEN'].includes(e.code)) {
+          return _sendJson(res, e.code === 'FORBIDDEN' ? 403 : 401, conn.makeResponse(false, null, e.code));
+        }
         return _sendJson(res, 500, conn.makeResponse(false, null, conn.RPC_ERRORS.HANDLER_ERROR));
       }
     });

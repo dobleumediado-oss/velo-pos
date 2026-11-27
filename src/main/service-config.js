@@ -66,6 +66,8 @@ function normalizeConfig(raw = {}, legacy = {}) {
 
   return {
     schemaVersion: 1,
+    consoleAuthorityKey: /^[a-f0-9]{64}$/.test(raw.consoleAuthorityKey || '')
+      ? raw.consoleAuthorityKey : crypto.randomBytes(32).toString('hex'),
     serviceId: String(raw.serviceId || crypto.randomUUID()),
     port: Math.min(65535, Math.max(1024, Number(raw.port) || 8443)),
     portalPort: Math.min(65535, Math.max(1024, Number(raw.portalPort) || 8787)),

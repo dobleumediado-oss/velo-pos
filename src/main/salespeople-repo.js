@@ -1,6 +1,7 @@
 'use strict';
 
 const { round2 } = require('../../lib/money');
+const { localDateStr } = require('../../lib/dates');
 
 function ensureSalespeopleSchema(db) {
   db.exec(`
@@ -500,9 +501,9 @@ function createSalespeopleRepo({ getDb, expensesRepo, audit }) {
       })();
     },
     getDashboard({ from, to } = {}) {
-      const dateTo = to ? isoDate(to) : new Date().toISOString().slice(0,10);
+      const dateTo = to ? isoDate(to) : localDateStr();
       const d = new Date(`${dateTo}T12:00:00`); d.setDate(1);
-      const dateFrom = from ? isoDate(from) : d.toISOString().slice(0,10);
+      const dateFrom = from ? isoDate(from) : localDateStr(d);
       const sellers = this.getAll({ status:'activo', commercialOnly:true });
       const rows = sellers.map(seller => {
         const calc = calculateCommission(seller,dateFrom,dateTo);

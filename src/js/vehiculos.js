@@ -3,14 +3,9 @@
 // VeloPOS v1.5.5 — Inteligencia de vehículos + combustible en tiempo real
 // ══════════════════════════════════════════════
 
-function _vUser() {
-  if (window._currentUser) return window._currentUser;
-  try { return JSON.parse(sessionStorage.getItem('vp_user')); } catch { return null; }
-}
-
 const _vFmt   = n => 'RD$' + (n||0).toLocaleString('es-DO', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const _vDate  = d => d ? new Date(d+'T00:00:00').toLocaleDateString('es-DO',{day:'2-digit',month:'short',year:'numeric'}) : '—';
-const _vToday = () => new Date().toISOString().split('T')[0];
+const _vToday = () => today();
 
 const TIPO_ICON  = { carro:'🚗', camioneta:'🛻', moto:'🏍️', camion:'🚛', furgoneta:'🚐', otro:'🚙' };
 const TIPO_LABEL = { carro:'Carro', camioneta:'Camioneta/Pick-up', moto:'Motocicleta', camion:'Camión', furgoneta:'Furgoneta', otro:'Otro' };
@@ -243,36 +238,6 @@ async function _getFuelPrices() {
   return _FUEL_FALLBACK;
 }
 
-// Parsear precios del HTML del MICM
-function _parseMICMPrices(html) {
-  try {
-    const clean  = n => parseFloat((n||'').replace(/[^\d.]/g, ''));
-    // Patrones que aparecen en los artículos del MICM
-    const matchP = html.match(/[Gg]asolina\s*[Pp]r[eé]mium[^<\d]*?([\d,]+\.?\d*)\s*(?:por\s*gal[oó]n)?/i);
-    const matchR = html.match(/[Gg]asolina\s*[Rr]egular[^<\d]*?([\d,]+\.?\d*)\s*(?:por\s*gal[oó]n)?/i);
-    const matchDO= html.match(/[Gg]asoil\s*[ÓOo]ptimo[^<\d]*?([\d,]+\.?\d*)\s*(?:por\s*gal[oó]n)?/i);
-    const matchDR= html.match(/[Gg]asoil\s*[Rr]egular[^<\d]*?([\d,]+\.?\d*)\s*(?:por\s*gal[oó]n)?/i);
-    const matchK = html.match(/[Kk]erosene[^<\d]*?([\d,]+\.?\d*)\s*(?:por\s*gal[oó]n)?/i);
-    const matchG = html.match(/[Gg][Ll][Pp][^<\d]*?([\d,]+\.?\d*)\s*(?:por\s*gal[oó]n)?/i);
-
-    const p = clean(matchP?.[1]);
-    const r = clean(matchR?.[1]);
-    const d = clean(matchDO?.[1]);
-
-    // Validar que los precios son coherentes (entre 100 y 800 RD$/gal)
-    if (!p || p < 100 || p > 800) return null;
-
-    return {
-      premium:        p,
-      regular:        r  || p * 0.917,
-      diesel:         d  || p * 0.856,
-      gasoil_regular: clean(matchDR?.[1]) || p * 0.774,
-      kerosene:       clean(matchK?.[1])  || _FUEL_FALLBACK.kerosene,
-      glp:            clean(matchG?.[1])  || _FUEL_FALLBACK.glp,
-    };
-  } catch { return null; }
-}
-
 // ──────────────────────────────────────────────
 // VALIDACIÓN INTELIGENTE DE MARCA/MODELO CON IA
 // ──────────────────────────────────────────────
@@ -418,7 +383,7 @@ function _estimarRendimiento(tipo, fuelGrade) {
 // ── Render principal ──────────────────────────
 async function renderVehiculos(el) {
   el.innerHTML = window.experienceLoading?.('Preparando flota y mantenimientos…') || '<div class="empty"><p>Cargando vehículos…</p></div>';
-  const user = _vUser();
+  const user = sessionUser();
   if (!user) return;
 
   if (!window.api?.vehicles) {
@@ -532,7 +497,7 @@ async function renderVehiculos(el) {
 
 // ── Modal nuevo/editar vehículo con validación inteligente ────────────────────
 function modalNuevoVehiculo(parentEl, vehiculo = null) {
-  const user  = _vUser();
+  const user  = sessionUser();
   const title = vehiculo ? 'Editar vehículo' : 'Nuevo vehículo';
   const v     = vehiculo || {};
   const tipos = ['carro','camioneta','moto','camion','furgoneta','otro'];
@@ -909,7 +874,7 @@ function modalNuevoVehiculo(parentEl, vehiculo = null) {
 
 // ── Mantenimiento de un vehículo ──────────────
 window.verMantenimiento = async (vehicleId, vehicleName) => {
-  const user = _vUser();
+  const user = sessionUser();
   const [histRes, typesRes] = await Promise.all([
     window.api.maintenance.getByVehicle({ vehicleId }),
     window.api.maintenance.getTypes(),
@@ -1044,7 +1009,7 @@ window.editarVehiculo = async (id) => {
 
 window.eliminarVehiculo = async (id) => {
   if (!confirm('¿Eliminar este vehículo? También se eliminará su historial de mantenimiento.')) return;
-  const user = _vUser();
+  const user = sessionUser();
   const res  = await window.api.vehicles.delete({ id, requestUserId: user.id });
   if (!res.ok) return alert(res.error);
   _vToast('✓ Vehículo eliminado');

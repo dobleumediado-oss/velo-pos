@@ -4,6 +4,10 @@
   "description": "Sistema POS desktop profesional para comercios, repuestos, sucursales y operaciones empresariales",
   "main": "main.js",
   "scripts": {
+    "test:c4-pos": "node scripts/test-c4-pos.js",
+    "test:c3-pos": "node scripts/test-c3-pos.js",
+    "verify:quick": "node scripts/velo-runner.cjs quick",
+    "verify:full": "node scripts/velo-runner.cjs full",
     "start": "electron .",
     "dev": "electron . --dev",
     "dev:pos": "electron . --dev",
@@ -37,6 +41,8 @@
     "test:all-in-one": "node scripts/run-electron-node.js scripts/test-equiparts-all-in-one.js",
     "test:all-in-one-integration": "node scripts/run-electron-node.js scripts/test-equiparts-import-integration.js",
     "test:financial": "node scripts/run-electron-node.js scripts/test-financial-core.js",
+    "test:fixed-assets": "node scripts/test-fixed-assets.js && node scripts/run-electron-node.js scripts/test-fixed-assets-integration.js",
+    "test:conduce-repo": "node scripts/run-electron-node.js scripts/test-conduce-repo.js",
     "test:external-expenses": "node scripts/run-electron-node.js scripts/test-external-commission-expense.js",
     "test:business": "node scripts/run-electron-node.js scripts/test-multi-business-detached-db.js",
     "test:manual-backup": "node scripts/run-electron-node.js scripts/test-manual-backup.js",
@@ -50,8 +56,22 @@
     "test:url": "node scripts/test-url-safe.js",
     "test:input-normalization": "node scripts/test-input-normalization.js",
     "test:text-case": "node scripts/run-electron-node.js scripts/test-text-case-setting.js",
+    "test:business-dates": "node scripts/test-business-dates.js",
     "test:user-permissions": "node scripts/run-electron-node.js scripts/test-user-operational-permissions.js",
     "test:login": "node scripts/test-login-rate.js",
+    "test:ipc-contract": "node scripts/test-ipc-contract.js",
+    "test:sidebar": "node scripts/test-sidebar.js",
+    "test:banking-handlers": "node scripts/test-banking-handlers.js",
+    "test:c2-catalog": "node scripts/run-electron-node.js scripts/test-c2-catalog.js catalog",
+    "test:c2-catalog-ipc": "node scripts/run-electron-node.js scripts/test-c2-catalog.js ipc",
+    "test:c2-presentation": "node scripts/test-c2-presentation.js",
+    "test:campaign-bank": "node scripts/run-electron-node.js scripts/test-campaign-repos.js bank",
+    "test:campaign-reports": "node scripts/run-electron-node.js scripts/test-campaign-repos.js reports",
+    "test:campaign-fleet": "node scripts/run-electron-node.js scripts/test-campaign-repos.js fleet",
+    "test:campaign-directory": "node scripts/run-electron-node.js scripts/test-campaign-repos.js directory",
+    "test:campaign-ipc": "node scripts/test-campaign-ipc.js",
+    "test:pos-modules": "node scripts/test-pos-modules.js",
+    "test:deliveries-repo": "node scripts/run-electron-node.js scripts/test-deliveries-repo.js",
     "test:pos": "node scripts/test-pos-interactions.js",
     "test:pos-policy": "node scripts/test-pos-authorization-policy.js",
     "test:checkout": "node scripts/run-electron-node.js scripts/test-checkout-orders.js",
@@ -79,7 +99,7 @@
     "test:service-orders": "node scripts/run-electron-node.js scripts/test-service-orders.js",
     "test:tech-premium": "node scripts/run-electron-node.js scripts/test-tech-premium-operations.js",
     "test:tech-lifecycle": "node scripts/run-electron-node.js scripts/test-tech-device-lifecycle.js",
-    "test:tech-readiness": "npm run release:check && npm run test:sqlite-runtime && npm run test:suite-invariants && npm run test:printing && npm run test:pdf-compatibility && npm run test:global-search && npm run test:walk-in-credit && npm run test:sale-cancellation-payments && npm run test:sale-offers && npm run test:ncf && npm run test:desktop-ecf && npm run test:product-units && npm run test:imei-consistency && npm run test:pos && npm run test:additional-charges && npm run test:checkout && npm run test:inventory-count && npm run test:inventory-count-ui && npm run test:manual-backup && npm run test:desktop-business-import && npm run test:cloud-migration-package && npm run test:consignment-physical && npm run test:continuity-picker && npm run test:cash-ui && npm run test:cash-policy && npm run test:experience && npm run test:service-orders && npm run test:service-portal && npm run test:trade-in-warranty && npm run test:suite-license && npm run test:control-report && npm run test:server-service && npm run test:terminal-handoff && npm run test:tech-premium && npm run test:tech-lifecycle && npm run test:cloud-cutover",
+    "test:tech-readiness": "npm run test:c6-ipc && npm run test:c6-modal && npm run test:c6-pos && npm run test:c6-context && npm run test:c5-runtime-dependencies && npm run test:c5-supported-runtime && npm run test:c5-app-smoke && npm run test:c5-runtime && npm run test:c5-electron && npm run test:c5-startup && npm run test:c5-authorization && npm run test:c4-pos && npm run test:c3-pos && npm run release:check && npm run test:banking-handlers && npm run test:c2-catalog && npm run test:c2-catalog-ipc && npm run test:c2-presentation && npm run test:campaign-bank && npm run test:campaign-reports && npm run test:campaign-fleet && npm run test:campaign-directory && npm run test:campaign-ipc && npm run test:pos-modules && npm run test:deliveries-repo && npm run test:business-dates && npm run test:sqlite-runtime && npm run test:suite-invariants && npm run test:printing && npm run test:pdf-compatibility && npm run test:global-search && npm run test:walk-in-credit && npm run test:sale-cancellation-payments && npm run test:sale-offers && npm run test:ncf && npm run test:desktop-ecf && npm run test:product-units && npm run test:imei-consistency && npm run test:pos && npm run test:additional-charges && npm run test:checkout && npm run test:inventory-count && npm run test:inventory-count-ui && npm run test:manual-backup && npm run test:desktop-business-import && npm run test:cloud-migration-package && npm run test:consignment-physical && npm run test:continuity-picker && npm run test:cash-ui && npm run test:cash-policy && npm run test:experience && npm run test:service-orders && npm run test:service-portal && npm run test:trade-in-warranty && npm run test:suite-license && npm run test:control-report && npm run test:server-service && npm run test:terminal-handoff && npm run test:tech-premium && npm run test:tech-lifecycle && npm run test:cloud-cutover",
     "test:service-portal": "node scripts/run-electron-node.js scripts/test-service-customer-portal.js",
     "test:trade-in-warranty": "node scripts/run-electron-node.js scripts/test-trade-in-warranty.js",
     "test:suite-license": "node scripts/test-suite-license-products.js && node scripts/test-provider-license-manager.js",
@@ -102,17 +122,29 @@
     "test:system-doctor": "node scripts/run-electron-node.js scripts/test-system-doctor-financial.js",
     "test:ncf": "node scripts/run-electron-node.js scripts/test-ncf-sequences.js",
     "test:data-loader": "node scripts/test-data-loader-resilience.js",
-    "test": "npm run test:url && npm run test:input-normalization && npm run test:text-case && npm run test:user-permissions && npm run test:login && npm run test:pos && npm run test:pos-policy && npm run test:data-loader && npm run test:checkout && npm run test:customer-companies && npm run test:client-account && npm run test:business && npm run test:import && npm run test:all-in-one && npm run test:all-in-one-integration && npm run test:financial && npm run test:external-expenses && npm run test:payment-ui && npm run test:cash-ui && npm run test:cash-policy && npm run test:cash-income && npm run test:cash-expense && npm run test:icons && npm run test:printing && npm run test:excel && npm run test:excel-ui && npm run test:report-export-ui && npm run test:pdf-compatibility && npm run test:pending-invoices && npm run test:sqlite-runtime && npm run test:salespeople && npm run test:payroll-documents && npm run test:documents && npm run test:sales-workflow && npm run test:sale-corrections && npm run test:additional-charges && npm run test:sales-history-performance && npm run test:system-doctor && npm run test:ncf && npm run test:server-service && npm run test:experience && npm run test:product-units && npm run test:serialized-sale && npm run test:service-orders && npm run test:service-portal && npm run test:trade-in-warranty && npm run test:suite-license && npm run test:tech-lifecycle && npm run test:cloud-migration-package && npm run test:cloud-cutover && npm run test:tech-test-data && npm run test:cloud-direct"
+    "test": "npm run test:c5-electron && npm run test:c5-startup && npm run test:c5-authorization && npm run test:c4-pos && npm run test:c3-pos && npm run test:url && npm run test:input-normalization && npm run test:text-case && npm run test:business-dates && npm run test:user-permissions && npm run test:login && npm run test:ipc-contract && npm run test:banking-handlers && npm run test:c2-catalog && npm run test:c2-catalog-ipc && npm run test:c2-presentation && npm run test:campaign-bank && npm run test:campaign-reports && npm run test:campaign-fleet && npm run test:campaign-directory && npm run test:campaign-ipc && npm run test:pos-modules && npm run test:deliveries-repo && npm run test:sidebar && npm run test:pos && npm run test:pos-policy && npm run test:data-loader && npm run test:checkout && npm run test:customer-companies && npm run test:client-account && npm run test:business && npm run test:import && npm run test:all-in-one && npm run test:all-in-one-integration && npm run test:financial && npm run test:fixed-assets && npm run test:conduce-repo && npm run test:external-expenses && npm run test:payment-ui && npm run test:cash-ui && npm run test:cash-policy && npm run test:cash-income && npm run test:cash-expense && npm run test:icons && npm run test:printing && npm run test:excel && npm run test:excel-ui && npm run test:report-export-ui && npm run test:pdf-compatibility && npm run test:pending-invoices && npm run test:sqlite-runtime && npm run test:salespeople && npm run test:payroll-documents && npm run test:documents && npm run test:sales-workflow && npm run test:sale-corrections && npm run test:additional-charges && npm run test:sales-history-performance && npm run test:system-doctor && npm run test:ncf && npm run test:server-service && npm run test:experience && npm run test:product-units && npm run test:serialized-sale && npm run test:service-orders && npm run test:service-portal && npm run test:trade-in-warranty && npm run test:suite-license && npm run test:tech-lifecycle && npm run test:cloud-migration-package && npm run test:cloud-cutover && npm run test:tech-test-data && npm run test:cloud-direct",
+    "test:c5-authorization": "node scripts/test-c5-authorization.cjs",
+    "test:c5-startup": "node scripts/run-electron-node.js scripts/test-c5-startup.cjs",
+    "test:c5-electron": "electron --no-sandbox scripts/test-c5-electron-identity.cjs",
+    "test:c5-runtime": "electron --no-sandbox scripts/test-c5-runtime.cjs",
+    "test:c5-app-smoke": "node scripts/test-c5-app-smoke.cjs",
+    "prepare:electron": "node node_modules/electron/install.js",
+    "test:c5-supported-runtime": "electron --no-sandbox scripts/test-c5-supported-runtime.cjs",
+    "test:c5-runtime-dependencies": "node scripts/test-c5-runtime-dependencies.cjs",
+    "test:c6-context": "node scripts/run-electron-node.js scripts/test-c6-context.js",
+    "test:c6-pos": "node scripts/test-c6-pos.js",
+    "test:c6-modal": "node scripts/test-c6-modal.js",
+    "test:c6-ipc": "node scripts/test-c6-ipc.cjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^12.11.1",
-    "electron-updater": "^6.8.3",
+    "electron-updater": "^6.8.11",
     "exceljs": "^4.4.0",
     "qrcode-generator": "^1.5.2"
   },
   "devDependencies": {
-    "electron": "^41.7.1",
+    "electron": "43.8.13",
     "electron-builder": "^26.15.3",
     "jsbarcode": "^3.12.3"
   },
@@ -123,14 +155,14 @@
     },
     "glob@7.2.3": {
       "minimatch": {
-        "brace-expansion": "1.1.16"
+        "brace-expansion": "1.1.22"
       }
     }
   },
   "build": {
     "appId": "do.velopos.app",
     "productName": "Velo POS",
-    "copyright": "Copyright 2026 — Velo POS",
+    "copyright": "Copyright 2026 \u2014 Velo POS",
     "asar": true,
     "directories": {
       "output": "dist"

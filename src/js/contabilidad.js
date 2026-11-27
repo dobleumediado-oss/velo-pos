@@ -10,7 +10,7 @@ let _contTo   = _isoDate(0);
 function _isoDate(offsetDays = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().slice(0, 10);
+  return localDateStr(d);
 }
 
 async function renderContabilidad(el) {

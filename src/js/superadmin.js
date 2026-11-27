@@ -944,7 +944,7 @@ async function saOpenLicenseManager() {
   const history = historyResult?.ok ? historyResult.data : [];
   const nextYear = new Date();
   nextYear.setFullYear(nextYear.getFullYear() + 1);
-  const defaultExpiry = nextYear.toISOString().slice(0, 10);
+  const defaultExpiry = localDateStr(nextYear);
   const rows = history.length ? history.map(record => `
     <tr>
       <td>

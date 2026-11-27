@@ -19,12 +19,12 @@ const _agent = new http.Agent({ keepAlive: true, keepAliveMsecs: 15000, maxSocke
 // Llama a un canal en el servidor. Resuelve SIEMPRE (no rechaza) con:
 //   { ok:true, data } | { ok:false, error, offline? }
 // offline:true → no se pudo llegar al servidor (red/timeout) → la UI debe avisar.
-function rpcCall({ host, port, accessKey, terminalId, businessId, channel, args, timeoutMs = 8000 }) {
+function rpcCall({ host, port, accessKey, terminalId, businessId, sessionToken, consoleProof, channel, args, timeoutMs = 8000 }) {
   return new Promise((resolve) => {
     let payload;
     try {
       payload = Buffer.from(JSON.stringify(conn.makeRequest(channel, args, {
-        accessKey, terminalId, businessId,
+        accessKey, terminalId, businessId, sessionToken, consoleProof,
       })));
     }
     catch { return resolve({ ok: false, error: 'BAD_REQUEST' }); }

@@ -59,7 +59,7 @@ function authorizeRequest(req, { accessKey, allowlist } = {}) {
 }
 
 // ── Sobre RPC (JSON) — el transporte HTTP/WS solo lo serializa ──
-function makeRequest(channel, args, { accessKey, terminalId, businessId } = {}) {
+function makeRequest(channel, args, { accessKey, terminalId, businessId, sessionToken, consoleProof } = {}) {
   return {
     v: 1,
     channel,
@@ -68,6 +68,8 @@ function makeRequest(channel, args, { accessKey, terminalId, businessId } = {}) 
       accessKey,
       terminalId,
       businessId: businessId == null ? '' : String(businessId),
+      ...(sessionToken ? { sessionToken } : {}),
+      ...(consoleProof ? { consoleProof } : {}),
     },
   };
 }

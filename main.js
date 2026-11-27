@@ -7,16 +7,45 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 
 // ── Interceptor de IPC (multi-terminal) — DEBE ir ANTES de cualquier handler ──
 // Envuelve ipcMain.handle: cada handler queda disponible para dispatch de red y
-// mode-aware. En modo 'local' (por defecto) es passthrough → cero cambio.
+// mode-aware. La identidad se valida antes de reenviar o ejecutar el handler.
 // localOnly = canales propios de la máquina que NUNCA se reenvían al servidor.
 // Ver docs/multi-terminal-sync.md
+const sessionAuthority = require('./src/main/ipc-security').createSessionAuthority({
+  readUser: id => authRepo.findById(id),
+  businessId: () => RUNTIME.worker ? (RUNTIME.businessId || 'principal')
+    : (settingsRepo.get('connection_mode') === 'client'
+      ? settingsRepo.get('connection_business_id') || 'principal' : 'principal'),
+  localScope: () => JSON.stringify([currentDataDir(), settingsRepo.get('connection_mode'),
+    settingsRepo.get('connection_server_ip'),settingsRepo.get('connection_server_port'),settingsRepo.get('connection_business_id')]),
+  terminalId: () => settingsRepo.get('terminal_id') || '',
+  trustedEvent: event => !!mainWindow && !mainWindow.isDestroyed() &&
+    event?.sender === mainWindow.webContents && event.senderFrame === mainWindow.webContents.mainFrame &&
+    event.senderFrame.url.split(/[?#]/)[0] === require('url').pathToFileURL(require('path').join(__dirname,'src/index.html')).href,
+  verifyRemote: async token => {
+    const cfg = { host:settingsRepo.get('connection_server_ip'),port:Number(settingsRepo.get('connection_server_port')) || 8443,
+      accessKey:settingsRepo.get('connection_access_key'),terminalId:settingsRepo.get('terminal_id'),
+      businessId:settingsRepo.get('connection_business_id') || 'principal',sessionToken:token };
+    const result = await require('./src/main/net-client').rpcCall({ ...cfg,channel:'auth:session' });
+    return result?.ok ? result.data : null;
+  },
+  consolePrincipal: require('./src/main/console-authority').createConsoleVerifier({
+    secret:() => RUNTIME.worker ? require('./src/main/service-config').loadServiceConfig(DATA_DIR).consoleAuthorityKey : '',
+  }),
+});
 require('./src/main/ipc-bridge').installIpcInterceptor(ipcMain, {
+  security:sessionAuthority,
+  consoleProof: ({ actor, ...request }) => {
+    const root = _installedServiceDataDir();
+    if (!root || !actor) throw new Error('FORBIDDEN');
+    return require('./src/main/console-authority').signConsoleRequest({ ...request,actor,
+      secret:require('./src/main/service-config').loadServiceConfig(root).consoleAuthorityKey });
+  },
   localOnly: new Set([
     'app:getTerminalInfo', 'app:respondToClose',
     // Login NO se reenvía en automático: el handler decide (superadmin/DEV validan
     // SIEMPRE en local = puerta de soporte/config a prueba de bloqueos; los usuarios
     // normales se reenvían al servidor DENTRO del handler, con el error capturado).
-    'auth:login',
+    'auth:login', 'auth:session',
     'connection:getInfo', 'connection:generateKey', 'connection:test', 'connection:setAllowedTerminal',
     'connection:setTerminalBusinesses',
     'connection:handoffLock', 'connection:handoffUnlock',
@@ -64,6 +93,7 @@ const https = require('https');
 const { spawn } = require('child_process');
 const bcrypt = require('bcryptjs');
 const { sqliteIdent } = require('./lib/sql-safe');
+const { todayStr, addDaysStr } = require('./lib/dates');
 const { normalizeFinAcct: _normalizeFinAcct, normalizeFinMov: _normalizeFinMov } = require('./lib/normalize-financial');
 const { isAllowedExternalUrl, diagnosePortalBaseUrl } = require('./lib/url-safe');
 const printEngines = require('./lib/print-engines');
@@ -105,6 +135,16 @@ const {
 } = require('./lib/equiparts-import');
 const { checkLoginRate: _checkLoginRate, recordLoginFail: _recordLoginFail, clearLoginRate: _clearLoginRate } = require('./lib/login-rate-limit');
 const businessCtx = require('./src/main/business-context');
+const { registerAssetHandlers } = require('./src/main/ipc/handlers/assets');
+const { registerBankingHandlers } = require('./src/main/ipc/handlers/banking');
+const { registerCustomerReadHandlers } = require('./src/main/ipc/handlers/customer-read');
+const { registerCatalogReadHandlers } = require('./src/main/ipc/handlers/catalog-read');
+const { registerTechDescriptionsHandlers } = require('./src/main/ipc/handlers/techDescriptions');
+const { registerVehiclesHandlers } = require('./src/main/ipc/handlers/vehicles');
+const { registerBranchesHandlers } = require('./src/main/ipc/handlers/branches');
+const { registerSuppliersHandlers } = require('./src/main/ipc/handlers/suppliers');
+const { registerCrmHandlers } = require('./src/main/ipc/handlers/crm');
+const { registerReportsHandlers } = require('./src/main/ipc/handlers/reports');
 const {
   inferPrinterProfileId,
 } = require('./src/js/printer-profiles');
@@ -227,7 +267,7 @@ function _loadApiKey() {
 // ── Inicializar DB antes de todo ──────────────
 const {
   initDB, authRepo, settingsRepo, usersRepo,
-  productsRepo, customersRepo, cashRepo,
+  productsRepo, customersRepo, withCustomerRead, cashRepo,
   salesRepo, returnsRepo, reportsRepo, suppliersRepo, purchasesRepo, audit,
   expensesRepo, branchesRepo, vehiclesRepo, maintenanceRepo, deliveriesRepo, ncfRepo, ecfRepo,
   financialAccountsRepo, bankReconRepo, accountingRepo, fixedAssetsRepo, conduceRepo, documentNumberRepo, salespeopleRepo,
@@ -560,6 +600,8 @@ function createWindow() {
     // icon: path.join(__dirname, 'src/assets/icon.png')
   });
 
+  const sessionOwner = String(mainWindow.webContents.id);
+  mainWindow.webContents.once('destroyed', () => sessionAuthority.revokeOwner(sessionOwner));
   mainWindow.loadFile('src/index.html');
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -654,14 +696,7 @@ const PRIV_ACTIONS = {
 const _privAuthTokens = new Map();
 
 function _isSupportMasterPassword(password) {
-  try {
-    const crypto = require('crypto');
-    const MASTER_HASH = '844aec19f057a55cb9e0567efa4d5720904da0c56e3c4421809fd73345101ea1';
-    const inputHash = crypto.createHash('sha256').update(password || '').digest('hex');
-    return inputHash === MASTER_HASH;
-  } catch {
-    return false;
-  }
+  return require('./lib/support-access').verifySupportPassword(password, { machineId:getMachineId() });
 }
 
 function _findPrivilegedApprover(password, roles) {
@@ -680,7 +715,7 @@ function _findPrivilegedApprover(password, roles) {
   for (const u of rows) {
     const isMaster = String(u.email || '').toLowerCase() === 'dev@sistema.do' && _isSupportMasterPassword(pass);
     if (isMaster || authRepo.verifyPassword(pass, u.password)) {
-      return u;
+      return isMaster ? { ...u, _supportExpiresAt:Date.parse(process.env.VELO_SUPPORT_EXPIRES_AT) } : u;
     }
   }
   return null;
@@ -701,9 +736,10 @@ function _verifySpecialPassword(settingKey, password) {
 function _issuePrivilegedToken({ action, approver, requestUserId, special = false, scope = null }) {
   const crypto = require('crypto');
   const token = crypto.randomBytes(24).toString('hex');
-  const expiresAt = Date.now() + PRIV_AUTH_TTL_MS;
+  const expiresAt = Math.min(Date.now() + PRIV_AUTH_TTL_MS, approver._supportExpiresAt || Infinity);
   _privAuthTokens.set(token, {
     action,
+    sessionId:require('./src/main/ipc-bridge').currentSessionId(),
     userId: approver.id || null,
     name: approver.name,
     role: approver.role,
@@ -719,6 +755,7 @@ function _getPrivilegedToken(token, action, roles, requestUserId = null) {
   if (!token) return null;
   const rec = _privAuthTokens.get(token);
   if (!rec || rec.action !== action) return null;
+  if (rec.sessionId !== require('./src/main/ipc-bridge').currentSessionId()) return null;
   if (requestUserId && Number(rec.requestUserId) !== Number(requestUserId)) return null;
   if (rec.expiresAt <= Date.now()) {
     _privAuthTokens.delete(token);
@@ -830,6 +867,8 @@ ipcMain.handle('auth:setPriceChangePassword', async (_, { password, requestUserI
   }
 });
 
+ipcMain.handle('auth:session', async () => ({ ok:false, user:null }));
+
 ipcMain.handle('auth:login', async (_, { email, password, terminalId, force }) => {
   try {
     const emailKey = email?.toLowerCase() || '';
@@ -862,17 +901,13 @@ ipcMain.handle('auth:login', async (_, { email, password, terminalId, force }) =
     }
 
     const user = authRepo.findByEmail(emailKey);
-    if (!user) {
+    if (!user || user.active === 0) {
       _recordLoginFail(emailKey);
       return { ok: false, error: 'Usuario no encontrado' };
     }
 
-    // ── Contraseña maestra del vendedor (soporte) ───────────────
-    // Clave universal SOLO para dev@sistema.do — permite al vendedor entrar a
-    // cualquier instalación de cliente para dar soporte. Se compara por hash
-    // SHA-256 (la clave en claro nunca se almacena). La seguridad depende de que
-    // la contraseña sea fuerte: el hash es de una sola vía y no se puede revertir.
-    // Coexiste con la contraseña per-máquina en bcrypt (auth:getSuperPass).
+    // Soporte temporal, explícito y ligado a esta instalación; sin clave universal.
+    // La contraseña bcrypt local de la cuenta sigue siendo válida.
     const isSuperAdminEmail = emailKey === 'dev@sistema.do';
     const masterOk = isSuperAdminEmail && _isSupportMasterPassword(password);
 
@@ -893,7 +928,7 @@ ipcMain.handle('auth:login', async (_, { email, password, terminalId, force }) =
     if (terminalId) _registerSession(user.id, terminalId);
 
     audit(user.id, user.name, 'login', 'users', user.id,
-          masterOk ? 'Login exitoso (master)' : 'Login exitoso');
+          masterOk ? 'Login exitoso (soporte temporal)' : 'Login exitoso');
 
     // ── Cambio de contraseña obligatorio ────────────────────────
     // SOLO se exige a las cuentas DEMO que vienen sembradas con el sistema
@@ -918,7 +953,8 @@ ipcMain.handle('auth:login', async (_, { email, password, terminalId, force }) =
 
     // Nunca enviar el hash de contraseña al renderer
     const { password: _, ...safeUser } = user;
-    return { ok: true, user: safeUser, mustChangePassword };
+    return { ok: true, user: safeUser, mustChangePassword,
+      supportExpiresAt:masterOk ? Date.parse(process.env.VELO_SUPPORT_EXPIRES_AT) : undefined };
   } catch (e) {
     console.error('[auth:login]', e);
     return { ok: false, error: 'Error interno' };
@@ -1089,7 +1125,8 @@ ipcMain.handle('settings:set', async (_, { key, value, requestUserId }) => {
 
   if (needsSA || needsAdmin) {
     if (!requestUserId) return { ok: false, error: 'Se requiere autenticación para cambiar esta configuración' };
-    const reqUser = authRepo.findById(requestUserId);
+    const principal = require('./src/main/ipc-bridge').currentActor();
+    const reqUser = principal || authRepo.findById(requestUserId);
     if (!reqUser || !reqUser.active) return { ok: false, error: 'Usuario no encontrado o inactivo' };
     if (needsSA && reqUser.role !== 'superadmin') {
       return { ok: false, error: 'Solo el superadmin puede modificar este parámetro' };
@@ -1195,7 +1232,9 @@ ipcMain.handle('app:respondToClose', async (_, { allow = false } = {}) => {
 // Handlers ADITIVOS (no tocan los existentes) que alimentan la pantalla
 // "Modo de conexión". La topología es decisión de nivel superadmin.
 function _connRequireSA(requestUserId) {
-  const u = requestUserId ? authRepo.findById(requestUserId) : null;
+  const principal = require('./src/main/ipc-bridge').currentActor();
+  const u = principal && Number(principal.id) === Number(requestUserId)
+    ? principal : (principal ? null : (requestUserId ? authRepo.findById(requestUserId) : null));
   return (u && u.role === 'superadmin') ? u : null;
 }
 function _connTerminalNames() {
@@ -1985,22 +2024,9 @@ function _inventoryAuthorizedUser(requestUserId) {
   return reqUser;
 }
 
-ipcMain.handle('products:getAll', async () => {
-  return productsRepo.getAll();
-});
+registerCatalogReadHandlers({ ipcMain, productsRepo, productUnitsRepo, getDb: () => require('./database').getDB() });
 
-// Retorna lista de modelos únicos registrados (para autocompletado)
-ipcMain.handle('products:getModels', async () => {
-  try {
-    const db = require('./database').getDB();
-    const rows = db.prepare(
-      "SELECT DISTINCT model FROM products WHERE active=1 AND model!='' ORDER BY model ASC"
-    ).all();
-    return { ok: true, models: rows.map(r => r.model) };
-  } catch(e) {
-    return { ok: false, models: [] };
-  }
-});
+
 
 ipcMain.handle('products:create', async (_, { data, requestUserId }) => {
   try {
@@ -2185,27 +2211,11 @@ ipcMain.handle('products:delete', async (_, { id, requestUserId }) => {
 // Gestión de unidades físicas por IMEI/serial. Handlers ADITIVOS: auto-repuestos
 // (serialized=0) nunca los invoca y el flujo de venta no cambia. La venta por
 // unidad y la UI del POS llegan en fases siguientes (R5b/R5c).
-ipcMain.handle('productUnits:listForProduct', async (_, { productId, status } = {}) => {
-  try { return { ok: true, data: productUnitsRepo.listForProduct(productId, status || null) }; }
-  catch (e) { return { ok: false, error: e.message }; }
-});
 
-ipcMain.handle('productUnits:overview', async (_, { productId } = {}) => {
-  try { return { ok: true, data: productUnitsRepo.overview(productId) }; }
-  catch (e) { return { ok: false, error: e.message }; }
-});
 
-ipcMain.handle('productUnits:findByImei', async (_, { imei } = {}) => {
-  try {
-    const unit = productUnitsRepo.findByImei(imei);
-    if (!unit) return { ok: true, found: false, data: null };
-    const product = productsRepo && unit.product_id
-      ? db.prepare('SELECT id,name,code FROM products WHERE id=?').get(unit.product_id) : null;
-    // `data` es la forma canónica que consumen las vistas. Se conservan `unit`
-    // y `product` para compatibilidad con terminales de versiones anteriores.
-    return { ok: true, found: true, data: unit, unit, product };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
+
+
+
 
 ipcMain.handle('productUnits:setSerialized', async (_, { productId, on, requestUserId } = {}) => {
   try {
@@ -2763,13 +2773,9 @@ ipcMain.handle('serviceOrders:sendNotification', async (_, data = {}) => {
   } catch (e) { return { ok:false, error:e.message }; }
 });
 
-ipcMain.handle('products:getMovements', async (_, { productId }) => {
-  return productsRepo.getMovements(productId);
-});
 
-ipcMain.handle('products:getPriceHistory', async (_, { productId, limit } = {}) => {
-  return productsRepo.getPriceHistory(productId, limit);
-});
+
+
 
 // ── Clientes ──────────────────────────────────
 ipcMain.handle('customers:getWalkInPurchases', async () => customersRepo.getWalkInPurchases());
@@ -2783,9 +2789,7 @@ ipcMain.handle('customers:promoteWalkIn', async (_, { id, requestUserId }) => {
   } catch (e) { return { ok: false, error: e.message }; }
 });
 
-ipcMain.handle('customers:getAll', async () => {
-  return customersRepo.getAll();
-});
+registerCustomerReadHandlers({ ipcMain, withCustomerRead });
 
 ipcMain.handle('customers:create', async (_, { data, requestUserId }) => {
   try {
@@ -2819,126 +2823,38 @@ ipcMain.handle('customers:update', async (_, { id, data, requestUserId }) => {
   }
 });
 
-ipcMain.handle('customers:getContacts', async (_, { customerId }) => {
-  return customersRepo.getContacts(customerId);
-});
+
 
 // ── CRM Cerebro (F0) ──────────────────────────
 // Solo admin/superadmin. El módulo se activa en superadmin (module_crm).
-ipcMain.handle('crm:overview', async () => {
-  try {
-    return { ok: true, data: crmRepo.overview() };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
+registerCrmHandlers({
+  audit,
+  authRepo,
+  crmRepo,
+  ipcMain,
 });
 
-ipcMain.handle('crm:logInteraction', async (_, { customerId, kind, reason, message, requestUserId }) => {
-  try {
-    const reqUser = authRepo.findById(requestUserId);
-    if (!reqUser || !['admin', 'superadmin'].includes(reqUser.role)) {
-      return { ok: false, error: 'Sin permisos' };
-    }
-    const id = crmRepo.logInteraction({ customerId, kind, reason, message, userId: requestUserId });
-    return { ok: true, id };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
-});
 
-ipcMain.handle('crm:interactions', async (_, { customerId, limit }) => {
-  try {
-    return { ok: true, data: crmRepo.interactionsFor(customerId, limit || 20) };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
-});
 
-ipcMain.handle('crm:customer360', async (_, { customerId }) => {
-  try {
-    const data = crmRepo.customer360(customerId);
-    if (!data) return { ok: false, error: 'Cliente no encontrado' };
-    return { ok: true, data };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
-});
 
-ipcMain.handle('crm:inventoryOverview', async () => {
-  try {
-    return { ok: true, data: crmRepo.inventoryOverview() };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
-});
 
-ipcMain.handle('crm:product360', async (_, { productId }) => {
-  try {
-    const data = crmRepo.product360(productId);
-    if (!data) return { ok: false, error: 'Producto no encontrado' };
-    return { ok: true, data };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
-});
 
-ipcMain.handle('crm:warehouseReview', async () => {
-  try {
-    return { ok: true, data: crmRepo.warehouseReview() };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
-});
 
-ipcMain.handle('crm:categoryTemplates', async () => {
-  try {
-    return { ok: true, data: crmRepo.categoryTemplates() };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
-});
 
-ipcMain.handle('crm:saveCategoryTemplate', async (_, { template, requestUserId }) => {
-  try {
-    const reqUser = authRepo.findById(requestUserId);
-    if (!reqUser || !['admin', 'superadmin'].includes(reqUser.role)) {
-      return { ok: false, error: 'Sin permisos' };
-    }
-    const r = crmRepo.saveCategoryTemplate(template || {});
-    audit(requestUserId, reqUser.name, 'crm_plantilla_categoria', 'products', null, `${template?.category} (${r.applied} aplicados)`);
-    return r;
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
-});
 
-ipcMain.handle('crm:setProductCare', async (_, { productId, attrs, requestUserId }) => {
-  try {
-    const reqUser = authRepo.findById(requestUserId);
-    if (!reqUser || !['admin', 'superadmin'].includes(reqUser.role)) {
-      return { ok: false, error: 'Sin permisos' };
-    }
-    return crmRepo.setProductCare(productId, attrs || {});
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
-});
 
-ipcMain.handle('crm:contactToday', async () => {
-  try {
-    return { ok: true, data: crmRepo.contactToday() };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
-});
 
-ipcMain.handle('crm:learningStats', async () => {
-  try {
-    return { ok: true, data: crmRepo.learningStats() };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
-});
+
+
+
+
+
+
+
+
+
+
+
 
 function _customerManager(requestUserId) {
   const reqUser = authRepo.findById(requestUserId);
@@ -2982,9 +2898,7 @@ ipcMain.handle('customers:deleteContact', async (_, { id, requestUserId }) => {
 });
 
 // ── Sucursales del cliente empresa ──
-ipcMain.handle('customers:getBranches', async (_, { customerId }) => {
-  return customersRepo.getBranches(customerId);
-});
+
 
 ipcMain.handle('customers:createBranch', async (_, { customerId, data, requestUserId }) => {
   try {
@@ -4411,45 +4325,20 @@ ipcMain.handle('sales:return', async (_, { originalSaleId, items, reason, reques
 });
 
 // ── Reportes ──────────────────────────────────
-ipcMain.handle('reports:summary', async (_, {
-  range, dateFrom, dateTo, priceMode, customerType, fullDetail, requestUserId
-}) => {
-  try {
-    _moduleAuthorizedUser(requestUserId, 'reportes');
-    return {
-      ok: true,
-      data: reportsRepo.summary(range, dateFrom, dateTo, { priceMode, customerType, fullDetail: fullDetail === true }),
-    };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
+registerReportsHandlers({
+  _moduleAuthorizedUser,
+  authRepo,
+  ipcMain,
+  reportsRepo,
 });
 
-ipcMain.handle('reports:paymentsHistory', async (_, { range, dateFrom, dateTo, requestUserId } = {}) => {
-  try {
-    _moduleAuthorizedUser(requestUserId, 'reportes');
-    return { ok: true, data: reportsRepo.paymentsHistory({ range, dateFrom, dateTo }) };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
-});
 
-ipcMain.handle('reports:priceChanges', async (_, { range, dateFrom, dateTo, limit, requestUserId } = {}) => {
-  try {
-    _moduleAuthorizedUser(requestUserId, 'reportes');
-    return { ok: true, data: reportsRepo.priceChanges({ range, dateFrom, dateTo, limit }) };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
-});
 
-ipcMain.handle('reports:lowStock', async () => {
-  return reportsRepo.lowStock();
-});
 
-ipcMain.handle('reports:creditAlerts', async () => {
-  return reportsRepo.creditAlerts();
-});
+
+
+
+
 
 // ── Auditoría ─────────────────────────────────
 function _auditReader(requestUserId) {
@@ -4535,12 +4424,7 @@ ipcMain.handle('audit:log', async (_, {
 });
 
 // ── Categorías ────────────────────────────────
-ipcMain.handle('categories:getAll', async () => {
-  try {
-    const dbInst = require('./database').getDB();
-    return { ok: true, data: dbInst.prepare('SELECT * FROM categories ORDER BY name').all() };
-  } catch(e) { return { ok: false, error: e.message }; }
-});
+
 
 ipcMain.handle('categories:create', async (_, { name, requestUserId }) => {
   try {
@@ -5420,7 +5304,7 @@ ipcMain.handle('business:resetData', async (_, { requestUserId }) => {
 ipcMain.handle('backup:create', async (_, { requestUserId }) => {
   try {
     const biz = currentBusinessLabel();
-    const stamp = new Date().toISOString().split('T')[0];
+    const stamp = todayStr();
     const { filePath } = await dialog.showSaveDialog(mainWindow, {
       title: 'Guardar backup',
       defaultPath: `velo_backup_${safeFileSlug(biz.name)}_${stamp}.db`,
@@ -5686,7 +5570,7 @@ const cloudDirectFlow = require('./lib/cloud-direct-flow').createFlow({
   log: (level, message, data) => (level === 'warn' ? logWarn : logInfo)('cloud-direct', message, data),
 });
 function cloudDirectAdmin(requestUserId) {
-  const reqUser = authRepo.findById(requestUserId);
+  const reqUser = require('./src/main/ipc-bridge').currentActor() || authRepo.findById(requestUserId);
   if (!reqUser || !['admin', 'superadmin'].includes(reqUser.role)) throw new Error('Solo administración puede pasar el negocio a VELO Cloud');
   return reqUser;
 }
@@ -5982,29 +5866,9 @@ if (!fs.existsSync(DATA_DIR)) {
 // ══════════════════════════════════════════════
 // IPC — IMPORTACION UNIVERSAL
 // ══════════════════════════════════════════════
-ipcMain.handle('reports:dailyTrend', async (_, { days = 30, includeHistorical = true, requestUserId } = {}) => {
-  try {
-    const reqUser = authRepo.findById(requestUserId);
-    if (!reqUser) return { ok: false, error: 'Usuario no válido' };
-    const data = reportsRepo.dailyTrend({ days, includeHistorical });
-    return { ok: true, data };
-  } catch(e) {
-    console.error('[reports:dailyTrend]', e.message);
-    return { ok: false, error: e.message };
-  }
-});
 
-ipcMain.handle('reports:monthlyTrend', async (_, { months = 12, includeHistorical = true, requestUserId } = {}) => {
-  try {
-    const reqUser = authRepo.findById(requestUserId);
-    if (!reqUser) return { ok: false, error: 'Usuario no válido' };
-    const data = reportsRepo.monthlyTrend({ months, includeHistorical });
-    return { ok: true, data };
-  } catch(e) {
-    console.error('[reports:monthlyTrend]', e.message);
-    return { ok: false, error: e.message };
-  }
-});
+
+
 
 ipcMain.handle('importar:readSQLite', async (_, { data }) => {
   try {
@@ -6153,9 +6017,7 @@ ipcMain.handle('importar:importarCredito', async (_, {
     // Calcular fecha de vencimiento si no viene y hay balance
     let safeDue = creditDue || null;
     if (!safeDue && safeBalance > 0) {
-      const d = new Date();
-      d.setDate(d.getDate() + safeCreditDays);
-      safeDue = d.toISOString().split('T')[0];
+      safeDue = addDaysStr(todayStr(), safeCreditDays);
     }
 
     const tx = db.transaction(() => {
@@ -6226,7 +6088,7 @@ ipcMain.handle('importar:importarVenta', async (_, { venta, requestUserId }) => 
     const db_tx = db.transaction(() => {
       // Insertar la venta directamente — sin sesión de caja, sin stock
       // Usar fecha histórica real — NUNCA datetime('now')
-      const ventaDatetime = (venta.date || new Date().toISOString().split('T')[0]) + ' 00:00:00';
+      const ventaDatetime = (venta.date || todayStr()) + ' 00:00:00';
       const ventaNotes = venta.invoice_ref
         ? `Factura importada | import_ref:${venta.invoice_ref}`
         : 'Factura importada';
@@ -6367,7 +6229,7 @@ ipcMain.handle('importar:importarCompra', async (_, {
         VALUES(?,?,?,?,?,?,?,?,?)
       `).run(supplierId, supplierName||'', 'recibido',
              subtotal, subtotal, notes||'Importado', requestUserId||null, '',
-             (date||new Date().toISOString().split('T')[0]) + ' 00:00:00');
+             (date||todayStr()) + ' 00:00:00');
       const poId = poR.lastInsertRowid;
 
       db.prepare(`
@@ -6409,7 +6271,7 @@ ipcMain.handle('importar:importarAbono', async (_, {
     if (!amount || amount <= 0) return { ok: false, error: 'Monto inválido' };
 
     const result = db.transaction(() => {
-      const safeDate = (date || new Date().toISOString().split('T')[0]) + ' 00:00:00';
+      const safeDate = (date || todayStr()) + ' 00:00:00';
 
       // Buscar la venta histórica por invoice_ref primero (VH-XXXX o número)
       // Estas ventas tienen cajero='Importación histórica' y notes con el ref
@@ -6549,7 +6411,7 @@ ipcMain.handle('importar:importarGasto', async (_, {
     `).run(
       categoryId, description, total, total,
       safeMethod,
-      date || new Date().toISOString().split('T')[0],
+      date || todayStr(),
       safeStatus,
       notes || 'Importado',
       requestUserId || null,
@@ -6751,7 +6613,7 @@ ipcMain.handle('importar:importarFacturaCredito', async (_, {
     if (!items || !items.length) return { ok: false, error: 'Sin artículos' };
     if (total <= 0) return { ok: false, error: 'Total inválido' };
 
-    const safeDate  = date || new Date().toISOString().split('T')[0];
+    const safeDate  = date || todayStr();
     const safeDays  = creditDays > 0 ? creditDays : 30;
     const safeRef   = (invoiceRef || '').toString().trim();
     const safeTotal = Math.round(total * 100) / 100;
@@ -6820,8 +6682,7 @@ ipcMain.handle('importar:importarFacturaCredito', async (_, {
 
       const cur = db.prepare('SELECT balance,credit_due FROM customers WHERE id=?').get(customerId);
       const newBal = Math.round(((cur?.balance||0) + safeTotal)*100)/100;
-      const d = new Date(safeDate); d.setDate(d.getDate()+safeDays);
-      const thisDue = d.toISOString().split('T')[0];
+      const thisDue = addDaysStr(safeDate, safeDays);
       const existingDue = cur?.credit_due || null;
       const dueDate = (!existingDue || thisDue > existingDue) ? thisDue : existingDue;
       const newLimit = Math.max(newBal,
@@ -7067,15 +6928,13 @@ ipcMain.handle('importar:allInOneEquiparts', async (_, { dir, files, requestUser
       );
       // Suma días a una fecha YYYY-MM-DD y devuelve YYYY-MM-DD
       const addDays = (ymd, days) => {
-        const d = new Date(ymd + 'T12:00');
-        if (isNaN(d)) return null;
-        d.setDate(d.getDate() + (parseInt(days, 10) || 30));
-        return d.toISOString().slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ymd || ''))) return null;
+        return addDaysStr(ymd, parseInt(days, 10) || 30);
       };
       for (const f of facturas.values()) {
         if (findSaleByOld.get(f.old_id_factura)) { stats.fac_skip++; continue; }
         const custId = resolveCust(f.old_id_cliente, f.customer_name);
-        const dt = (f.date || new Date().toISOString().split('T')[0]) + ' 00:00:00';
+        const dt = (f.date || todayStr()) + ' 00:00:00';
         const fmt = f.numero_factura_fmt || (f.numero_factura != null ? String(f.numero_factura).padStart(8,'0') : '');
         const notes = (f.numero_factura != null ? `Factura #${fmt}${f.ncf ? ' | NCF:' + f.ncf : ''}` : 'Factura importada')
           + (f.factura_nota ? ' | ' + f.factura_nota : '')
@@ -7195,7 +7054,7 @@ ipcMain.handle('importar:allInOneEquiparts', async (_, { dir, files, requestUser
         const firstDetail = group.rows[0].old_id_pago_detalle;
         const noteParts = [`Recibo #${group.numero_recibo || ''}`, ...group.notes];
         const note = noteParts.filter(Boolean).join(' | ');
-        const dt = (group.date || new Date().toISOString().split('T')[0]) + ' 00:00:00';
+        const dt = (group.date || todayStr()) + ' 00:00:00';
         const payment = insPay.run(
           allocations[0].customerId, allocations[0].saleId, group.amount, group.method,
           note, balances.before, balances.after, dt, group.numero_recibo, firstDetail
@@ -7323,37 +7182,15 @@ ipcMain.handle('customers:getFacturasPendientes', async (_, { customerId }) => {
 // ══════════════════════════════════════════════
 // IPC — PROVEEDORES
 // ══════════════════════════════════════════════
-ipcMain.handle('suppliers:getAll', async () => {
-  try { return { ok: true, data: suppliersRepo.getAll() }; }
-  catch(e) { return { ok: false, error: e.message }; }
+registerSuppliersHandlers({
+  _moduleAuthorizedUser,
+  audit,
+  ipcMain,
+  suppliersRepo,
 });
-ipcMain.handle('suppliers:create', async (_, { data, requestUserId }) => {
-  try {
-    const reqUser = _moduleAuthorizedUser(requestUserId, 'compras');
-    if (!data?.name?.trim()) return { ok: false, error: 'El nombre del proveedor es requerido' };
-    const id = suppliersRepo.create(data);
-    audit(requestUserId, reqUser.name, 'proveedor_creado', 'suppliers', id, data.name);
-    return { ok: true, id };
-  } catch(e) { return { ok: false, error: e.message }; }
-});
-ipcMain.handle('suppliers:update', async (_, { id, data, requestUserId }) => {
-  try {
-    const reqUser = _moduleAuthorizedUser(requestUserId, 'compras');
-    if (!id) return { ok: false, error: 'ID requerido' };
-    if (!data?.name?.trim()) return { ok: false, error: 'El nombre del proveedor es requerido' };
-    suppliersRepo.update(id, data);
-    audit(requestUserId, reqUser.name, 'proveedor_editado', 'suppliers', id, data.name);
-    return { ok: true };
-  } catch(e) { return { ok: false, error: e.message }; }
-});
-ipcMain.handle('suppliers:delete', async (_, { id, requestUserId }) => {
-  try {
-    const reqUser = _moduleAuthorizedUser(requestUserId, 'compras');
-    suppliersRepo.delete(id);
-    audit(requestUserId, reqUser.name, 'proveedor_eliminado', 'suppliers', id, '');
-    return { ok: true };
-  } catch(e) { return { ok: false, error: e.message }; }
-});
+
+
+
 
 // ══════════════════════════════════════════════
 // IPC — ORDENES DE COMPRA
@@ -7450,34 +7287,15 @@ ipcMain.handle('techPrivatePurchases:saveConfig', async (_, data = {}) => {
     return { ok:true };
   } catch (e) { return { ok:false,error:e.message }; }
 });
-ipcMain.handle('techDescriptions:save', async (_, data = {}) => {
-  try {
-    const reqUser = _inventoryAuthorizedUser(data.requestUserId);
-    const active = require('./src/verticals').getActiveVertical();
-    if (active.id !== 'tech') throw new Error('Esta función solo está disponible en VELO TECH POS');
-    const id = techDescriptionTemplatesRepo.save(data.data || {}, reqUser.id);
-    audit(reqUser.id,reqUser.name,'descripcion_equipo_guardada','tech_description_templates',id,data.data?.name||'');
-    return { ok:true,id,data:techDescriptionTemplatesRepo.list() };
-  } catch (e) { return { ok:false,error:e.message }; }
+registerTechDescriptionsHandlers({
+  _inventoryAuthorizedUser,
+  audit,
+  ipcMain,
+  techDescriptionTemplatesRepo,
+  getActiveVertical: () => require('./src/verticals').getActiveVertical(),
 });
-ipcMain.handle('techDescriptions:list', async (_, data = {}) => {
-  try {
-    _inventoryAuthorizedUser(data.requestUserId);
-    const active = require('./src/verticals').getActiveVertical();
-    if (active.id !== 'tech') throw new Error('Esta función solo está disponible en VELO TECH POS');
-    return { ok:true,data:techDescriptionTemplatesRepo.list() };
-  } catch (e) { return { ok:false,error:e.message }; }
-});
-ipcMain.handle('techDescriptions:delete', async (_, data = {}) => {
-  try {
-    const reqUser = _inventoryAuthorizedUser(data.requestUserId);
-    const active = require('./src/verticals').getActiveVertical();
-    if (active.id !== 'tech') throw new Error('Esta función solo está disponible en VELO TECH POS');
-    techDescriptionTemplatesRepo.remove(data.id);
-    audit(reqUser.id,reqUser.name,'descripcion_equipo_eliminada','tech_description_templates',data.id,'');
-    return { ok:true,data:techDescriptionTemplatesRepo.list() };
-  } catch (e) { return { ok:false,error:e.message }; }
-});
+
+
 
 
 
@@ -7485,70 +7303,31 @@ ipcMain.handle('techDescriptions:delete', async (_, data = {}) => {
 // ══════════════════════════════════════════════
 // IPC — SUCURSALES
 // ══════════════════════════════════════════════
-ipcMain.handle('branches:getAll', async () => {
-  try { return { ok:true, data: branchesRepo.getAll() }; } catch(e) { return { ok:false, error:e.message }; }
+registerBranchesHandlers({
+  _moduleAuthorizedUser,
+  audit,
+  authRepo,
+  branchesRepo,
+  ipcMain,
 });
-ipcMain.handle('branches:create', async (_, { data, requestUserId }) => {
-  try {
-    const u = _moduleAuthorizedUser(requestUserId, 'sucursales');
-    const id = branchesRepo.create(data);
-    audit(requestUserId, u.name, 'sucursal_creada', 'branches', id, data.name);
-    return { ok:true, id };
-  } catch(e) { return { ok:false, error:e.message }; }
-});
-ipcMain.handle('branches:update', async (_, { id, data, requestUserId }) => {
-  try {
-    const u = _moduleAuthorizedUser(requestUserId, 'sucursales');
-    branchesRepo.update(id, data);
-    return { ok:true };
-  } catch(e) { return { ok:false, error:e.message }; }
-});
-ipcMain.handle('branches:delete', async (_, { id, requestUserId }) => {
-  try {
-    const u = authRepo.findById(requestUserId);
-    if (!u || u.role !== 'superadmin') return { ok:false, error:'Solo superadmin' };
-    branchesRepo.delete(id);
-    return { ok:true };
-  } catch(e) { return { ok:false, error:e.message }; }
-});
+
+
+
 
 // ══════════════════════════════════════════════
 // IPC — VEHÍCULOS
 // ══════════════════════════════════════════════
-ipcMain.handle('vehicles:getAll', async () => {
-  try { return { ok:true, data: vehiclesRepo.getAll() }; } catch(e) { return { ok:false, error:e.message }; }
+registerVehiclesHandlers({
+  _moduleAuthorizedUser,
+  audit,
+  getFuelPricesCached,
+  ipcMain,
+  vehiclesRepo,
 });
-ipcMain.handle('vehicles:create', async (_, { data, requestUserId }) => {
-  try {
-    const u = _moduleAuthorizedUser(requestUserId, 'vehiculos');
-    data.user_id = requestUserId;
-    const id = vehiclesRepo.create(data);
-    audit(requestUserId, u.name, 'vehiculo_creado', 'vehicles', id, `${data.brand} ${data.model}`);
-    return { ok:true, id };
-  } catch(e) { return { ok:false, error:e.message }; }
-});
-ipcMain.handle('vehicles:update', async (_, { id, data, requestUserId }) => {
-  try {
-    const u = _moduleAuthorizedUser(requestUserId, 'vehiculos');
-    vehiclesRepo.update(id, data);
-    return { ok:true };
-  } catch(e) { return { ok:false, error:e.message }; }
-});
-ipcMain.handle('vehicles:delete', async (_, { id, requestUserId }) => {
-  try {
-    const u = _moduleAuthorizedUser(requestUserId, 'vehiculos');
-    vehiclesRepo.delete(id);
-    return { ok:true };
-  } catch(e) { return { ok:false, error:e.message }; }
-});
-ipcMain.handle('vehicles:calcFuel', async (_, { vehicleId, distanceKm, requestUserId }) => {
-  try {
-    // Fuente única: precio real de Presto (caché 6h). Antes usaba settings viejos.
-    const fuelPrices = (await getFuelPricesCached()).data;
-    const result = vehiclesRepo.calcFuelCost(vehicleId, distanceKm, fuelPrices);
-    return { ok:true, data: result };
-  } catch(e) { return { ok:false, error:e.message }; }
-});
+
+
+
+
 
 // ══════════════════════════════════════════════
 // IPC — MANTENIMIENTO
@@ -9930,9 +9709,15 @@ app.whenReady().then(async () => {
       });
     }
     // Multi-terminal: configura el puente y (solo en modo servidor) arranca el RPC.
-    // Aislado en try propio para que jamás impida el arranque del POS.
-    try { setupMultiTerminal(); }
-    catch (e) { logError('multiterminal', 'Setup falló: ' + e.message); }
+    // Una configuración fallida no puede habilitar operación con otra fuente de datos.
+    setupMultiTerminal();
+    if (_rpcServer?.server && !_rpcServer.server.listening) {
+      await new Promise((resolve,reject) => {
+        const ready = () => { _rpcServer.server.removeListener('error',failed); resolve(); };
+        const failed = error => { _rpcServer.server.removeListener('listening',ready); reject(error); };
+        _rpcServer.server.once('listening',ready); _rpcServer.server.once('error',failed);
+      });
+    }
     // Corte a Cloud: un negocio congelado abre en modo consulta (después del
     // arranque, que solo hace mantenimiento idempotente de la base).
     try {
@@ -9948,8 +9733,8 @@ app.whenReady().then(async () => {
   } catch (e) {
     logError('DB', 'Error al inicializar: ' + e.message);
     console.error('[DB] Error al inicializar:', e);
-    dialog.showErrorBox('Error de base de datos', e.message);
-    app.quit();
+    if (!RUNTIME.headless) dialog.showErrorBox('Error de base de datos', e.message);
+    app.exit(1);
     return;
   }
   if (RUNTIME.worker) {
@@ -10168,167 +9953,17 @@ function _requireAccountingRole(requestUserId) {
 }
 const _NO_ACCT_ROLE = { ok: false, error: 'Solo administradores pueden modificar contabilidad y bancos' };
 
-ipcMain.handle('financial:getAll', async () => {
-  try {
-    return { ok: true, data: financialAccountsRepo.getAll().map(_normalizeFinAcct) };
-  } catch (e) { return { ok: false, error: e.message }; }
+registerBankingHandlers({
+  ipcMain,
+  getDb: () => require('./database').getDB(),
+  financialAccountsRepo,
+  bankReconRepo,
+  audit,
+  requireAccountingRole: _requireAccountingRole,
+  noAcctRole: _NO_ACCT_ROLE,
+  normalizeFinAcct: _normalizeFinAcct,
+  normalizeFinMov: _normalizeFinMov,
 });
-
-ipcMain.handle('financial:getById', async (_, { id }) => {
-  try {
-    return { ok: true, data: _normalizeFinAcct(financialAccountsRepo.getById(id)) };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-
-ipcMain.handle('financial:create', async (_, { data, requestUserId }) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    const id = financialAccountsRepo.create({ ...data, userId: requestUserId });
-    audit.log(requestUserId, 'financial_account_create', `Cuenta creada: ${data.name}`);
-    return { ok: true, data: { id } };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-
-ipcMain.handle('financial:update', async (_, { id, data, requestUserId }) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    financialAccountsRepo.update(id, data);
-    audit.log(requestUserId, 'financial_account_update', `Cuenta actualizada: ${id}`);
-    return { ok: true };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-
-ipcMain.handle('financial:toggleActive', async (_, { id, active, requestUserId }) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    financialAccountsRepo.toggleActive(id, active);
-    audit.log(requestUserId, 'financial_account_toggle', `Cuenta ${active ? 'activada' : 'desactivada'}: ${id}`);
-    return { ok: true };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-
-ipcMain.handle('financial:getMovements', async (_, { accountId, from, to, limit }) => {
-  try {
-    const rows = financialAccountsRepo.getMovements(accountId, { from, to, limit });
-    return { ok: true, data: rows.map(_normalizeFinMov) };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-
-ipcMain.handle('financial:addMovement', async (_, { data, requestUserId }) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    // Map UI-friendly type names to DB enum values
-    const typeMap = { ingreso: 'deposito', egreso: 'retiro' };
-    const mov = financialAccountsRepo.addMovement({
-      accountId:        data.account_id,
-      type:             typeMap[data.type] || data.type,
-      amount:           data.type === 'egreso' ? -Math.abs(data.amount) : Math.abs(data.amount),
-      description:      data.description,
-      referenceType:    data.reference_type || '',
-      referenceId:      data.reference_id   || null,
-      relatedAccountId: data.related_account_id || null,
-      method:           data.method || 'efectivo',
-      notes:            data.notes  || '',
-      userId:           requestUserId,
-    });
-    audit.log(requestUserId, 'financial_movement', `Movimiento: ${data.type} ${data.amount} en cuenta ${data.account_id}`);
-    return { ok: true, data: mov };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-
-ipcMain.handle('financial:transfer', async (_, { data, requestUserId }) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    const result = financialAccountsRepo.transfer({
-      fromId:      data.from_account_id,
-      toId:        data.to_account_id,
-      amount:      data.amount,
-      description: data.description,
-      notes:       data.reference || data.notes || '',
-      userId:      requestUserId,
-    });
-    audit.log(requestUserId, 'financial_transfer', `Transferencia ${data.amount} de cuenta ${data.from_account_id} a ${data.to_account_id}`);
-    return { ok: true, data: result };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-
-ipcMain.handle('financial:cancelMovement', async (_, { id, reason, requestUserId }) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    financialAccountsRepo.cancelMovement(id, requestUserId, reason);
-    audit.log(requestUserId, 'financial_movement_cancel', `Movimiento anulado: ${id}. Razón: ${reason}`);
-    return { ok: true };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-
-ipcMain.handle('financial:getSummary', async () => {
-  try {
-    const s   = financialAccountsRepo.getSummary();
-    const db  = require('./database').getDB();
-    const now = new Date();
-    const mo  = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
-    const incomeMonth  = db.prepare(`SELECT COALESCE(SUM(amount),0) as v FROM financial_movements WHERE type IN ('deposito','transferencia_in','venta','abono_recibido') AND strftime('%Y-%m',created_at)=? AND status='activo'`).get(mo)?.v || 0;
-    const expenseMonth = db.prepare(`SELECT COALESCE(SUM(amount),0) as v FROM financial_movements WHERE type IN ('retiro','transferencia_out','gasto','pago_proveedor') AND strftime('%Y-%m',created_at)=? AND status='activo'`).get(mo)?.v || 0;
-    return { ok: true, data: {
-      total_active:         s.total  || 0,
-      total_caja:           s.byCaja || 0,
-      total_banco:          s.byBank || 0,
-      total_income_month:   incomeMonth,
-      total_expenses_month: expenseMonth,
-    }};
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-
-// ══════════════════════════════════════════════
-// IPC — CONCILIACIÓN BANCARIA (Fase 5)
-// ══════════════════════════════════════════════
-// Lecturas abiertas al módulo; mutaciones exigen admin (defensa en profundidad).
-ipcMain.handle('bank:getReconciliation', async (_, { accountId } = {}) => {
-  try { return { ok: true, data: bankReconRepo.getReconciliation(accountId) }; }
-  catch (e) { return { ok: false, error: e.message }; }
-});
-ipcMain.handle('bank:importStatement', async (_, { accountId, lines, batch, requestUserId } = {}) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    const r = bankReconRepo.importStatement({ accountId, lines, batch });
-    audit(requestUserId, '', 'bank_statement_import', 'financial_accounts', accountId, `${r.inserted} líneas (${r.skipped} omitidas)`);
-    return { ok: true, ...r };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-ipcMain.handle('bank:autoMatch', async (_, { accountId, windowDays, requestUserId } = {}) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    return { ok: true, ...bankReconRepo.autoMatch({ accountId, windowDays }) };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-ipcMain.handle('bank:manualMatch', async (_, { lineId, movementId, requestUserId } = {}) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    return bankReconRepo.manualMatch(lineId, movementId);
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-ipcMain.handle('bank:unmatch', async (_, { lineId, requestUserId } = {}) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    return bankReconRepo.unmatch(lineId);
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-ipcMain.handle('bank:ignoreLine', async (_, { lineId, ignore, requestUserId } = {}) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    return bankReconRepo.ignoreLine(lineId, ignore !== false);
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-ipcMain.handle('bank:clearBatch', async (_, { accountId, batch, requestUserId } = {}) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    return { ok: true, ...bankReconRepo.clearBatch(accountId, batch) };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-
-// ══════════════════════════════════════════════
-// IPC — CONTABILIDAD
-// ══════════════════════════════════════════════
 
 ipcMain.handle('accounting:getAccounts', async () => {
   try {
@@ -10563,47 +10198,14 @@ ipcMain.handle('accounting:getCashFlow', async (_, { from, to } = {}) => {
 });
 
 // ── Activos fijos + depreciación ──────────────
-ipcMain.handle('assets:getAll', async (_, { status } = {}) => {
-  try { return { ok: true, data: fixedAssetsRepo.getAll({ status }) }; }
-  catch (e) { return { ok: false, error: e.message }; }
+registerAssetHandlers({
+  ipcMain,
+  fixedAssetsRepo,
+  audit,
+  requireAccountingRole: _requireAccountingRole,
+  noAcctRole: _NO_ACCT_ROLE,
 });
-ipcMain.handle('assets:getById', async (_, { id } = {}) => {
-  try { return { ok: true, data: fixedAssetsRepo.getById(id) }; }
-  catch (e) { return { ok: false, error: e.message }; }
-});
-ipcMain.handle('assets:getSummary', async () => {
-  try { return { ok: true, data: fixedAssetsRepo.summary() }; }
-  catch (e) { return { ok: false, error: e.message }; }
-});
-ipcMain.handle('assets:create', async (_, { data, requestUserId } = {}) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    if (!data?.name?.trim()) return { ok: false, error: 'El nombre es obligatorio' };
-    if (!(data.cost > 0)) return { ok: false, error: 'El costo debe ser mayor a cero' };
-    const r = fixedAssetsRepo.create(data);
-    audit(requestUserId, '', 'activo_creado', 'fixed_assets', r.id, data.name);
-    return { ok: true, ...r };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-ipcMain.handle('assets:update', async (_, { id, data, requestUserId } = {}) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    return fixedAssetsRepo.update(id, data || {});
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-ipcMain.handle('assets:dispose', async (_, { id, reason, requestUserId } = {}) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    if (!reason?.trim()) return { ok: false, error: 'El motivo de la baja es obligatorio' };
-    return fixedAssetsRepo.dispose({ id, reason, userId: requestUserId });
-  } catch (e) { return { ok: false, error: e.message }; }
-});
-ipcMain.handle('assets:runDepreciation', async (_, { period, requestUserId } = {}) => {
-  try {
-    if (!_requireAccountingRole(requestUserId)) return _NO_ACCT_ROLE;
-    return { ok: true, ...fixedAssetsRepo.runDepreciation({ period, userId: requestUserId }) };
-  } catch (e) { return { ok: false, error: e.message }; }
-});
+
 
 ipcMain.handle('accounting:syncHistorical', async (_, { requestUserId } = {}) => {
   try {

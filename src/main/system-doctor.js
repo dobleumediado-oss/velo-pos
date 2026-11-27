@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const childProcess = require('child_process');
+const { localDateStr } = require('../../lib/dates');
 
 const MONEY_FMT = new Intl.NumberFormat('es-DO', {
   style: 'currency',
@@ -581,7 +582,7 @@ function diagnoseCredit({ db }) {
   const mismatches = [];
   const importedBalances = [];
   const overdueActive = [];
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDateStr();
 
   for (const c of rows) {
     const hasLedger = round2(c.credit_total) > 0 || round2(c.returns_total) > 0 || round2(c.paid_total) > 0;

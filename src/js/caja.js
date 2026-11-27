@@ -9,11 +9,6 @@
 // Usuario actual (mismo patrón que el resto de módulos). Antes las funciones
 // de caja usaban `user` sin definirlo → ReferenceError que rompía el botón
 // "Abrir Caja", el cierre y el reporte.
-function _cajaUser() {
-  if (window._currentUser) return window._currentUser;
-  try { return JSON.parse(sessionStorage.getItem('vp_user')); } catch { return null; }
-}
-
 function cajaAwaitAction(operation, timeoutMs = 12000) {
   const testTimeout = Number(window.__VELO_TEST_CASH_TIMEOUT_MS || 0);
   const effectiveTimeout = testTimeout > 0 ? testTimeout : timeoutMs;
@@ -61,7 +56,7 @@ let _cajaIncomeHistory = {
 };
 
 function _cajaDefaultHistoryRange() {
-  const to = typeof today === 'function' ? today() : new Date().toISOString().slice(0,10);
+  const to = typeof today === 'function' ? today() : VeloBusinessDates.localDateStr();
   return { from:`${String(to).slice(0,7)}-01`, to };
 }
 
@@ -107,7 +102,7 @@ function cajaRenderIncomeHistoryBody() {
     body.innerHTML = `<div class="empty" style="padding:18px"><p>Sin recibos de ingreso en el período seleccionado</p></div>`;
     return;
   }
-  const isAdmin = ['admin','superadmin'].includes(_cajaUser()?.role);
+  const isAdmin = ['admin','superadmin'].includes(sessionUser()?.role);
   const rows = state.rows.map(r => {
     const cancelled = r.status === 'cancelled';
     return `<tr role="row"${cancelled ? ' style="opacity:.62"' : ''}>
@@ -156,7 +151,7 @@ async function cajaSearchIncomeHistory() {
   cajaRenderIncomeHistoryBody();
   try {
     const result = await window.api.cash.searchIncomeReceipts({
-      ...state.filters, requestUserId:_cajaUser()?.id,
+      ...state.filters, requestUserId:sessionUser()?.id,
     });
     if (!result?.ok) throw new Error(result?.error || 'No se pudo cargar el historial');
     state.rows = result.data?.rows || [];
@@ -305,7 +300,7 @@ function cajaLoadExpenseReceipts(sessionId, el) {
   if (!sessionId || !cajaCanIssueExpenseReceipt()) return;
   if (_cajaExpenseState.loading || Number(_cajaExpenseState.sessionId) === Number(sessionId)) return;
   _cajaExpenseState = { sessionId:Number(sessionId), rows:[], loading:true };
-  window.api.expenses.getCashReceipts({ sessionId, requestUserId:_cajaUser()?.id }).then(result => {
+  window.api.expenses.getCashReceipts({ sessionId, requestUserId:sessionUser()?.id }).then(result => {
     if (Number(_cajaExpenseState.sessionId) !== Number(sessionId)) return;
     _cajaExpenseState.rows = result?.ok ? (result.data || []) : [];
     _cajaExpenseState.loading = false;
@@ -323,7 +318,7 @@ function cajaExpenseReceiptsInvalidate() {
 // por decisión del negocio, solo lo hace el administrador.
 function cajaCanIssueExpenseReceipt() {
   return typeof CFG !== 'undefined' && CFG.module_gastos === '1'
-    && ['admin','superadmin'].includes(_cajaUser()?.role);
+    && ['admin','superadmin'].includes(sessionUser()?.role);
 }
 
 async function cajaOpenWithRecovery(payload) {
@@ -627,8 +622,8 @@ function renderCaja(el) {
         h('td', { role: 'cell', 'data-label': 'Monto', style: { fontWeight: 800, color: 'var(--green)' } }, fmt(r.amount)),
         h('td', { role: 'cell', class: 'mobile-card-actions' },h('div',{class:'flex',style:{gap:'3px'}},
           h('button',{class:'btn btn-ghost btn-sm','aria-label':'Reimprimir ingreso',onclick:()=>printIncomeReceipt(r),html:svg('print')}),
-          ['admin','superadmin'].includes(_cajaUser()?.role) ? h('button',{class:'btn btn-ghost btn-sm',title:'Modificar',onclick:()=>openEditIncomeReceiptModal(r),html:svg('edit')}) : null,
-          ['admin','superadmin'].includes(_cajaUser()?.role) ? h('button',{class:'btn btn-ghost btn-sm',title:'Anular',onclick:()=>openCancelIncomeReceiptModal(r),html:svg('xmark')}) : null
+          ['admin','superadmin'].includes(sessionUser()?.role) ? h('button',{class:'btn btn-ghost btn-sm',title:'Modificar',onclick:()=>openEditIncomeReceiptModal(r),html:svg('edit')}) : null,
+          ['admin','superadmin'].includes(sessionUser()?.role) ? h('button',{class:'btn btn-ghost btn-sm',title:'Anular',onclick:()=>openCancelIncomeReceiptModal(r),html:svg('xmark')}) : null
         ))));
       incomeCard.appendChild(h('div', { class: 'tw' }, h('table', { class: 'mobile-card-table', role: 'table' },
         cajaTableHeader(['Recibo','Recibido de','Concepto','Método','Monto','']),
@@ -849,7 +844,7 @@ function cajaIncomeMethodChanged() {
 }
 
 async function confirmIncomeReceipt() {
-  const actor = _cajaUser();
+  const actor = sessionUser();
   const button = document.getElementById('cash-income-save');
   if (button) button.disabled = true;
   const data = {
@@ -1111,7 +1106,7 @@ function cajaPreviewExpenseReceipt(settings = null) {
     balance_after: 0,
     concept: 'Ejemplo de dinero entregado para pagar un gasto.',
     notes: 'Nota editable al registrar el egreso.',
-    user_name: _cajaUser()?.name || 'Administrador',
+    user_name: sessionUser()?.name || 'Administrador',
   };
   // «Formato anterior» depende de la plantilla de ventas; la vista previa
   // muestra el diseño de egreso en carta para no confundir.
@@ -1161,7 +1156,7 @@ async function openExpenseReceiptModal() {
 }
 
 async function confirmExpenseReceipt() {
-  const actor = _cajaUser();
+  const actor = sessionUser();
   const button = document.getElementById('cash-expense-save');
   const value = id => String(document.getElementById(id)?.value || '').trim();
   const payee = value('cash-expense-payee');
@@ -1260,7 +1255,7 @@ async function confirmCancelExpenseReceipt(expenseId) {
   const button = document.getElementById('cash-expense-cancel-save');
   if (button) button.disabled = true;
   try {
-    const result = await window.api.expenses.cancel({ expenseId, reason, requestUserId:_cajaUser()?.id });
+    const result = await window.api.expenses.cancel({ expenseId, reason, requestUserId:sessionUser()?.id });
     if (!result?.ok) { toast(result?.error || 'No se pudo anular el egreso','err'); if (button) button.disabled = false; return; }
     closeModal();
     cajaExpenseReceiptsInvalidate();
@@ -1351,7 +1346,7 @@ async function cajaSearchExpenseHistory() {
   state.loaded = true;
   cajaRenderExpenseHistoryBody();
   try {
-    const result = await window.api.expenses.searchReceipts({ ...state.filters, requestUserId:_cajaUser()?.id });
+    const result = await window.api.expenses.searchReceipts({ ...state.filters, requestUserId:sessionUser()?.id });
     if (!result?.ok) throw new Error(result?.error || 'No se pudo cargar el historial');
     state.rows = result.data?.rows || [];
     state.truncated = !!result.data?.truncated;
@@ -1423,7 +1418,7 @@ function cajaEditIncomeMethodChanged() {
 }
 
 async function confirmEditIncomeReceipt(id) {
-  const actor = _cajaUser();
+  const actor = sessionUser();
   const button = document.getElementById('cash-income-edit-save');
   if (button) button.disabled = true;
   const data = {
@@ -1464,7 +1459,7 @@ function openCancelIncomeReceiptModal(receipt) {
 
 async function confirmCancelIncomeReceipt(id) {
   const reason = document.getElementById('cash-income-cancel-reason')?.value || '';
-  const actor = _cajaUser();
+  const actor = sessionUser();
   const result = await window.api.cash.cancelIncomeReceipt({ id, reason, cashSessionId:cajaSession?.id, requestUserId:actor?.id });
   if (!result?.ok) { toast(result?.error || 'No se pudo anular el ingreso','err'); return; }
   closeModal();
@@ -1483,7 +1478,7 @@ function openAperturaCajaModal() {
   const sesionAnterior = DB.caja.find(c => {
     if (c.status !== 'open') return false;
     const fechaSesion = c.open_date || c.od || '';
-    const hoy = new Date().toISOString().split('T')[0];
+    const hoy = today();
     return fechaSesion && fechaSesion !== hoy;
   });
 
@@ -1563,7 +1558,7 @@ async function confirmarApertura() {
   if (btn?.disabled) return; // evita doble clic
   if (btn) btn.disabled = true;
 
-  const user = _cajaUser();
+  const user = sessionUser();
   if (!user) { if (btn) btn.disabled = false; toast('Sesión no disponible', 'err'); return; }
 
   let fondo = 0;
@@ -1619,7 +1614,7 @@ async function cerrarSesionHuerfana(sessionId) {
   if (btn?.disabled) return; // evita doble clic
   if (btn) btn.disabled = true;
 
-  const user = _cajaUser();
+  const user = sessionUser();
   if (!user) { if (btn) btn.disabled = false; toast('Sesión no disponible', 'err'); return; }
 
   let result;
@@ -1877,7 +1872,7 @@ async function confirmarCierre(expected) {
   if (btn?.disabled) return; // evita doble clic
   if (btn) btn.disabled = true;
 
-  const user = _cajaUser();
+  const user = sessionUser();
   if (!user) { if (btn) btn.disabled = false; toast('Sesión no disponible', 'err'); return; }
 
   let closeAmt = 0;

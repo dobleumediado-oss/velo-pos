@@ -27,6 +27,43 @@ const DB = {
   get users()   { return window._cachedUsers || []; },
 };
 
+// Usuario de la sesión del renderer. Antes cada módulo tenía su propia copia
+// (_cajaUser, _cfgUser, _eUser, _sUser, _vUser, _cndUser); ahora hay una sola.
+function sessionUser() {
+  if (window._currentUser) return window._currentUser;
+  try { return JSON.parse(sessionStorage.getItem('vp_user')); } catch { return null; }
+}
+
+// ── Fechas del NEGOCIO (America/Santo_Domingo) ────────────────
+// Una sola fuente para main y renderer: ver src/js/business-dates.js.
+// Nunca usar toISOString() para una fecha de negocio: en RD, de 20:00 a
+// medianoche devuelve el día siguiente y la venta queda fechada en el futuro.
+// Se define al inicio porque newInvObj() ya necesita today() al cargar.
+const BUSINESS_TIME_ZONE = VeloBusinessDates.BUSINESS_TIME_ZONE;
+const localDateStr = (date = new Date()) => VeloBusinessDates.localDateStr(date);
+const localMonthStr = (date = new Date()) => VeloBusinessDates.localMonthStr(date);
+const today = () => localDateStr();
+
+// Hora actual HH:MM
+const nowt = () =>
+  new Date().toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' });
+
+// Formatear fecha legible
+const fdate = d =>
+  d ? new Date(d + 'T12:00').toLocaleDateString('es-DO', {
+    day: '2-digit', month: 'short', year: 'numeric'
+  }) : '—';
+
+// Sumar N días a YYYY-MM-DD (calendario puro, sin zonas horarias)
+function addDays(date, n) {
+  return VeloBusinessDates.addDaysStr(date, n);
+}
+
+// Diferencia en días (calendario puro, sin zonas horarias)
+function daysDiff(dateA, dateB) {
+  return VeloBusinessDates.daysBetween(dateA, dateB);
+}
+
 // ── Número de factura mostrable (helper global) ───────────────
 // Prioridad: correlativo documental → número histórico importado → id interno.
 // Acepta objetos de venta (s), factura pendiente (f), pago con JOIN (p) o
@@ -623,42 +660,15 @@ async function chkCaja() {
 // ══════════════════════════════════════════════
 // POS — MÚLTIPLES FACTURAS
 // ══════════════════════════════════════════════
-function newInvObj(id) {
-  return {
-    id, cart: [], pmode: 'retail', itype: 'factura', taxDisabled: false,
-    pmeth: 'efectivo', cliId: 1, cliName: '', cliCedula: '',
-    cliPhone: '', cliPhoneType: 'celular', cliPhoneId: null,
-    cliContactId: null, cliContactName: '', cliContactRole: '', cliContactPhone: '',
-    salespersonId: null, disc: 0, discMode: 'pct', discAmtInput: 0,
-    discApprovedBy: null, discAuthToken: null, charges: [],
-    tradeIn: null, tradeInSeller: null,
-    draftId: '', draftCreatedAt: 0, draftSavedAt: 0,
-    displayCurrency: 'DOP', displayExchangeRate: 0, saleDate: new Date().toISOString().split('T')[0],
-    printPrinterName: '', printProfileId: '', printTemplateId: '',
-    printCopies: 0, printAction: '',
-    initialPaymentAmount: 0, initialPaymentMethod: 'efectivo',
-    initialPaymentFinancialAccountId: null, initialPaymentExchangeRate: 1,
-    initialPaymentReference: '', initialPaymentMixCash: 0,
-    initialPaymentMixNoncash: 0, initialPaymentNoncashMethod: 'transferencia', notes: '',
-    replacesSaleId: null, replacementDocumentNumber: '',
-    sourceQuoteId: null, sourceQuoteNumber: '',
-    sourceConduceId: null, sourceConduceNumber: '', ncfType: '', ncfTypeChosen: false,
-    editQuoteId: null, editQuoteNumber: '',
-    editConduceId: null, editConduceNumber: '', editConduceHeader: null,
-    substitutesSaleId: null, substitutesNumber: '', substitutionReason: '',
-    substitutesMethod: '', substitutesAccountId: null, substitutesStockCredit: null,
-    reuseNcfOfSaleId: null, reuseNcf: '', reuseNcfType: '', reuseNcfReason: '',
-    reuseNcfNumber: '', reuseNcfFavor: 0,
-    creditLimitAuthToken: '', creditLimitAuthExpiresAt: 0,
-    creditLimitApprovedBy: null, creditLimitAuthCustomerId: null,
-    creditLimitAuthAmount: 0,
-    saleOperationId: '', saleSubmitting: false, conduceSubmitting: false
-  };
-}
+function newInvObj(id) { return window.VeloPOSModules.documentState.newInvoice(id, today); }
 
-let invoices      = [newInvObj(1)];
-let activeInvoice = 0;
-let invCounter    = 1;
+const posDocumentState = window.VeloPOSModules.documentState.createWorkspace({ createInvoice: newInvObj });
+// Fachadas para HTML y consumidores legados; el almacenamiento pertenece al dueño.
+Object.defineProperties(globalThis, {
+ invoices: { configurable: true, get: () => posDocumentState.invoices, set: value => { posDocumentState.invoices = value; } },
+ activeInvoice: { configurable: true, get: () => posDocumentState.activeInvoice, set: value => { posDocumentState.activeInvoice = value; } },
+ invCounter: { configurable: true, get: () => posDocumentState.counter, set: value => { posDocumentState.counter = value; } },
+});
 
 const POS_WORKSPACE_RECOVERY_PREFIX = 'velo.pos.workspace.v1';
 const POS_DRAFTS_PREFIX = 'velo.pos.drafts.v1';
@@ -820,9 +830,7 @@ function posRestoreWorkspace() {
       window.localStorage.removeItem(key);
       return 0;
     }
-    invoices = restored;
-    invCounter = invoices.length;
-    activeInvoice = Math.max(0, Math.min(invoices.length - 1, Number(payload.activeInvoice) || 0));
+    posDocumentState.restore(restored, payload.activeInvoice);
     return restored.length;
   } catch (error) {
     console.warn('[POS] Recuperación de tickets descartada:', error?.message || error);
@@ -833,45 +841,15 @@ function posRestoreWorkspace() {
 
 window.addEventListener?.('beforeunload', posPersistWorkspaceNow);
 
-function currentInv() {
-  return invoices[activeInvoice] || invoices[0];
-}
+function currentInv() { return posDocumentState.current(); }
 
-function addInvoice() {
-  invCounter = invoices.length + 1;
-  invoices.push(newInvObj(invCounter));
-  activeInvoice = invoices.length - 1;
-}
+function addInvoice() { return posDocumentState.add(); }
 
-function renumberInvoices() {
-  invoices.forEach((inv, idx) => { inv.id = idx + 1; });
-  invCounter = invoices.length;
-}
+function renumberInvoices() { return posDocumentState.renumber(); }
 
-function removeInvoice(idx) {
-  if (invoices.length === 1) {
-    // El POS siempre conserva un espacio de trabajo activo. Cerrar el único
-    // ticket reinicia el ciclo completo en Factura #1. Mientras quede otra
-    // pestaña abierta el contador continúa; al cerrar todas vuelve a empezar.
-    invCounter = 1;
-    invoices[0] = newInvObj(1);
-    activeInvoice = 0;
-    return;
-  }
-  if (idx < 0 || idx >= invoices.length) return;
-  invoices.splice(idx, 1);
-  if (idx < activeInvoice) activeInvoice--;
-  else if (activeInvoice >= invoices.length) activeInvoice = invoices.length - 1;
-  // Los números representan espacios de trabajo abiertos, no números fiscales.
-  // Compactarlos evita saltos (#1, #3, #4) y elimina gestión manual innecesaria.
-  renumberInvoices();
-}
+function removeInvoice(idx) { return posDocumentState.remove(idx); }
 
-function resetInvoices() {
-  invCounter    = 1;
-  invoices      = [newInvObj(1)];
-  activeInvoice = 0;
-}
+function resetInvoices() { return posDocumentState.reset(); }
 
 // ══════════════════════════════════════════════
 // UTILIDADES
@@ -928,33 +906,6 @@ const matchText = (hay, qNorm) => {
 const matchDigits = (hay, qDigits) =>
   !!qDigits && digitsOf(hay).includes(qDigits);
 
-// Fecha de hoy YYYY-MM-DD
-const today = () => new Date().toISOString().split('T')[0];
-
-// Hora actual HH:MM
-const nowt = () =>
-  new Date().toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' });
-
-// Formatear fecha legible
-const fdate = d =>
-  d ? new Date(d + 'T12:00').toLocaleDateString('es-DO', {
-    day: '2-digit', month: 'short', year: 'numeric'
-  }) : '—';
-
-// Sumar N días a YYYY-MM-DD
-function addDays(date, n) {
-  const d = new Date(date + 'T12:00');
-  d.setDate(d.getDate() + n);
-  return d.toISOString().split('T')[0];
-}
-
-// Diferencia en días
-function daysDiff(dateA, dateB) {
-  const a = new Date(dateA + 'T12:00');
-  const b = new Date(dateB + 'T12:00');
-  return Math.round((b - a) / (1000 * 60 * 60 * 24));
-}
-
 // ── DOM helpers ───────────────────────────────
 function h(tag, attr, ...ch) {
   const el = document.createElement(tag);
@@ -1006,24 +957,6 @@ function getCreditAlerts() {
     .sort((a, b) => a.daysLeft - b.daysLeft);
 }
 
-// ── Ventas helpers ────────────────────────────
-function getSales(range = 'today') {
-  const td = today();
-  return DB.sales.filter(s => {
-    const d = (s.sale_date || '').split('T')[0] || s.sale_date?.split(' ')[0];
-    if (range === 'today')     return d === td;
-    if (range === 'yesterday') {
-      const y = new Date(); y.setDate(y.getDate() - 1);
-      return d === y.toISOString().split('T')[0];
-    }
-    if (range === 'week') {
-      const w = new Date(); w.setDate(w.getDate() - 7);
-      return d >= w.toISOString().split('T')[0];
-    }
-    if (range === 'month') return d?.startsWith(td.slice(0, 7));
-    return true;
-  });
-}
 // ══════════════════════════════════════════════
 // WHATSAPP — Modal universal
 // Intenta WhatsApp Desktop y usa wa.me solo cuando la aplicación no está

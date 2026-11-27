@@ -54,7 +54,7 @@ function _impNormDate(raw) {
   const n = parseFloat(s);
   if (!isNaN(n) && n > 40000 && n < 60000) {
     const d = new Date((n - 25569) * 86400 * 1000);
-    return d.toISOString().split('T')[0];
+    return localDateStr(d);
   }
   return null;
 }
@@ -764,7 +764,7 @@ async function leerExcel(file) {
             let v = row[i] !== undefined ? row[i] : '';
             // Convertir fechas de Excel a string
             if (v instanceof Date) {
-              v = v.toISOString().split('T')[0];
+              v = localDateStr(v);
             }
             obj[h] = v;
           });
@@ -1181,9 +1181,6 @@ function mostrarVistaPrevia(notas) {
   `, 'modal-xl');
 }
 
-// También mantener nombre anterior por compatibilidad con wizard
-function mostrarConfirmacionMapeo(notas) { mostrarVistaPrevia(notas); }
-
 function updateMapping(field, value) {
   if (value) importState.mapping[field] = value;
   else delete importState.mapping[field];
@@ -1254,7 +1251,7 @@ async function ejecutarImportacion() {
           phone:       mapping.phone       ? String(row[mapping.phone]||'').trim()       : '',
           rnc:         mapping.rnc         ? String(row[mapping.rnc]||'').trim()         : '',
           invoiceRef,
-          date:        _impNormDate(mapping.date ? row[mapping.date] : '') || new Date().toISOString().split('T')[0],
+          date:        _impNormDate(mapping.date ? row[mapping.date] : '') || today(),
           total:       totalFila,   // fijo desde primera fila — no se sobreescribe
           creditDays:  mapping.credit_days ? _impCleanInt(row[mapping.credit_days]) : 30,
           items:       [],
@@ -1361,7 +1358,7 @@ async function ejecutarImportacion() {
       const row = rows[i];
       const customerName = (mapping.customer_name ? String(row[mapping.customer_name]||'') : '').trim() || 'Consumidor Final';
       const invoiceRef = mapping.invoice_ref ? String(row[mapping.invoice_ref]||'').trim() : '';
-      const fecha = _impNormDate(mapping.date ? row[mapping.date] : '') || new Date().toISOString().split('T')[0];
+      const fecha = _impNormDate(mapping.date ? row[mapping.date] : '') || today();
       const totalFila = _impCleanNum(mapping.total ? row[mapping.total] : 0);
       // Clave: cliente + ref + fecha. Si no hay ref, usar total para no fusionar ventas distintas.
       const groupKey = `${customerName.toLowerCase()}||${invoiceRef || ('NOREF-'+i)}||${fecha}`;
@@ -1660,7 +1657,7 @@ async function ejecutarImportacion() {
       // ── VENTAS HISTÓRICAS ──────────────────────
       } else if (tipo === 'ventas') {
         let rawDate = mapping.date ? String(row[mapping.date]||'').trim() : '';
-        rawDate = _impNormDate(rawDate) || new Date().toISOString().split('T')[0];
+        rawDate = _impNormDate(rawDate) || today();
 
         const total    = _impCleanNum(mapping.total       ? row[mapping.total]       : 0);
         if (total <= 0) {
@@ -1747,7 +1744,7 @@ async function ejecutarImportacion() {
         const unitCost = _impCleanNum(mapping.unit_cost ? row[mapping.unit_cost] : 0);
         const qty      = Math.max(1, _impCleanInt(mapping.qty ? row[mapping.qty] : 1));
         const date     = _impNormDate(mapping.date ? row[mapping.date] : '') ||
-                         new Date().toISOString().split('T')[0];
+                         today();
 
         // Buscar producto por nombre para obtener su ID
         const prod = DB.products.find(p =>
@@ -1790,7 +1787,7 @@ async function ejecutarImportacion() {
             error:'Monto inválido — omitido', tipo:'error' }); continue;
         }
         const date = _impNormDate(mapping.date ? row[mapping.date] : '') ||
-                     new Date().toISOString().split('T')[0];
+                     today();
         const invoiceRef = mapping.invoice_ref
           ? String(row[mapping.invoice_ref]||'').trim() : '';
         const payMethod = mapping.payment_method
@@ -1830,7 +1827,7 @@ async function ejecutarImportacion() {
         }
 
         const date = _impNormDate(mapping.date ? row[mapping.date] : '') ||
-                     new Date().toISOString().split('T')[0];
+                     today();
 
         const result = await window.api.importar.importarGasto({
           description, total, date,

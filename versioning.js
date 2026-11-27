@@ -11,6 +11,7 @@ const { ensureCheckoutOrdersSchema } = require('./src/main/checkout-orders-repo'
 const { ensureSaleCorrectionsSchema } = require('./src/main/sale-corrections-repo');
 const { repairCancelledPaymentInflation } = require('./lib/pending-invoices');
 const { reconcileCashSessionTotals } = require('./lib/cash-session-totals');
+const { localDateStr } = require('./lib/dates');
 const { repairLegacyNcfData, recoverMalformedNcfEvidence } = require('./lib/ncf-sequences');
 
 // ── Versión centralizada — siempre desde package.json ──
@@ -2756,13 +2757,6 @@ function initVersioning(db, dataDir) {
     );
   `);
 
-  // Guardar versión actual
-  db.prepare(`
-    INSERT INTO app_info(key, value)
-    VALUES('app_version', ?)
-    ON CONFLICT(key) DO UPDATE SET value=excluded.value
-  `).run(APP_VERSION);
-
   db.prepare(`
     INSERT OR IGNORE INTO app_info(key, value)
     VALUES('installed_at', datetime('now'))
@@ -2773,23 +2767,32 @@ function initVersioning(db, dataDir) {
   backupBeforeMalformedNcfRecovery(db, dataDir);
 
   // Correr migraciones pendientes
-  runMigrations(db);
+  const migrationResult = runMigrations(db);
+
+  // Guardar versión actual
+  db.prepare(`
+    INSERT INTO app_info(key, value)
+    VALUES('app_version', ?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value
+  `).run(APP_VERSION);
+
 
   // Crear backup automático si es primera vez hoy
   autoBackup(db, dataDir);
 
   console.log(`[VERSION] App v${APP_VERSION} lista`);
+  return migrationResult;
 }
 
 // ══════════════════════════════════════════════
 // CORRER MIGRACIONES PENDIENTES
 // ══════════════════════════════════════════════
-function runMigrations(db) {
+function runMigrations(db, migrations = MIGRATIONS) {
   const applied = db.prepare('SELECT version FROM db_migrations').all()
     .map(r => r.version);
 
   let count = 0;
-  for (const migration of MIGRATIONS) {
+  for (const migration of migrations) {
     if (applied.includes(migration.version)) continue;
 
     try {
@@ -2807,9 +2810,13 @@ function runMigrations(db) {
       count++;
       console.log(`[MIGRATION] ✓ v${migration.version} aplicada`);
     } catch (e) {
-      // Log del error pero continuar — no abortar otras migraciones independientes
+      // Un esquema incompleto no puede habilitar escrituras ni avanzar la versión.
       console.error(`[MIGRATION] ✗ Error en v${migration.version}:`, e.message);
-      console.error('[MIGRATION] La DB permanece en estado consistente (transacción revertida)');
+      console.error('[MIGRATION] Transacción revertida; arranque detenido');
+      const failure = new Error(`No se pudo actualizar la base de datos (${migration.version}). El inicio se detuvo para proteger los datos.`, { cause:e });
+      failure.code = 'MIGRATION_FAILED';
+      failure.migrationVersion = migration.version;
+      throw failure;
     }
   }
 
@@ -2818,6 +2825,7 @@ function runMigrations(db) {
   } else {
     console.log('[MIGRATION] Base de datos actualizada');
   }
+  return { ok:true, applied:count, pending:0 };
 }
 
 // ══════════════════════════════════════════════
@@ -2826,7 +2834,7 @@ function runMigrations(db) {
 // ══════════════════════════════════════════════
 function autoBackup(db, dataDir) {
   try {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateStr();
 
     // Verificar si ya se hizo backup hoy
     const lastBackup = db.prepare(`
@@ -3051,6 +3059,7 @@ async function createAutoBackup(dataDir, db, keepLast = 10) {
 module.exports = {
   APP_VERSION,
   initVersioning,
+  runMigrations,
   reconcileCancelledPaymentAccounting,
   seedAccountingCatalog,
   createManualBackup,

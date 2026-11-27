@@ -29,19 +29,46 @@ const {
 } = require('./lib/ncf-sequences');
 const { ensureSalespeopleSchema, createSalespeopleRepo } = require('./src/main/salespeople-repo');
 const { ensureCheckoutOrdersSchema, createCheckoutOrdersRepo } = require('./src/main/checkout-orders-repo');
+const { createFixedAssetsRepo } = require('./src/main/repos/fixed-assets-repo');
+const { createConduceRepo } = require('./src/main/repos/conduce-repo');
+const { createCrmRepo } = require('./src/main/repos/crm-repo');
+const { createDeliveriesRepo } = require('./src/main/repos/deliveries-repo');
+const { createSettingsRepo } = require('./src/main/repos/settings-repo');
+const { createSuppliersRepo } = require('./src/main/repos/suppliers-repo');
+const { createMaintenanceRepo } = require('./src/main/repos/maintenance-repo');
+const { createVehiclesRepo } = require('./src/main/repos/vehicles-repo');
+const { createReportsRepo } = require('./src/main/repos/reports-repo');
+const { createBankReconRepo } = require('./src/main/repos/bank-recon-repo');
+const { createProductCatalogReadRepo } = require('./src/main/repos/product-catalog-read-repo');
 const {
   ensureSaleCorrectionsSchema,
   createSaleCorrectionsRepo,
 } = require('./src/main/sale-corrections-repo');
 
+const { createCustomerReadRepo } = require('./src/main/repos/customer-read-repo');
+function withCustomerRead(operation) {
+  const context = databaseContext.capture();
+  return operation(createCustomerReadRepo(context));
+}
+
 let dataDir;
 let DB_PATH;
 let db;
+const databaseContext = require('./src/main/database-context').createDatabaseContext({
+  getState: () => ({ db, dataDir, dbPath: DB_PATH }),
+  setState(state) {
+    const changed = db !== state.db;
+    db = state.db; dataDir = state.dataDir; DB_PATH = state.dbPath;
+    if (changed) clearTableExistsCache();
+  },
+});
+
 
 // ══════════════════════════════════════════════
 // INICIALIZAR DB
 // ══════════════════════════════════════════════
 function initDB(customDataDir) {
+  databaseContext.assertCanSwitch();
   // Usar el directorio pasado como parámetro, o calcular automáticamente
   dataDir = customDataDir || (
     app.isPackaged
@@ -278,7 +305,7 @@ function backupBeforeHistoricalNumberContinuation() {
 function initDetachedDB(customDataDir, afterInit) {
   if (!customDataDir) throw new Error('customDataDir requerido');
 
-  const previous = { dataDir, DB_PATH, db };
+  const previous = databaseContext.snapshot();
   let detachedDb = null;
 
   try {
@@ -287,9 +314,7 @@ function initDetachedDB(customDataDir, afterInit) {
     return { ok: true, dbPath: path.join(customDataDir, 'velo.db') };
   } finally {
     const dbToClose = detachedDb || (db !== previous.db ? db : null);
-    dataDir = previous.dataDir;
-    DB_PATH = previous.DB_PATH;
-    db = previous.db;
+    databaseContext.restore(previous);
     if (dbToClose && dbToClose !== previous.db) {
       try { dbToClose.close(); } catch {}
     }
@@ -3071,25 +3096,7 @@ const authRepo = {
 };
 
 // ── Settings ──────────────────────────────────
-const settingsRepo = {
-  getAll() {
-    const rows = db.prepare('SELECT key,value FROM settings').all();
-    const obj  = {};
-    rows.forEach(r => { obj[r.key] = r.value; });
-    return obj;
-  },
-  get(key) {
-    const r = db.prepare('SELECT value FROM settings WHERE key=?').get(key);
-    return r ? r.value : null;
-  },
-  set(key, value) {
-    db.prepare(`
-      INSERT INTO settings(key,value,updated_at)
-      VALUES(?,?,datetime('now'))
-      ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at
-    `).run(key, String(value));
-  },
-};
+const settingsRepo = createSettingsRepo({ getDb: () => db });
 
 // ── Usuarios ──────────────────────────────────
 const usersRepo = {
@@ -3378,91 +3385,11 @@ function buildDateFilter(column, { range = 'month', dateFrom = null, dateTo = nu
 }
 
 // ── Productos ─────────────────────────────────
+const productCatalogReadRepo = createProductCatalogReadRepo({ getDb: () => db, tableExists });
+
 const productsRepo = {
-  getAll() {
-    const hasAccountingEntries = tableExists('accounting_entries');
-    const availableUnit = tableExists('inventory_unit_missing')
-      ? ' AND NOT EXISTS (SELECT 1 FROM inventory_unit_missing im WHERE im.unit_id=pu.id AND im.active=1)'
-      : '';
-    const accountingSelect = hasAccountingEntries
-      ? `h.accounting_entry_id   AS last_price_change_accounting_entry_id,
-             ae.number               AS last_price_change_accounting_number,
-             ae.status               AS last_price_change_accounting_status,`
-      : `h.accounting_entry_id   AS last_price_change_accounting_entry_id,
-             NULL                    AS last_price_change_accounting_number,
-             NULL                    AS last_price_change_accounting_status,`;
-    const accountingJoin = hasAccountingEntries
-      ? 'LEFT JOIN accounting_entries ae ON ae.id = h.accounting_entry_id'
-      : '';
-    // Stock EFECTIVO: para productos serializados (VELO TECH POS) es el conteo de
-    // unidades en stock; para fungibles (auto-repuestos) es el campo numérico.
-    const effectiveStockSelect = tableExists('product_units')
-      ? `CASE WHEN COALESCE(p.serialized,0)=1
-               THEN COALESCE((SELECT COUNT(*) FROM product_units pu WHERE pu.product_id=p.id AND pu.status='en_stock'${availableUnit}),0)
-               ELSE p.stock END      AS effective_stock,`
-      : `p.stock AS effective_stock,`;
-    // En equipos serializados el costo pertenece a cada IMEI/serial. El modelo
-    // puede conservar costo 0 porque cada unidad entra con un valor diferente.
-    const effectiveCostSelect = tableExists('product_units')
-      ? `CASE WHEN COALESCE(p.serialized,0)=1
-               THEN COALESCE((SELECT AVG(pu.unit_cost) FROM product_units pu WHERE pu.product_id=p.id AND pu.status='en_stock'${availableUnit}),p.cost)
-               ELSE p.cost END       AS effective_cost,
-         CASE WHEN COALESCE(p.serialized,0)=1
-               THEN COALESCE((SELECT SUM(pu.unit_cost) FROM product_units pu WHERE pu.product_id=p.id AND pu.status='en_stock'${availableUnit}),0)
-               ELSE p.stock*p.cost END AS effective_inventory_value,`
-      : `p.cost AS effective_cost, p.stock*p.cost AS effective_inventory_value,`;
-    return db.prepare(`
-      SELECT p.*,
-             ${effectiveStockSelect}
-             ${effectiveCostSelect}
-             (COALESCE((
-               SELECT SUM(coi.qty)
-               FROM checkout_order_items coi
-               JOIN checkout_orders co ON co.id=coi.order_id
-               WHERE coi.product_id=p.id AND co.status='pending'
-                 AND co.expires_at > datetime('now','localtime')
-             ),0) + COALESCE((
-               SELECT SUM(soi.qty_reserved)
-               FROM service_order_items soi
-               WHERE soi.product_id=p.id AND soi.reservation_status='reserved'
-             ),0)) AS reserved_stock,
-             h.id                    AS last_price_change_id,
-             h.cost_before           AS last_cost_before,
-             h.cost_after            AS last_cost_after,
-             h.price_before          AS last_price_before,
-             h.price_after           AS last_price_after,
-             h.wholesale_before      AS last_wholesale_before,
-             h.wholesale_after       AS last_wholesale_after,
-             h.stock_at_change       AS last_stock_at_change,
-             h.cost_delta            AS last_cost_delta,
-             h.price_delta           AS last_price_delta,
-             h.wholesale_delta       AS last_wholesale_delta,
-             h.stock_value_delta     AS last_stock_value_delta,
-             h.retail_value_delta    AS last_retail_value_delta,
-             h.wholesale_value_delta AS last_wholesale_value_delta,
-             h.source                AS last_price_change_source,
-             h.reason                AS last_price_change_reason,
-             ${accountingSelect}
-             h.created_at            AS last_price_changed_at
-      FROM products p
-      LEFT JOIN product_price_history h ON h.id = (
-        SELECT id FROM product_price_history
-        WHERE product_id = p.id
-        ORDER BY created_at DESC, id DESC
-        LIMIT 1
-      )
-      ${accountingJoin}
-      WHERE p.active=1
-      ORDER BY p.name
-    `).all().map(product => ({
-      ...product,
-      // Un consumidor que lea stock también debe ver las unidades físicas.
-      stock: Number(product.serialized) === 1 ? Number(product.effective_stock) || 0 : product.stock,
-    }));
-  },
-  getById(id) {
-    return db.prepare('SELECT * FROM products WHERE id=?').get(id);
-  },
+  getAll: productCatalogReadRepo.getAll,
+  getById: productCatalogReadRepo.getById,
   create(p) {
     return db.transaction(() => {
     if (p.first_unit && !p.serialized) throw new Error('El primer equipo requiere control por IMEI/serial');
@@ -3553,34 +3480,8 @@ const productsRepo = {
   delete(id) {
     db.prepare('UPDATE products SET active=0,updated_at=datetime(\'now\') WHERE id=?').run(id);
   },
-  getMovements(productId) {
-    return db.prepare(`
-      SELECT m.*, u.name as user_name
-      FROM inventory_movements m
-      LEFT JOIN users u ON m.user_id = u.id
-      WHERE m.product_id=?
-      ORDER BY m.created_at DESC
-    `).all(productId);
-  },
-  getPriceHistory(productId, limit = 100) {
-    const safeLimit = Math.max(1, Math.min(500, Number.parseInt(limit, 10) || 100));
-    const hasAccountingEntries = tableExists('accounting_entries');
-    const accountingSelect = hasAccountingEntries
-      ? ', ae.number as accounting_entry_number, ae.status as accounting_entry_status'
-      : ', NULL as accounting_entry_number, NULL as accounting_entry_status';
-    const accountingJoin = hasAccountingEntries
-      ? 'LEFT JOIN accounting_entries ae ON ae.id = h.accounting_entry_id'
-      : '';
-    return db.prepare(`
-      SELECT h.*, u.name as user_name${accountingSelect}
-      FROM product_price_history h
-      LEFT JOIN users u ON u.id = h.user_id
-      ${accountingJoin}
-      WHERE h.product_id=?
-      ORDER BY h.created_at DESC, h.id DESC
-      LIMIT ?
-    `).all(productId, safeLimit);
-  },
+  getMovements: productCatalogReadRepo.getMovements,
+  getPriceHistory: productCatalogReadRepo.getPriceHistory,
 };
 
 // ── Clientes ──────────────────────────────────
@@ -3596,32 +3497,11 @@ function assertUniqueCustomerDocument(rnc, excludeId = null) {
   if (duplicate) throw new Error(`Ese RNC/Cédula ya pertenece a ${duplicate.name}`);
 }
 
-function contactsForCustomer(customerId) {
-  return db.prepare(`
-    SELECT * FROM customer_contacts
-    WHERE customer_id=? AND active=1
-    ORDER BY is_primary DESC,name COLLATE NOCASE
-  `).all(customerId);
-}
+function contactsForCustomer(customerId) { return withCustomerRead(repo => repo.getContacts(customerId)); }
 
-function branchesForCustomer(customerId) {
-  if (!tableExists('customer_branches')) return [];
-  return db.prepare(`
-    SELECT * FROM customer_branches
-    WHERE customer_id=? AND active=1
-    ORDER BY is_primary DESC,name COLLATE NOCASE
-  `).all(customerId);
-}
+function branchesForCustomer(customerId) { return withCustomerRead(repo => repo.getBranches(customerId)); }
 
-function phonesForCustomer(customerId) {
-  if (!tableExists('customer_phones')) return [];
-  return db.prepare(`
-    SELECT id,customer_id,phone_type,phone,is_primary,active
-    FROM customer_phones
-    WHERE customer_id=? AND active=1
-    ORDER BY is_primary DESC,id
-  `).all(customerId);
-}
+function phonesForCustomer(customerId) { return withCustomerRead(repo => repo.getPhones(customerId)); }
 
 function normalizeCustomerPhones(input, legacyPhone = '') {
   const allowed = new Set(['telefono', 'celular', 'flota']);
@@ -3864,32 +3744,9 @@ function findPaymentByOperationId(operationId, customerId = null) {
 // Agrupar por cliente en una sola pasada. Resolverlo cliente por cliente
 // costaba cinco consultas por fila (contactos, sucursales y teléfonos, más sus
 // comprobaciones de tabla) y el precio subía con cada cliente registrado.
-function groupByCustomer(rows) {
-  const grouped = new Map();
-  for (const row of rows) {
-    const list = grouped.get(row.customer_id);
-    if (list) list.push(row);
-    else grouped.set(row.customer_id, [row]);
-  }
-  return grouped;
-}
 
-function customerRelationsIndex() {
-  const contacts = groupByCustomer(db.prepare(`
-    SELECT * FROM customer_contacts WHERE active=1
-    ORDER BY customer_id,is_primary DESC,name COLLATE NOCASE
-  `).all());
-  const branches = tableExists('customer_branches') ? groupByCustomer(db.prepare(`
-    SELECT * FROM customer_branches WHERE active=1
-    ORDER BY customer_id,is_primary DESC,name COLLATE NOCASE
-  `).all()) : new Map();
-  const phones = tableExists('customer_phones') ? groupByCustomer(db.prepare(`
-    SELECT id,customer_id,phone_type,phone,is_primary,active
-    FROM customer_phones WHERE active=1
-    ORDER BY customer_id,is_primary DESC,id
-  `).all()) : new Map();
-  return { contacts, branches, phones };
-}
+
+
 
 const customersRepo = {
   getWalkInPurchases() {
@@ -3909,26 +3766,8 @@ const customersRepo = {
     db.prepare('UPDATE customers SET is_walk_in=0,credit_limit=0 WHERE id=?').run(id);
     return this.getById(id);
   },
-  getAll() {
-    const rows = db.prepare('SELECT * FROM customers WHERE active=1 AND is_walk_in=0 ORDER BY name').all();
-    if (!rows.length) return rows;
-    const index = customerRelationsIndex();
-    return rows.map(customer => ({
-      ...customer,
-      contacts: index.contacts.get(customer.id) || [],
-      branches: index.branches.get(customer.id) || [],
-      phones: index.phones.get(customer.id) || [],
-    }));
-  },
-  getById(id) {
-    const customer = db.prepare('SELECT * FROM customers WHERE id=?').get(id);
-    return customer ? {
-      ...customer,
-      contacts: contactsForCustomer(customer.id),
-      branches: branchesForCustomer(customer.id),
-      phones: phonesForCustomer(customer.id),
-    } : null;
-  },
+  getAll() { return withCustomerRead(repo => repo.getAll()); },
+  getById(id) { return withCustomerRead(repo => repo.getById(id)); },
   create(c) {
     const name = String(c.name || '').replace(/\s+/g, ' ').trim();
     if (!name) throw new Error('El nombre del cliente es requerido');
@@ -8412,564 +8251,7 @@ const salesRepo = {
 };
 
 // ── Reportes ──────────────────────────────────
-const reportsRepo = {
-  summary(range = 'today', dateFrom = null, dateTo = null, filters = {}) {
-    // ── Validar inputs para prevenir inyección ──
-    // dateFrom y dateTo deben ser YYYY-MM-DD o null
-    const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-    const safeFrom = (range === 'custom' && dateFrom && DATE_RE.test(dateFrom)) ? dateFrom : null;
-    const safeTo   = (range === 'custom' && dateTo   && DATE_RE.test(dateTo))   ? dateTo   : null;
-
-    // ── Construir filtros con parámetros preparados ──
-    // Usamos funciones wrapper para evitar interpolación de strings
-    const _buildFilters = () => {
-      if (range === 'custom' && safeFrom && safeTo) {
-        return {
-          withAlias:    { sql: `s.sale_date BETWEEN ? AND ?`,  params: [safeFrom, safeTo] },
-          withoutAlias: { sql: `sale_date   BETWEEN ? AND ?`,  params: [safeFrom, safeTo] },
-          payments:     { sql: `date(created_at)   BETWEEN ? AND ?`,  params: [safeFrom, safeTo] },
-        };
-      }
-      if (range === 'month') return {
-        withAlias:    { sql: `strftime('%Y-%m',s.sale_date) = strftime('%Y-%m','now','localtime')`, params: [] },
-        withoutAlias: { sql: `strftime('%Y-%m',sale_date)   = strftime('%Y-%m','now','localtime')`, params: [] },
-        payments:     { sql: `strftime('%Y-%m',created_at)   = strftime('%Y-%m','now','localtime')`, params: [] },
-      };
-      if (range === 'week') return {
-        withAlias:    { sql: `s.sale_date >= date('now','-6 days','localtime')`, params: [] },
-        withoutAlias: { sql: `sale_date   >= date('now','-6 days','localtime')`, params: [] },
-        payments:     { sql: `date(created_at)   >= date('now','-6 days','localtime')`, params: [] },
-      };
-      if (range === 'all') return {
-        withAlias:    { sql: `1=1`, params: [] },
-        withoutAlias: { sql: `1=1`, params: [] },
-        payments:     { sql: `1=1`, params: [] },
-      };
-      // today (default)
-      return {
-        withAlias:    { sql: `s.sale_date = date('now','localtime')`, params: [] },
-        withoutAlias: { sql: `sale_date   = date('now','localtime')`, params: [] },
-        payments:     { sql: `date(created_at)   = date('now','localtime')`, params: [] },
-      };
-    };
-
-    const f = _buildFilters();
-    const priceMode = ['retail', 'wholesale'].includes(String(filters?.priceMode || ''))
-      ? String(filters.priceMode) : 'all';
-    const customerType = ['person', 'company'].includes(String(filters?.customerType || ''))
-      ? String(filters.customerType) : 'all';
-    const segmentOnly = { sql: '1=1', params: [] };
-    if (priceMode !== 'all') {
-      f.withAlias.sql += ` AND COALESCE(s.price_mode,'retail')=?`;
-      f.withAlias.params.push(priceMode);
-      f.withoutAlias.sql += ` AND COALESCE(price_mode,'retail')=?`;
-      f.withoutAlias.params.push(priceMode);
-      segmentOnly.sql += ` AND COALESCE(s.price_mode,'retail')=?`;
-      segmentOnly.params.push(priceMode);
-    }
-    if (customerType !== 'all') {
-      f.withAlias.sql += ` AND COALESCE(s.customer_type,'person')=?`;
-      f.withAlias.params.push(customerType);
-      f.withoutAlias.sql += ` AND COALESCE(customer_type,'person')=?`;
-      f.withoutAlias.params.push(customerType);
-      segmentOnly.sql += ` AND COALESCE(s.customer_type,'person')=?`;
-      segmentOnly.params.push(customerType);
-    }
-
-    // Regla contable: filtrar SOLO por fecha real, NUNCA por origen.
-    // Una venta cuenta una vez, en su fecha, por su total — sin importar si
-    // vino del POS o de una importación histórica. El filtro de fecha (f) ya
-    // restringe a la ventana correcta (today/month/week/custom/all), así que
-    // una factura importada con fecha del mes actual SÍ debe contar en el mes,
-    // y una de 2020 NO aparece en 'month' simplemente porque su fecha no cae.
-    // Esto evita ocultar ventas reales recientes y evita doble conteo:
-    //   ventas = devengado (por total) · abonos = caja · CxC = saldo acumulado.
-    const hf  = '';
-    const hfs = '';
-    const hfp = '';
-
-    // Ventas por método de pago
-    const byMethod = db.prepare(`
-      SELECT payment_method, COUNT(*) as count,
-             SUM(total) as total, SUM(tax_amt) as tax,
-             SUM(discount_amt) as discount
-      FROM sales
-      WHERE status='completed' AND type='factura'
-        ${hf} AND ${f.withoutAlias.sql}
-      GROUP BY payment_method
-    `).all(...f.withoutAlias.params);
-
-    // Costo total de lo vendido (desde snapshot de sale_items)
-    const costData = db.prepare(`
-      SELECT SUM(si.unit_cost * si.qty) as total_cost,
-             SUM(COALESCE(si.net_subtotal, si.unit_price * si.qty)) as total_rev_items,
-             COUNT(DISTINCT s.id) as total_sales,
-             SUM(si.qty) as total_units
-      FROM sale_items si
-      JOIN sales s ON si.sale_id = s.id
-      WHERE s.status='completed' AND s.type='factura'
-        ${hfs} AND ${f.withAlias.sql}
-    `).get(...f.withAlias.params);
-
-    // Devoluciones
-    const devData = db.prepare(`
-      SELECT COUNT(*) as count, SUM(total) as total
-      FROM sales
-      WHERE type='devolucion' ${hf}
-        AND ${f.withoutAlias.sql}
-    `).get(...f.withoutAlias.params);
-
-    // Descuentos totales
-    const discData = db.prepare(`
-      SELECT SUM(discount_amt) as total_discount
-      FROM sales
-      WHERE status='completed' AND type='factura'
-        ${hf} AND ${f.withoutAlias.sql}
-    `).get(...f.withoutAlias.params);
-
-    // ITBIS total
-    const taxData = db.prepare(`
-      SELECT SUM(tax_amt) as total_tax
-      FROM sales
-      WHERE status='completed' AND type='factura'
-        ${hf} AND ${f.withoutAlias.sql}
-    `).get(...f.withoutAlias.params);
-
-    // Productos más vendidos (con ganancia real)
-    const topProducts = db.prepare(`
-      SELECT si.product_name, si.product_code,
-             SUM(si.qty) as total_qty,
-             SUM(COALESCE(si.net_subtotal, si.unit_price * si.qty)) as total_rev,
-             SUM(si.unit_cost  * si.qty) as total_cost,
-             SUM(COALESCE(si.net_subtotal, si.unit_price * si.qty) - (si.unit_cost * si.qty)) as total_profit
-      FROM sale_items si
-      JOIN sales s ON si.sale_id = s.id
-      WHERE s.status='completed' AND s.type='factura'
-        ${hfs} AND ${f.withAlias.sql}
-      GROUP BY si.product_id
-      ORDER BY total_rev DESC LIMIT 10
-    `).all(...f.withAlias.params);
-
-    // Ventas por día (últimos 30 o en rango)
-    const dailySales = db.prepare(`
-      SELECT s.sale_date as day,
-             COUNT(*) as count,
-             SUM(s.total) as total,
-             SUM(COALESCE((
-               SELECT SUM(si.unit_cost * si.qty)
-               FROM sale_items si
-               WHERE si.sale_id=s.id
-             ),0)) as cost
-      FROM sales s
-      WHERE s.status='completed' AND s.type='factura'
-        ${hfs} AND ${f.withAlias.sql}
-      GROUP BY day
-      ORDER BY day ASC
-    `).all(...f.withAlias.params);
-
-    // Abonos recibidos en el período (excluir saldos iniciales importados)
-    // Usa hfp: el alcance temporal no cambia si un registro es importado.
-    // method='descuento' se excluye: es una rebaja que cierra factura sin que
-    // entre efectivo, no un cobro. Sumarlo inflaría la caja.
-    let abonosData;
-    if (priceMode === 'all' && customerType === 'all') {
-      abonosData = db.prepare(`
-        SELECT COUNT(*) as count, SUM(amount) as total
-        FROM payments
-        WHERE ${f.payments.sql}
-          AND COALESCE(status,'active')='active'
-          AND note != 'Saldo inicial importado'
-          AND LOWER(COALESCE(method,'efectivo')) != 'descuento' ${hfp}
-      `).get(...f.payments.params);
-    } else {
-      // Cuando el dueño filtra un segmento, un recibo distribuido puede tocar
-      // facturas de segmentos distintos. Solo se atribuye a este reporte la
-      // parte realmente aplicada a facturas que cumplen el filtro.
-      const candidatePayments = db.prepare(`
-        SELECT id,sale_id,amount
-        FROM payments
-        WHERE ${f.payments.sql}
-          AND COALESCE(status,'active')='active'
-          AND note != 'Saldo inicial importado'
-          AND LOWER(COALESCE(method,'efectivo')) != 'descuento' ${hfp}
-      `).all(...f.payments.params);
-      let filteredPaymentTotal = 0;
-      let filteredPaymentCount = 0;
-      for (const payment of candidatePayments) {
-        const allocated = db.prepare(`
-          SELECT COALESCE(SUM(pa.amount),0) AS total
-          FROM payment_allocations pa
-          JOIN sales s ON s.id=pa.sale_id
-          WHERE pa.payment_id=?
-            AND s.status!='cancelled'
-            AND ${segmentOnly.sql}
-        `).get(payment.id, ...segmentOnly.params)?.total || 0;
-        const hasAllocations = db.prepare(
-          'SELECT 1 FROM payment_allocations WHERE payment_id=? LIMIT 1'
-        ).get(payment.id);
-        let attributable = Number(allocated || 0);
-        if (!hasAllocations && payment.sale_id) {
-          const directMatch = db.prepare(`
-            SELECT 1
-            FROM sales s
-            WHERE s.id=? AND s.status!='cancelled' AND ${segmentOnly.sql}
-          `).get(payment.sale_id, ...segmentOnly.params);
-          attributable = directMatch ? Number(payment.amount || 0) : 0;
-        }
-        if (attributable > 0.005) {
-          filteredPaymentTotal += attributable;
-          filteredPaymentCount += 1;
-        }
-      }
-      abonosData = {
-        count: filteredPaymentCount,
-        total: round2(filteredPaymentTotal),
-      };
-    }
-
-    // Desglose contado vs crédito (para cobradoMes)
-    const contadoCreditoData = db.prepare(`
-      SELECT
-        SUM(CASE WHEN payment_method != 'credito' THEN total ELSE 0 END) as ventas_contado,
-        SUM(CASE WHEN payment_method  = 'credito' THEN total ELSE 0 END) as ventas_credito
-      FROM sales
-      WHERE status='completed' AND type='factura'
-        ${hf} AND ${f.withoutAlias.sql}
-    `).get(...f.withoutAlias.params);
-
-    // Segmentación comercial para el dueño: detalle/mayorista,
-    // personas/empresas, clientes principales y facturas auditables.
-    const byPriceMode = db.prepare(`
-      SELECT COALESCE(price_mode,'retail') AS segment,
-             COUNT(*) AS count,COALESCE(SUM(total),0) AS total,
-             COALESCE(AVG(total),0) AS average_ticket
-      FROM sales
-      WHERE status='completed' AND type='factura'
-        AND ${f.withoutAlias.sql}
-      GROUP BY COALESCE(price_mode,'retail')
-      ORDER BY total DESC
-    `).all(...f.withoutAlias.params);
-    const byCustomerType = db.prepare(`
-      SELECT COALESCE(customer_type,'person') AS segment,
-             COUNT(*) AS count,COALESCE(SUM(total),0) AS total,
-             COALESCE(AVG(total),0) AS average_ticket
-      FROM sales
-      WHERE status='completed' AND type='factura'
-        AND ${f.withoutAlias.sql}
-      GROUP BY COALESCE(customer_type,'person')
-      ORDER BY total DESC
-    `).all(...f.withoutAlias.params);
-    const topCustomers = db.prepare(`
-      SELECT customer_id,customer_name,customer_rnc,
-             COALESCE(customer_type,'person') AS customer_type,
-             COUNT(*) AS count,COALESCE(SUM(total),0) AS total,
-             COALESCE(AVG(total),0) AS average_ticket
-      FROM sales
-      WHERE status='completed' AND type='factura'
-        AND ${f.withoutAlias.sql}
-      GROUP BY customer_id,customer_name,customer_rnc,COALESCE(customer_type,'person')
-      ORDER BY total DESC
-      LIMIT 15
-    `).all(...f.withoutAlias.params);
-    // La pantalla muestra las 1,000 más recientes para no ponerse lenta. El
-    // Excel y el PDF piden el detalle completo (fullDetail) para que el archivo
-    // cubra todo el período elegido; el tope de 50,000 queda por debajo del
-    // límite de filas del exportador a Excel. salesDetailTotal permite avisar
-    // en el documento si aun así no caben todas.
-    const detailLimit = filters.fullDetail === true ? 50000 : 1000;
-    const salesDetailTotal = db.prepare(`
-      SELECT COUNT(*) AS count
-      FROM sales
-      WHERE status='completed' AND type='factura'
-        AND ${f.withoutAlias.sql}
-    `).get(...f.withoutAlias.params)?.count || 0;
-    const salesDetail = db.prepare(`
-      SELECT id,sale_date,customer_name,customer_rnc,customer_type,
-             price_mode,payment_method,total,tax_amt,discount_amt,
-             document_number_fmt,numero_factura,numero_factura_fmt,ncf,
-             CASE WHEN COALESCE(import_source,'')<>'' THEN 1 ELSE 0 END AS imported
-      FROM sales
-      WHERE status='completed' AND type='factura'
-        AND ${f.withoutAlias.sql}
-      ORDER BY sale_date DESC,id DESC
-      LIMIT ?
-    `).all(...f.withoutAlias.params, detailLimit);
-
-    const totalRev      = byMethod.reduce((a, m) => a + (m.total || 0), 0);
-    const totalCost     = costData?.total_cost   || 0;
-    const totalTax      = taxData?.total_tax      || 0;
-    const totalDisc     = discData?.total_discount || 0;
-    const totalUnits    = costData?.total_units    || 0;
-    const totalSales    = costData?.total_sales    || 0;
-    const netRev        = totalRev - totalTax;
-    // Utilidad bruta REAL = ingreso sin ITBIS − costo. El ITBIS no es ganancia
-    // del negocio (se le debe a la DGII), por eso se excluye del cálculo.
-    const grossProfit   = round2((netRev - totalCost));
-    // Margen sobre el ingreso neto (sin impuesto), criterio contable correcto.
-    const margin        = netRev > 0 ? (grossProfit / netRev) * 100 : 0;
-    const ventasContado = contadoCreditoData?.ventas_contado || 0;
-    const ventasCredito = contadoCreditoData?.ventas_credito || 0;
-    // cobradoMes = dinero real recibido: ventas al contado + abonos de CxC
-    const cobradoMes    = ventasContado + (abonosData?.total || 0);
-
-    // ── Métricas NETAS de devoluciones (adicionales) ──
-    // grossProfit ya excluye ITBIS (utilidad real). Estos campos además
-    // descuentan las devoluciones del período para quien quiera el neto final.
-    const totalDevol      = devData?.total || 0;
-    const totalRevNeto    = round2((totalRev - totalDevol));
-    const grossProfitNeto = round2((grossProfit - totalDevol));
-    const marginNeto      = totalRevNeto > 0 ? (grossProfitNeto / totalRevNeto) * 100 : 0;
-    const priceChangeData = reportsRepo.priceChanges({ range, dateFrom, dateTo, limit: 8 });
-
-    return {
-      byMethod,
-      totalRev, totalCost, totalTax, totalDisc,
-      totalUnits, totalSales,
-      grossProfit, netRev, margin,
-      // Netos de devoluciones (opcionales para reportes)
-      totalRevNeto, grossProfitNeto, marginNeto,
-      topProducts,
-      dailySales,
-      priceChanges: priceChangeData.rows,
-      priceChangeSummary: priceChangeData.summary,
-      devolucion:   { count: devData?.count || 0, total: totalDevol },
-      abonos:       { count: abonosData?.count || 0, total: abonosData?.total || 0 },
-      ventasContado, ventasCredito, cobradoMes,
-      averageTicket: totalSales > 0 ? round2(totalRev / totalSales) : 0,
-      byPriceMode, byCustomerType, topCustomers, salesDetail, salesDetailTotal,
-      filters: { priceMode, customerType },
-    };
-  },
-
-  priceChanges({ range = 'month', dateFrom = null, dateTo = null, limit = 100 } = {}) {
-    const safeLimit = Math.max(1, Math.min(500, Number.parseInt(limit, 10) || 100));
-    const f = buildDateFilter('h.created_at', { range, dateFrom, dateTo });
-    const hasAccountingEntries = tableExists('accounting_entries');
-    const accountingSelect = hasAccountingEntries
-      ? `,
-             ae.number as accounting_entry_number,
-             ae.status as accounting_entry_status`
-      : `,
-             NULL as accounting_entry_number,
-             NULL as accounting_entry_status`;
-    const accountingJoin = hasAccountingEntries
-      ? 'LEFT JOIN accounting_entries ae ON ae.id = h.accounting_entry_id'
-      : '';
-
-    const rows = db.prepare(`
-      SELECT h.*,
-             p.category,
-             p.stock as current_stock,
-             p.cost as current_cost,
-             p.price as current_price,
-             p.wholesale as current_wholesale,
-             u.name as user_name${accountingSelect}
-      FROM product_price_history h
-      LEFT JOIN products p ON p.id = h.product_id
-      LEFT JOIN users u ON u.id = h.user_id
-      ${accountingJoin}
-      WHERE ${f.sql}
-      ORDER BY h.created_at DESC, h.id DESC
-      LIMIT ?
-    `).all(...f.params, safeLimit);
-
-    const summary = db.prepare(`
-      SELECT COUNT(*) as count,
-             COALESCE(SUM(stock_at_change),0) as affected_units,
-             COALESCE(SUM(stock_value_delta),0) as cost_impact,
-             COALESCE(SUM(retail_value_delta),0) as retail_impact,
-             SUM(CASE WHEN cost_delta > 0 THEN 1 ELSE 0 END) as cost_increases,
-             SUM(CASE WHEN cost_delta < 0 THEN 1 ELSE 0 END) as cost_decreases,
-             SUM(CASE WHEN price_delta > 0 THEN 1 ELSE 0 END) as price_increases,
-             SUM(CASE WHEN price_delta < 0 THEN 1 ELSE 0 END) as price_decreases
-      FROM product_price_history h
-      WHERE ${f.sql}
-    `).get(...f.params);
-
-    return {
-      rows,
-      summary: {
-        count: summary?.count || 0,
-        affectedUnits: summary?.affected_units || 0,
-        costImpact: round2(summary?.cost_impact || 0),
-        retailImpact: round2(summary?.retail_impact || 0),
-        costIncreases: summary?.cost_increases || 0,
-        costDecreases: summary?.cost_decreases || 0,
-        priceIncreases: summary?.price_increases || 0,
-        priceDecreases: summary?.price_decreases || 0,
-      },
-    };
-  },
-
-  paymentsHistory({ range = 'month', dateFrom = null, dateTo = null } = {}) {
-    const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-    const safeFrom = (range === 'custom' && dateFrom && DATE_RE.test(dateFrom)) ? dateFrom : null;
-    const safeTo   = (range === 'custom' && dateTo   && DATE_RE.test(dateTo))   ? dateTo   : null;
-
-    const buildFilter = () => {
-      if (range === 'custom' && safeFrom && safeTo) {
-        return { sql: `date(p.created_at) BETWEEN ? AND ?`, params: [safeFrom, safeTo] };
-      }
-      if (range === 'today') {
-        return { sql: `date(p.created_at) = date('now','localtime')`, params: [] };
-      }
-      if (range === 'week') {
-        return { sql: `date(p.created_at) >= date('now','-6 days','localtime')`, params: [] };
-      }
-      if (range === 'all') {
-        return { sql: `1=1`, params: [] };
-      }
-      return {
-        sql: `strftime('%Y-%m',p.created_at) = strftime('%Y-%m','now','localtime')`,
-        params: [],
-      };
-    };
-
-    const f = buildFilter();
-    const baseWhere = `${f.sql}
-      AND COALESCE(p.status,'active')='active'
-      AND COALESCE(p.note,'') != 'Saldo inicial importado'`;
-
-    const rows = hydratePaymentRows(db.prepare(`
-      SELECT p.*,
-             c.name AS customer_name,
-             c.rnc  AS customer_rnc,
-             s.total AS sale_total,
-             s.created_at AS sale_created_at,
-             s.sale_date AS sale_date,
-             s.original_sale_date AS sale_original_date,
-             s.fiscal_issued_at AS sale_fiscal_issued_at,
-             s.document_number_fmt AS sale_document_number_fmt,
-             s.numero_factura     AS sale_numero_factura,
-             s.numero_factura_fmt AS sale_numero_factura_fmt,
-             s.ncf                AS sale_ncf,
-             CASE WHEN COALESCE(p.import_source,'')<>'' OR p.cajero='Importación histórica'
-                  OR p.note='Saldo inicial importado' THEN 1 ELSE 0 END AS imported
-      FROM payments p
-      LEFT JOIN customers c ON c.id = p.customer_id
-      LEFT JOIN sales s ON s.id = p.sale_id
-      WHERE ${baseWhere}
-      ORDER BY p.created_at DESC, p.id DESC
-      LIMIT 5000
-    `).all(...f.params));
-
-    const byDay = db.prepare(`
-      SELECT date(p.created_at) AS day,
-             COUNT(*) AS count,
-             COALESCE(SUM(CASE WHEN LOWER(COALESCE(p.method,'efectivo'))!='descuento' THEN p.amount ELSE 0 END),0) AS total,
-             COALESCE(SUM(CASE WHEN LOWER(COALESCE(p.method,'efectivo'))='descuento' THEN p.amount ELSE 0 END),0) AS discount_total,
-             SUM(CASE WHEN COALESCE(p.import_source,'')<>'' OR p.cajero='Importación histórica'
-                           OR p.note='Saldo inicial importado' THEN p.amount ELSE 0 END) AS imported_total,
-             SUM(CASE WHEN COALESCE(p.import_source,'')='' AND p.cajero!='Importación histórica'
-                           AND p.note!='Saldo inicial importado' THEN p.amount ELSE 0 END) AS current_total
-      FROM payments p
-      WHERE ${baseWhere}
-      GROUP BY day
-      ORDER BY day DESC
-      LIMIT 370
-    `).all(...f.params);
-
-    const byMonth = db.prepare(`
-      SELECT strftime('%Y-%m',p.created_at) AS month,
-             COUNT(*) AS count,
-             COALESCE(SUM(CASE WHEN LOWER(COALESCE(p.method,'efectivo'))!='descuento' THEN p.amount ELSE 0 END),0) AS total,
-             COALESCE(SUM(CASE WHEN LOWER(COALESCE(p.method,'efectivo'))='descuento' THEN p.amount ELSE 0 END),0) AS discount_total,
-             SUM(CASE WHEN p.cajero='Importación histórica' THEN p.amount ELSE 0 END) AS imported_total,
-             SUM(CASE WHEN p.cajero!='Importación histórica' THEN p.amount ELSE 0 END) AS current_total
-      FROM payments p
-      WHERE ${baseWhere}
-      GROUP BY month
-      ORDER BY month DESC
-      LIMIT 120
-    `).all(...f.params);
-
-    const byMethod = db.prepare(`
-      SELECT COALESCE(p.method,'efectivo') AS method,
-             COUNT(*) AS count,
-             COALESCE(SUM(p.amount),0) AS total
-      FROM payments p
-      WHERE ${baseWhere}
-      GROUP BY method
-      ORDER BY total DESC
-    `).all(...f.params);
-
-    const summary = db.prepare(`
-      SELECT COUNT(*) AS count,
-             COALESCE(SUM(CASE WHEN LOWER(COALESCE(p.method,'efectivo'))!='descuento' THEN p.amount ELSE 0 END),0) AS total,
-             COALESCE(SUM(CASE WHEN LOWER(COALESCE(p.method,'efectivo'))='descuento' THEN p.amount ELSE 0 END),0) AS discount_total,
-             SUM(CASE WHEN COALESCE(p.import_source,'')<>'' OR p.cajero='Importación histórica'
-                           OR p.note='Saldo inicial importado' THEN p.amount ELSE 0 END) AS imported_total,
-             SUM(CASE WHEN COALESCE(p.import_source,'')='' AND p.cajero!='Importación histórica'
-                           AND p.note!='Saldo inicial importado' THEN p.amount ELSE 0 END) AS current_total,
-             COUNT(DISTINCT p.customer_id) AS customers
-      FROM payments p
-      WHERE ${baseWhere}
-    `).get(...f.params);
-
-    return {
-      summary: {
-        count: summary?.count || 0,
-        total: summary?.total || 0,
-        discountTotal: summary?.discount_total || 0,
-        importedTotal: summary?.imported_total || 0,
-        currentTotal: summary?.current_total || 0,
-        customers: summary?.customers || 0,
-      },
-      byDay,
-      byMonth,
-      byMethod,
-      rows,
-    };
-  },
-
-  lowStock() {
-    return db.prepare(`
-      SELECT * FROM products WHERE active=1 AND stock <= stock_min ORDER BY stock ASC
-    `).all();
-  },
-
-  creditAlerts() {
-    const today = todayStr();
-    return db.prepare(`
-      SELECT * FROM customers
-      WHERE active=1 AND balance > 0 AND id != 1
-        AND (credit_due IS NULL OR credit_due <= date('now','+5 days','localtime'))
-      ORDER BY credit_due ASC
-    `).all();
-  },
-
-  dailyTrend({ days = 30, includeHistorical = true } = {}) {
-    return db.prepare(`
-      SELECT s.sale_date as day,
-             COUNT(DISTINCT s.id) as count,
-             SUM(s.total) as total,
-             SUM(s.tax_amt) as tax,
-             SUM(si.unit_cost * si.qty) as cost
-      FROM sales s
-      LEFT JOIN sale_items si ON s.id = si.sale_id
-      WHERE s.status='completed' AND s.type='factura'
-        AND s.sale_date >= date('now','-'||?||' days','localtime')
-        AND (? = 1 OR s.cajero != 'Importación histórica')
-      GROUP BY day
-      ORDER BY day ASC
-    `).all(days, includeHistorical ? 1 : 0);
-  },
-
-  monthlyTrend({ months = 12, includeHistorical = true } = {}) {
-    return db.prepare(`
-      SELECT strftime('%Y-%m', s.sale_date) as month,
-             COUNT(DISTINCT s.id) as count,
-             SUM(s.total) as total,
-             SUM(s.tax_amt) as tax
-      FROM sales s
-      WHERE s.status='completed' AND s.type='factura'
-        AND s.sale_date >= date('now','-'||?||' months','localtime')
-        AND (? = 1 OR s.cajero != 'Importación histórica')
-      GROUP BY month
-      ORDER BY month ASC
-    `).all(months, includeHistorical ? 1 : 0);
-  },
-};
+const reportsRepo = createReportsRepo({ getDb: () => db, buildDateFilter, hydratePaymentRows, round2, tableExists });
 
 
 // ══════════════════════════════════════════════
@@ -9500,32 +8782,7 @@ const returnsRepo = {
 // ══════════════════════════════════════════════
 // PROVEEDORES
 // ══════════════════════════════════════════════
-const suppliersRepo = {
-  getAll() {
-    return db.prepare(`SELECT * FROM suppliers WHERE status='activo' ORDER BY name`).all();
-  },
-  getById(id) {
-    return db.prepare(`SELECT * FROM suppliers WHERE id=?`).get(id);
-  },
-  create(s) {
-    const r = db.prepare(`
-      INSERT INTO suppliers(name,contact,phone,email,rnc,address,notes)
-      VALUES(?,?,?,?,?,?,?)
-    `).run(s.name, s.contact||'', s.phone||'', s.email||'',
-           s.rnc||'', s.address||'', s.notes||'');
-    return r.lastInsertRowid;
-  },
-  update(id, s) {
-    db.prepare(`
-      UPDATE suppliers SET name=?,contact=?,phone=?,email=?,rnc=?,address=?,notes=?
-      WHERE id=?
-    `).run(s.name, s.contact||'', s.phone||'', s.email||'',
-           s.rnc||'', s.address||'', s.notes||'', id);
-  },
-  delete(id) {
-    db.prepare(`UPDATE suppliers SET status='inactivo' WHERE id=?`).run(id);
-  },
-};
+const suppliersRepo = createSuppliersRepo({ getDb: () => db });
 
 // ══════════════════════════════════════════════
 // ORDENES DE COMPRA
@@ -10437,190 +9694,17 @@ const branchesRepo = {
 // ══════════════════════════════════════════════
 // REPOSITORIO: VEHÍCULOS
 // ══════════════════════════════════════════════
-const vehiclesRepo = {
-  getAll() {
-    return db.prepare(`SELECT v.*, u.name as user_name FROM vehicles v
-      LEFT JOIN users u ON v.user_id=u.id ORDER BY v.brand, v.model`).all();
-  },
-  getById(id) { return db.prepare('SELECT * FROM vehicles WHERE id=?').get(id); },
-  create(data) {
-    const r = db.prepare(`INSERT INTO vehicles(type,brand,model,year,plate,color,fuel_type,fuel_grade,km_per_gallon,odometer,notes,user_id)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-      data.type||'carro', data.brand, data.model, data.year||null,
-      data.plate||'', data.color||'', data.fuel_type||'gasolina',
-      data.fuel_grade||'premium', data.km_per_gallon||35,
-      data.odometer||0, data.notes||'', data.user_id||null);
-    return r.lastInsertRowid;
-  },
-  update(id, data) {
-    db.prepare(`UPDATE vehicles SET type=?,brand=?,model=?,year=?,plate=?,color=?,
-      fuel_type=?,fuel_grade=?,km_per_gallon=?,odometer=?,status=?,notes=?,updated_at=datetime('now') WHERE id=?`)
-      .run(data.type||'carro', data.brand, data.model, data.year||null,
-           data.plate||'', data.color||'', data.fuel_type||'gasolina',
-           data.fuel_grade||'premium', data.km_per_gallon||35,
-           data.odometer||0, data.status||'activo', data.notes||'', id);
-  },
-  delete(id) {
-    // FK ON: primero el historial de mantenimiento (sus gastos quedan como
-    // registro histórico) y desasignar envíos; luego el vehículo.
-    db.transaction(() => {
-      db.prepare('DELETE FROM vehicle_maintenance WHERE vehicle_id=?').run(id);
-      db.prepare('UPDATE deliveries SET vehicle_id=NULL WHERE vehicle_id=?').run(id);
-      db.prepare('DELETE FROM vehicles WHERE id=?').run(id);
-    })();
-  },
-
-  // Calcular costo estimado de combustible para una distancia
-  calcFuelCost(vehicleId, distanceKm, fuelPrices) {
-    const v = this.getById(vehicleId);
-    if (!v) return null;
-    // Eléctrico: no consume combustible — costo 0 (no se estima electricidad)
-    if (v.fuel_type === 'electrico' || v.fuel_grade === 'ninguno') {
-      return { gallons: 0, cost: 0, fuel_grade: v.fuel_grade,
-               km_per_gallon: v.km_per_gallon, electric: true };
-    }
-    const gallons = distanceKm / (v.km_per_gallon || 35);
-    const pricePerGallon = parseFloat(fuelPrices[v.fuel_grade] ?? fuelPrices.premium ?? 293);
-    const cost = gallons * pricePerGallon;
-    return { gallons: round2(gallons), cost: round2(cost),
-             fuel_grade: v.fuel_grade, km_per_gallon: v.km_per_gallon };
-  },
-};
+const vehiclesRepo = createVehiclesRepo({ getDb: () => db, round2 });
 
 // ══════════════════════════════════════════════
 // REPOSITORIO: MANTENIMIENTO
 // ══════════════════════════════════════════════
-const maintenanceRepo = {
-  getTypes() { return db.prepare('SELECT * FROM vehicle_maintenance_types WHERE active=1 ORDER BY name').all(); },
-  getByVehicle(vehicleId) {
-    return db.prepare(`SELECT m.*, u.name as user_name FROM vehicle_maintenance m
-      LEFT JOIN users u ON m.user_id=u.id WHERE m.vehicle_id=? ORDER BY m.date_done DESC`).all(vehicleId);
-  },
-  getPending() {
-    return db.prepare(`SELECT m.*, v.brand, v.model, v.plate FROM vehicle_maintenance m
-      JOIN vehicles v ON m.vehicle_id=v.id
-      WHERE m.next_date IS NOT NULL AND m.next_date <= date('now','+30 days')
-      ORDER BY m.next_date ASC`).all();
-  },
-  create(data) {
-    return db.prepare(`INSERT INTO vehicle_maintenance(vehicle_id,type,description,odometer_at,next_odometer,date_done,next_date,cost,workshop,notes,user_id)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(
-      data.vehicle_id, data.type, data.description||'',
-      data.odometer_at||null, data.next_odometer||null,
-      data.date_done||todayStr(), data.next_date||null,
-      data.cost||0, data.workshop||'', data.notes||'', data.user_id||null).lastInsertRowid;
-  },
-  getById(id) { return db.prepare('SELECT * FROM vehicle_maintenance WHERE id=?').get(id); },
-  setExpense(id, expenseId) {
-    db.prepare('UPDATE vehicle_maintenance SET expense_id=? WHERE id=?').run(expenseId, id);
-  },
-  delete(id) { db.prepare('DELETE FROM vehicle_maintenance WHERE id=?').run(id); },
-};
+const maintenanceRepo = createMaintenanceRepo({ getDb: () => db, todayStr });
 
 // ══════════════════════════════════════════════
 // REPOSITORIO: ENVÍOS
 // ══════════════════════════════════════════════
-const deliveriesRepo = {
-  getAll({ status, from, to } = {}) {
-    // customer_name: prioridad al nombre libre guardado en el envío (cliente no
-    // registrado); si está vacío, el nombre del cliente vinculado.
-    let q = `SELECT d.*, v.brand, v.model, v.plate, v.km_per_gallon, v.fuel_grade,
-      u.name as driver_name, COALESCE(NULLIF(d.customer_name,''), c.name) as customer_name
-      FROM deliveries d
-      LEFT JOIN vehicles v ON d.vehicle_id=v.id
-      LEFT JOIN users u ON d.driver_id=u.id
-      LEFT JOIN customers c ON d.customer_id=c.id WHERE 1=1`;
-    const p = [];
-    if (status) { q += ' AND d.status=?'; p.push(status); }
-    if (from)   { q += ' AND d.created_at>=?'; p.push(from); }
-    if (to)     { q += ' AND d.created_at<=?'; p.push(to); }
-    q += ' ORDER BY d.created_at DESC';
-    return db.prepare(q).all(...p);
-  },
-  getById(id) { return db.prepare('SELECT * FROM deliveries WHERE id=?').get(id); },
-  create(data) {
-    let contact = null;
-    if (data.customer_contact_id && data.customer_id) {
-      contact = db.prepare(`SELECT * FROM customer_contacts WHERE id=? AND customer_id=? AND active=1 AND can_receive=1`)
-        .get(data.customer_contact_id, data.customer_id);
-      if (!contact) throw new Error('El representante no pertenece a la empresa, está inactivo o no puede recibir mercancía');
-    }
-    let custBranch = null;
-    if (data.customer_branch_id && data.customer_id) {
-      custBranch = db.prepare(`SELECT * FROM customer_branches WHERE id=? AND customer_id=? AND active=1`)
-        .get(data.customer_branch_id, data.customer_id);
-      if (!custBranch) throw new Error('La sucursal no pertenece a la empresa o está inactiva');
-    }
-    return db.prepare(`INSERT INTO deliveries(
-      sale_id,customer_id,customer_name,customer_contact_id,customer_contact_name,
-      customer_contact_role,customer_contact_phone,
-      customer_branch_id,customer_branch_name,customer_branch_code,customer_branch_address,customer_branch_phone,
-      vehicle_id,driver_id,
-      origin_address,dest_address,dest_lat,dest_lng,distance_km,fuel_used,fuel_cost,
-      delivery_fee,delivery_type,carrier_name,carrier_stop,carrier_tracking,carrier_dest,
-      status,scheduled_at,notes,user_id)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-      data.sale_id||null, data.customer_id||null, String(data.customer_name||'').trim(),
-      contact?.id || null, contact?.name || '', contact?.role || '', contact?.phone || '',
-      custBranch?.id || null, custBranch?.name || '', custBranch?.code || '', custBranch?.address || '', custBranch?.phone || '',
-      data.vehicle_id||null, data.driver_id||null,
-      data.origin_address||'', data.dest_address, data.dest_lat||null, data.dest_lng||null,
-      data.distance_km||null, data.fuel_used||null, data.fuel_cost||null,
-      data.delivery_fee||0, data.delivery_type||'propio', data.carrier_name||'',
-      data.carrier_stop||'', data.carrier_tracking||'', data.carrier_dest||'',
-      data.status||'pendiente', data.scheduled_at||null,
-      data.notes||'', data.user_id||null).lastInsertRowid;
-  },
-  setExpense(id, expenseId) {
-    db.prepare('UPDATE deliveries SET expense_id=? WHERE id=?').run(expenseId, id);
-  },
-  // Edición de campos operativos (no toca estado ni gasto vinculado; los campos
-  // no enviados conservan su valor actual).
-  update(id, data = {}) {
-    const cur = this.getById(id);
-    if (!cur) throw new Error('Envío no encontrado');
-    db.prepare(`UPDATE deliveries SET dest_address=?, customer_id=?, customer_name=?,
-      delivery_fee=?, carrier_tracking=?, carrier_stop=?, notes=?, scheduled_at=?,
-      updated_at=datetime('now') WHERE id=?`).run(
-      data.dest_address !== undefined ? String(data.dest_address || '').trim() : cur.dest_address,
-      data.customer_id !== undefined ? (data.customer_id || null) : cur.customer_id,
-      data.customer_name !== undefined ? String(data.customer_name || '').trim() : (cur.customer_name || ''),
-      data.delivery_fee !== undefined ? (Number(data.delivery_fee) || 0) : cur.delivery_fee,
-      data.carrier_tracking !== undefined ? String(data.carrier_tracking || '').trim() : (cur.carrier_tracking || ''),
-      data.carrier_stop !== undefined ? String(data.carrier_stop || '').trim() : (cur.carrier_stop || ''),
-      data.notes !== undefined ? String(data.notes || '') : (cur.notes || ''),
-      data.scheduled_at !== undefined ? (data.scheduled_at || null) : cur.scheduled_at,
-      id);
-    return this.getById(id);
-  },
-  updateStatus(id, status, userId) {
-    const current = this.getById(id);
-    if (!current) throw new Error('Envío no encontrado');
-    const transitions = {
-      pendiente: ['en_camino', 'cancelado'],
-      en_camino: ['entregado', 'cancelado'],
-      entregado: ['cancelado'],
-      cancelado: [],
-    };
-    if (!transitions[current.status]?.includes(status)) {
-      const from = ({ pendiente: 'Pendiente', en_camino: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado' })[current.status] || current.status;
-      const to = ({ pendiente: 'Pendiente', en_camino: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado' })[status] || status;
-      throw new Error(`No se puede cambiar un envío de ${from} a ${to}`);
-    }
-    db.prepare(`UPDATE deliveries SET status=?,
-      delivered_at=${status === 'entregado' ? "datetime('now')" : 'NULL'},
-      updated_at=datetime('now') WHERE id=?`).run(status, id);
-    return this.getById(id);
-  },
-  getSummary() {
-    return {
-      pendiente:   db.prepare("SELECT COUNT(*) as c FROM deliveries WHERE status='pendiente'").get().c,
-      en_camino:   db.prepare("SELECT COUNT(*) as c FROM deliveries WHERE status='en_camino'").get().c,
-      entregado:   db.prepare("SELECT COUNT(*) as c FROM deliveries WHERE status='entregado'").get().c,
-      fuel_cost:   db.prepare("SELECT COALESCE(SUM(fuel_cost),0) as c FROM deliveries WHERE status='entregado'").get().c,
-    };
-  },
-};
+const deliveriesRepo = createDeliveriesRepo({ getDb: () => db });
 
 // ══════════════════════════════════════════════
 // REPOSITORIO: NCF AVANZADO
@@ -11441,144 +10525,7 @@ const financialAccountsRepo = {
 // Coteja las líneas de un extracto bancario importado contra los movimientos
 // registrados en la cuenta. El monto de un movimiento se guarda positivo; el
 // signo lo da el `type`. El extracto trae monto con signo (+ ingreso, − egreso).
-const bankReconRepo = {
-  _sign(type) {
-    if (['deposito','transferencia_in','venta','abono_recibido','apertura'].includes(type)) return 1;
-    if (['retiro','transferencia_out','gasto','pago_proveedor'].includes(type)) return -1;
-    return 1; // ajuste u otros: asumir ingreso (caso raro)
-  },
-  signedAmount(m) { return this._sign(m.type) * Math.abs(m.amount || 0); },
-  _daysBetween(a, b) {
-    const da = new Date(a), db2 = new Date(b);
-    if (isNaN(da) || isNaN(db2)) return 9999;
-    return Math.round((da - db2) / 86400000);
-  },
-
-  // Importa líneas del extracto. Dedup por (cuenta, bank_ref+monto) o, sin ref,
-  // por (cuenta, fecha+monto+descripción) → re-importar el mismo archivo no duplica.
-  importStatement({ accountId, lines, batch }) {
-    return db.transaction(() => {
-      const acc = db.prepare('SELECT id FROM financial_accounts WHERE id=?').get(accountId);
-      if (!acc) throw new Error('Cuenta no encontrada');
-      const b = batch || ('IMP-' + Date.now());
-      const ins = db.prepare(`INSERT INTO bank_statement_lines
-        (financial_account_id,date,description,amount,bank_ref,import_batch) VALUES(?,?,?,?,?,?)`);
-      let inserted = 0, skipped = 0;
-      for (const l of (lines || [])) {
-        const date   = String(l.date || '').slice(0, 10);
-        const amount = Math.round((parseFloat(l.amount) || 0) * 100) / 100;
-        const desc   = String(l.description || '').trim();
-        const ref    = String(l.bank_ref || '').trim();
-        if (!amount) { skipped++; continue; }
-        const dup = ref
-          ? db.prepare("SELECT id FROM bank_statement_lines WHERE financial_account_id=? AND bank_ref=? AND ABS(amount-?)<0.01").get(accountId, ref, amount)
-          : db.prepare("SELECT id FROM bank_statement_lines WHERE financial_account_id=? AND date=? AND ABS(amount-?)<0.01 AND description=?").get(accountId, date, amount, desc);
-        if (dup) { skipped++; continue; }
-        ins.run(accountId, date, desc, amount, ref, b);
-        inserted++;
-      }
-      return { inserted, skipped, batch: b };
-    })();
-  },
-
-  // Auto-conciliación: monto con signo exacto y fecha dentro de ±windowDays.
-  autoMatch({ accountId, windowDays = 4 } = {}) {
-    return db.transaction(() => {
-      const lines = db.prepare("SELECT * FROM bank_statement_lines WHERE financial_account_id=? AND status='pendiente' ORDER BY date ASC, id ASC").all(accountId);
-      const movs  = db.prepare("SELECT * FROM financial_movements WHERE financial_account_id=? AND status='activo' AND COALESCE(reconciled,0)=0").all(accountId);
-      const used = new Set();
-      let matched = 0;
-      for (const line of lines) {
-        const cand = movs.find(m => !used.has(m.id)
-          && Math.abs(this.signedAmount(m) - line.amount) < 0.01
-          && Math.abs(this._daysBetween(String(m.created_at).slice(0, 10), line.date)) <= windowDays);
-        if (cand) {
-          used.add(cand.id);
-          db.prepare("UPDATE bank_statement_lines SET status='conciliado',matched_movement_id=?,match_type='auto' WHERE id=?").run(cand.id, line.id);
-          db.prepare("UPDATE financial_movements SET reconciled=1,reconciled_at=datetime('now') WHERE id=?").run(cand.id);
-          matched++;
-        }
-      }
-      return { matched, remaining: lines.length - matched };
-    })();
-  },
-
-  manualMatch(lineId, movementId) {
-    return db.transaction(() => {
-      const line = db.prepare("SELECT * FROM bank_statement_lines WHERE id=?").get(lineId);
-      const mov  = db.prepare("SELECT * FROM financial_movements WHERE id=?").get(movementId);
-      if (!line || !mov) throw new Error('Línea o movimiento no encontrado');
-      if (mov.financial_account_id !== line.financial_account_id) throw new Error('El movimiento es de otra cuenta');
-      if (mov.status !== 'activo') throw new Error('El movimiento está anulado');
-      if (line.matched_movement_id && line.matched_movement_id !== movementId) throw new Error('La línea ya está conciliada');
-      db.prepare("UPDATE bank_statement_lines SET status='conciliado',matched_movement_id=?,match_type='manual' WHERE id=?").run(movementId, lineId);
-      db.prepare("UPDATE financial_movements SET reconciled=1,reconciled_at=datetime('now') WHERE id=?").run(movementId);
-      return { ok: true };
-    })();
-  },
-
-  unmatch(lineId) {
-    return db.transaction(() => {
-      const line = db.prepare("SELECT * FROM bank_statement_lines WHERE id=?").get(lineId);
-      if (!line) throw new Error('Línea no encontrada');
-      if (line.matched_movement_id) db.prepare("UPDATE financial_movements SET reconciled=0,reconciled_at=NULL WHERE id=?").run(line.matched_movement_id);
-      db.prepare("UPDATE bank_statement_lines SET status='pendiente',matched_movement_id=NULL,match_type='' WHERE id=?").run(lineId);
-      return { ok: true };
-    })();
-  },
-
-  ignoreLine(lineId, ignore = true) {
-    const line = db.prepare("SELECT * FROM bank_statement_lines WHERE id=?").get(lineId);
-    if (!line) throw new Error('Línea no encontrada');
-    if (ignore && line.matched_movement_id) throw new Error('Desvincula primero la línea conciliada');
-    db.prepare("UPDATE bank_statement_lines SET status=? WHERE id=?").run(ignore ? 'ignorado' : 'pendiente', lineId);
-    return { ok: true };
-  },
-
-  // Borra las líneas importadas de un lote (desvincula sus conciliaciones).
-  clearBatch(accountId, batch) {
-    return db.transaction(() => {
-      const lines = db.prepare("SELECT * FROM bank_statement_lines WHERE financial_account_id=? AND import_batch=?").all(accountId, batch);
-      for (const l of lines) {
-        if (l.matched_movement_id) db.prepare("UPDATE financial_movements SET reconciled=0,reconciled_at=NULL WHERE id=?").run(l.matched_movement_id);
-      }
-      const r = db.prepare("DELETE FROM bank_statement_lines WHERE financial_account_id=? AND import_batch=?").run(accountId, batch);
-      return { deleted: r.changes };
-    })();
-  },
-
-  getReconciliation(accountId) {
-    const acc = db.prepare("SELECT * FROM financial_accounts WHERE id=?").get(accountId);
-    const stmtLines = db.prepare(`
-      SELECT b.*, m.description as mov_desc, m.created_at as mov_date, m.type as mov_type, m.amount as mov_amount
-      FROM bank_statement_lines b
-      LEFT JOIN financial_movements m ON b.matched_movement_id=m.id
-      WHERE b.financial_account_id=? ORDER BY b.date DESC, b.id DESC`).all(accountId);
-    const unmatchedMovs = db.prepare(`
-      SELECT * FROM financial_movements
-      WHERE financial_account_id=? AND status='activo' AND COALESCE(reconciled,0)=0
-      ORDER BY created_at DESC, id DESC`).all(accountId);
-
-    const r2 = (n) => Math.round((n || 0) * 100) / 100;
-    const active = stmtLines.filter(l => l.status !== 'ignorado');
-    return {
-      account: acc,
-      statementLines: stmtLines.map(l => ({ ...l, movSigned: l.mov_type ? this.signedAmount({ type: l.mov_type, amount: l.mov_amount }) : null })),
-      unmatchedMovements: unmatchedMovs.map(m => ({ ...m, signed: this.signedAmount(m) })),
-      batches: [...new Set(stmtLines.map(l => l.import_batch))].filter(Boolean),
-      summary: {
-        totalLines:  stmtLines.length,
-        conciliado:  stmtLines.filter(l => l.status === 'conciliado').length,
-        pendientes:  stmtLines.filter(l => l.status === 'pendiente').length,
-        ignorado:    stmtLines.filter(l => l.status === 'ignorado').length,
-        unmatchedMovements: unmatchedMovs.length,
-        statementBalance:   r2(active.reduce((s, l) => s + l.amount, 0)),
-        bookBalance:        r2(acc?.current_balance || 0),
-        unmatchedMovDelta:  r2(unmatchedMovs.reduce((s, m) => s + this.signedAmount(m), 0)),
-      },
-    };
-  },
-};
+const bankReconRepo = createBankReconRepo({ getDb: () => db });
 
 // ══════════════════════════════════════════════
 // REPOSITORIO: CONTABILIDAD
@@ -11681,7 +10628,7 @@ const accountingRepo = {
     return db.transaction(() => {
       if (!String(concept || '').trim()) throw new Error('El concepto del asiento es obligatorio');
       if (!lines || lines.length < 2) throw new Error('El asiento debe tener al menos 2 líneas');
-      const entryDate = date || new Date().toISOString().split('T')[0];
+      const entryDate = date || todayStr();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(entryDate).slice(0, 10))) {
         throw new Error('La fecha del asiento debe tener formato YYYY-MM-DD');
       }
@@ -12073,7 +11020,7 @@ const accountingRepo = {
       if (lines.length < 2) return null;
 
       return this.createEntry({
-        date:          sale.sale_date || (sale.created_at || new Date().toISOString()).split('T')[0],
+        date:          sale.sale_date || (sale.created_at || todayStr()).split('T')[0],
         concept:       `Factura ${invNo} — ${sale.customer_name || 'Consumidor Final'}`,
         reference:     `V-${saleId}`,
         source_module: 'venta',
@@ -12167,7 +11114,7 @@ const accountingRepo = {
       ];
 
       return this.createEntry({
-        date:          expense.issue_date || new Date().toISOString().split('T')[0],
+        date:          expense.issue_date || todayStr(),
         concept:       `Gasto: ${expense.description}`,
         reference:     `G-${expenseId}`,
         source_module: 'gasto',
@@ -12234,7 +11181,7 @@ const accountingRepo = {
       ];
 
       return this.createEntry({
-        date:          (payment.created_at || new Date().toISOString()).split('T')[0],
+        date:          (payment.created_at || todayStr()).split('T')[0],
         concept:       `Abono de cliente — ${payment.cajero || ''}`,
         reference:     `AB-${paymentId}`,
         source_module: 'abono',
@@ -12341,7 +11288,7 @@ const accountingRepo = {
         });
       }
       return this.createEntry({
-        date: String(resolution.created_at || new Date().toISOString()).slice(0, 10),
+        date: String(resolution.created_at || todayStr()).slice(0, 10),
         concept: `Destino de abonos al anular factura #${resolution.sale_id}`,
         reference: `ANU-AB-${resolution.id}`,
         source_module: 'anulacion_abono_factura',
@@ -12376,7 +11323,7 @@ const accountingRepo = {
       if (!arAccId || !advances?.id) return null;
       const amount = round2(application.ledger_amount);
       return this.createEntry({
-        date: String(application.created_at || new Date().toISOString()).slice(0, 10),
+        date: String(application.created_at || todayStr()).slice(0, 10),
         concept: `Dinero a favor aplicado a la factura #${application.target_sale_id}`,
         reference: `FAV-AP-${application.id}`,
         source_module: 'aplicacion_dinero_favor',
@@ -12498,7 +11445,7 @@ const accountingRepo = {
       if (lines.length < 2) return null;
 
       return this.createEntry({
-        date:          ret.sale_date || (ret.created_at || new Date().toISOString()).split('T')[0],
+        date:          ret.sale_date || (ret.created_at || todayStr()).split('T')[0],
         concept:       `Devolución factura ${ref} — ${ret.customer_name||'Consumidor Final'}`,
         reference:     `DV-${returnSaleId}`,
         source_module: 'devolucion',
@@ -12568,7 +11515,7 @@ const accountingRepo = {
       if (lines.length < 2) return null;
 
       return this.createEntry({
-        date:          expense.issue_date || new Date().toISOString().split('T')[0],
+        date:          expense.issue_date || todayStr(),
         concept:       `Gasto (devengo): ${expense.description}`,
         reference:     `GD-${expenseId}`,
         source_module: 'gasto_dev',
@@ -12602,7 +11549,7 @@ const accountingRepo = {
         { account_id: cashAccId, debit: 0,          credit: pay.amount, description: `Pago gasto #${pay.expense_id}` },
       ];
       return this.createEntry({
-        date:          (pay.created_at || new Date().toISOString()).split('T')[0],
+        date:          (pay.created_at || todayStr()).split('T')[0],
         concept:       `Pago de gasto #${pay.expense_id}`,
         reference:     ref,
         source_module: 'gasto_pago',
@@ -12640,7 +11587,7 @@ const accountingRepo = {
       if (lines.length < 2) return null;
 
       return this.createEntry({
-        date:          new Date().toISOString().split('T')[0],
+        date:          todayStr(),
         concept:       `Compra OC #${poId} — ${po.supplier_name || 'Proveedor'}`,
         reference:     ref,
         source_module: 'compra',
@@ -12731,7 +11678,7 @@ const accountingRepo = {
             { account_id: invAccId,  debit: 0,         credit: absAmount, description: `Revalorización inventario ${product}` },
           ];
 
-      const date = String(hist.created_at || new Date().toISOString()).split(' ')[0].split('T')[0];
+      const date = String(hist.created_at || todayStr()).split(' ')[0].split('T')[0];
       const entry = this.createEntry({
         date,
         concept:       `Ajuste valor inventario #${historyId} - ${product}`,
@@ -12854,7 +11801,7 @@ const accountingRepo = {
         }
         if (lines.length < 2) throw new Error('No fue posible construir una apertura balanceada');
         entry = this.createEntry({
-          date: date || new Date().toISOString().slice(0, 10),
+          date: date || todayStr(),
           concept: 'Inicialización de saldos auxiliares',
           reference: 'APERTURA-AUXILIARES',
           source_module: 'apertura',
@@ -12911,8 +11858,8 @@ const accountingRepo = {
 
   getFiscalWorkpaper({ from, to } = {}) {
     const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
-    const periodFrom = validDate(from) ? from : `${new Date().toISOString().slice(0,7)}-01`;
-    const periodTo = validDate(to) ? to : new Date().toISOString().slice(0,10);
+    const periodFrom = validDate(from) ? from : `${todayStr().slice(0,7)}-01`;
+    const periodTo = validDate(to) ? to : todayStr();
     const salesBook = db.prepare(`SELECT s.id,date(s.created_at) document_date,s.customer_name,s.customer_rnc,
       s.subtotal,s.discount_amt,s.tax_amt,s.total,s.source_balance,s.payment_method,n.ncf,n.type ncf_type,n.issued_at,
       COALESCE((SELECT SUM(CASE WHEN LOWER(cm.method)='efectivo' THEN cm.amount ELSE 0 END) FROM cash_movements cm WHERE cm.type='venta' AND cm.reference_id=s.id),0) cash_amount,
@@ -12970,9 +11917,9 @@ const accountingRepo = {
 
   // ── Dashboard contable ────────────────────
   getDashboardStats({ from, to } = {}) {
-    const curMonth = new Date().toISOString().slice(0,7);
+    const curMonth = todayStr().slice(0,7);
     const f = from || (curMonth + '-01');
-    const t = to   || new Date().toISOString().split('T')[0];
+    const t = to   || todayStr();
 
     // Las cards del período cuentan SOLO asientos activos:
     //   · sin 'anulado' y sin reversos — un asiento anulado y su reverso se
@@ -13030,664 +11977,16 @@ const accountingRepo = {
 // ══════════════════════════════════════════════
 // REPOSITORIO: ACTIVOS FIJOS + DEPRECIACIÓN (Fase 7)
 // ══════════════════════════════════════════════
-// Depreciación en línea recta: (costo − valor residual) / vida útil (meses).
-// La corrida mensual postea Déb Depreciación (6119) · Créd Dep. Acumulada (1203),
-// idempotente por (activo, período). Respeta el bloqueo de período contable.
-const fixedAssetsRepo = {
-  _acctId(code) { return db.prepare("SELECT id FROM accounting_accounts WHERE code=?").get(code)?.id; },
-  _lastDayOfMonth(period) {
-    const [y, m] = String(period).split('-').map(Number);
-    return `${period}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
-  },
-  monthlyAmount(a) {
-    const base = (a.cost || 0) - (a.salvage_value || 0);
-    const life = a.useful_life_months || 0;
-    if (base <= 0 || life <= 0) return 0;
-    return round2(base / life);
-  },
-  remaining(a) { return round2(((a.cost || 0) - (a.salvage_value || 0)) - (a.accumulated || 0)); },
-  bookValue(a) { return round2((a.cost || 0) - (a.accumulated || 0)); },
-
-  getAll({ status } = {}) {
-    let q = "SELECT * FROM fixed_assets";
-    const p = [];
-    if (status) { q += " WHERE status=?"; p.push(status); }
-    q += " ORDER BY acquisition_date DESC, id DESC";
-    return db.prepare(q).all(...p).map(a => ({
-      ...a,
-      monthly: this.monthlyAmount(a),
-      remaining: this.remaining(a),
-      book_value: this.bookValue(a),
-    }));
-  },
-  getById(id) {
-    const a = db.prepare("SELECT * FROM fixed_assets WHERE id=?").get(id);
-    if (!a) return null;
-    a.monthly = this.monthlyAmount(a);
-    a.remaining = this.remaining(a);
-    a.book_value = this.bookValue(a);
-    a.schedule = db.prepare("SELECT * FROM depreciation_entries WHERE fixed_asset_id=? ORDER BY period ASC").all(id);
-    return a;
-  },
-  create(d) {
-    const r = db.prepare(`INSERT INTO fixed_assets
-      (name,category,acquisition_date,cost,salvage_value,useful_life_months,method,
-       asset_code,depreciation_code,accumulated_code,expense_id,notes)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-      d.name, d.category || '', d.acquisition_date || todayStr(),
-      d.cost || 0, d.salvage_value || 0, d.useful_life_months || 60, d.method || 'linea_recta',
-      d.asset_code || '1201', d.depreciation_code || '6119', d.accumulated_code || '1203',
-      d.expense_id || null, d.notes || '');
-    return { id: r.lastInsertRowid };
-  },
-  update(id, d) {
-    const a = db.prepare("SELECT * FROM fixed_assets WHERE id=?").get(id);
-    if (!a) throw new Error('Activo no encontrado');
-    db.prepare(`UPDATE fixed_assets SET name=?,category=?,acquisition_date=?,cost=?,salvage_value=?,
-      useful_life_months=?,depreciation_code=?,accumulated_code=?,notes=?,updated_at=datetime('now') WHERE id=?`).run(
-      d.name ?? a.name, d.category ?? a.category, d.acquisition_date ?? a.acquisition_date,
-      d.cost ?? a.cost, d.salvage_value ?? a.salvage_value, d.useful_life_months ?? a.useful_life_months,
-      d.depreciation_code ?? a.depreciation_code, d.accumulated_code ?? a.accumulated_code,
-      d.notes ?? a.notes, id);
-    return { ok: true };
-  },
-
-  // Corrida de depreciación de un período 'YYYY-MM' para todos los activos elegibles.
-  runDepreciation({ period, userId } = {}) {
-    if (!/^\d{4}-\d{2}$/.test(period || '')) throw new Error('Período inválido (use YYYY-MM)');
-    const endDate = this._lastDayOfMonth(period);
-    const assets = db.prepare("SELECT * FROM fixed_assets WHERE status='activo' AND acquisition_date<=?").all(endDate);
-    let posted = 0, skipped = 0, failed = 0, total = 0;
-    for (const a of assets) {
-      try {
-        // Idempotencia por (activo, período).
-        if (db.prepare("SELECT id FROM depreciation_entries WHERE fixed_asset_id=? AND period=?").get(a.id, period)) { skipped++; continue; }
-        const amount = Math.min(this.monthlyAmount(a), this.remaining(a));
-        if (amount <= 0) { skipped++; continue; }
-        const depId = this._acctId(a.depreciation_code || '6119');
-        const accId = this._acctId(a.accumulated_code || '1203');
-        if (!depId || !accId) { failed++; continue; }
-        const entry = accountingRepo.createEntry({
-          date: endDate,
-          concept: `Depreciación ${period} — ${a.name}`,
-          reference: `DEP-${a.id}-${period}`,
-          source_module: 'depreciacion',
-          source_id: a.id,
-          lines: [
-            { account_id: depId, debit: amount, credit: 0, description: `Depreciación ${a.name}` },
-            { account_id: accId, debit: 0, credit: amount, description: `Dep. acumulada ${a.name}` },
-          ],
-          userId, status: 'confirmado',
-        });
-        db.prepare("INSERT INTO depreciation_entries(fixed_asset_id,period,amount,accounting_entry_id) VALUES(?,?,?,?)")
-          .run(a.id, period, amount, entry?.entryId || null);
-        const newAcc = round2((a.accumulated || 0) + amount);
-        const fully = newAcc >= ((a.cost || 0) - (a.salvage_value || 0)) - 0.01;
-        db.prepare("UPDATE fixed_assets SET accumulated=?,status=?,updated_at=datetime('now') WHERE id=?")
-          .run(newAcc, fully ? 'depreciado' : 'activo', a.id);
-        posted++; total = round2(total + amount);
-      } catch (e) { failed++; console.error('[activos] depreciación', a.id, e.message); }
-    }
-    audit(userId, '', 'depreciacion_corrida', 'fixed_assets', null, `${period}: ${posted} posteados, RD$${total}`);
-    return { posted, skipped, failed, total };
-  },
-
-  // Baja del activo: retira costo y depreciación acumulada; el valor en libros
-  // restante va a pérdida (6120). Marca el activo como dado_de_baja.
-  dispose({ id, reason, userId } = {}) {
-    const a = db.prepare("SELECT * FROM fixed_assets WHERE id=?").get(id);
-    if (!a) throw new Error('Activo no encontrado');
-    if (a.status === 'dado_de_baja') throw new Error('El activo ya fue dado de baja');
-    const assetId = this._acctId(a.asset_code || '1201');
-    const accId = this._acctId(a.accumulated_code || '1203');
-    const lossId = this._acctId('6120');
-    const book = this.bookValue(a);
-    const lines = [];
-    if (accId && a.accumulated > 0) lines.push({ account_id: accId, debit: round2(a.accumulated), credit: 0, description: `Retiro dep. acum. ${a.name}` });
-    if (lossId && book > 0)         lines.push({ account_id: lossId, debit: book, credit: 0, description: `Pérdida en baja ${a.name}` });
-    if (assetId && a.cost > 0)      lines.push({ account_id: assetId, debit: 0, credit: round2(a.cost), description: `Baja activo ${a.name}` });
-    if (lines.length >= 2) {
-      try {
-        accountingRepo.createEntry({
-          date: todayStr(), concept: `Baja de activo — ${a.name}`, reference: `BAJA-${a.id}`,
-          source_module: 'baja_activo', source_id: a.id, lines, userId, status: 'confirmado',
-        });
-      } catch (e) { console.error('[activos] baja asiento', e.message); }
-    }
-    db.prepare("UPDATE fixed_assets SET status='dado_de_baja',disposed_at=datetime('now'),dispose_reason=?,updated_at=datetime('now') WHERE id=?")
-      .run(reason || '', id);
-    audit(userId, '', 'activo_baja', 'fixed_assets', id, reason || '');
-    return { ok: true };
-  },
-
-  summary() {
-    const rows = db.prepare("SELECT * FROM fixed_assets").all();
-    const active = rows.filter(a => a.status !== 'dado_de_baja');
-    const r2 = (n) => Math.round((n || 0) * 100) / 100;
-    return {
-      count: active.length,
-      totalCost:   r2(active.reduce((s, a) => s + (a.cost || 0), 0)),
-      totalAccum:  r2(active.reduce((s, a) => s + (a.accumulated || 0), 0)),
-      totalBook:   r2(active.reduce((s, a) => s + this.bookValue(a), 0)),
-    };
-  },
-};
+const fixedAssetsRepo = createFixedAssetsRepo({ getDb: () => db, audit, accountingRepo });
 
 // ══════════════════════════════════════════════
-// REPOSITORIO: CONDUCE / NOTA DE ENTREGA
-// ──────────────────────────────────────────────
-// Documento de entrega/despacho. NO fiscal: sin NCF, sin ITBIS, sin CxC, y NO
-// mueve inventario por sí mismo (el stock sale en la factura, como en todo el
-// sistema). Toda mutación valida el estado; permisos y auditoría se aplican en
-// los handlers (main.js). Arquitectura single-almacén: inventario global.
-// ══════════════════════════════════════════════
-const conduceRepo = {
-  _syncSequence() {
-    const existingMax = db.prepare('SELECT number FROM delivery_notes ORDER BY id').all()
-      .reduce((max, row) => {
-        const n = parseInt(String(row.number || '').replace(/[^\d]/g, ''), 10);
-        return Number.isFinite(n) ? Math.max(max, n) : max;
-      }, 0);
-    db.prepare(`
-      UPDATE document_sequences
-      SET current=MAX(current,?),updated_at=datetime('now','localtime')
-      WHERE kind='conduce'
-    `).run(existingMax);
-  },
+const conduceRepo = createConduceRepo({
+  getDb: () => db,
+  tableExists,
+  issueDocumentNumber: _issueDocumentNumber,
+  salesRepo,
+});
 
-  // Vista previa del próximo correlativo; no consume el número hasta guardar.
-  generateNumber() {
-    this._syncSequence();
-    const seq = db.prepare("SELECT * FROM document_sequences WHERE kind='conduce'").get();
-    return `${seq.prefix}-${String(Number(seq.current || 0) + 1).padStart(Number(seq.pad_length) || 6, '0')}`;
-  },
-
-  // Transiciones de estado permitidas (documentales — el conduce no mueve stock).
-  _transitions: {
-    borrador:   ['preparado', 'despachado', 'anulado'],
-    preparado:  ['despachado', 'borrador', 'anulado'],
-    despachado: ['entregado', 'parcial', 'devuelto', 'anulado'],
-    parcial:    ['entregado', 'devuelto', 'facturado'],
-    entregado:  ['facturado', 'devuelto'],
-    facturado:  ['devuelto'],
-    anulado:    [],
-    devuelto:   [],
-  },
-  canTransition(from, to) {
-    if (from === to) return true;
-    return (this._transitions[from] || []).includes(to);
-  },
-
-  _insertItems(noteId, items) {
-    const ins = db.prepare(`
-      INSERT INTO delivery_note_items
-        (delivery_note_id, product_id, sku, description, unit,
-         requested_qty, delivered_qty, pending_qty, lot_number, serial_number, notes)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?)
-    `);
-    for (const it of (items || [])) {
-      const req = Number(it.requested_qty ?? it.qty ?? 0) || 0;
-      const del = Number(it.delivered_qty ?? 0) || 0;
-      ins.run(
-        noteId, it.product_id || null, it.sku || it.product_code || '',
-        it.description || it.product_name || it.name || '', it.unit || 'und',
-        req, del, Math.max(0, req - del),
-        it.lot_number || '', it.serial_number || '', it.notes || ''
-      );
-    }
-  },
-
-  _insertCharges(noteId, charges) {
-    if (!tableExists('delivery_note_charges')) return;
-    const ins = db.prepare(`
-      INSERT INTO delivery_note_charges
-        (delivery_note_id,description,amount,invoice_id)
-      VALUES(?,?,?,?)
-    `);
-    (Array.isArray(charges) ? charges : []).map(row => ({
-      description: String(row?.description || '').replace(/\s+/g, ' ').trim().slice(0, 120),
-      amount: round2(Number(row?.amount) || 0),
-      invoice_id: Number(row?.invoice_id) || null,
-    })).filter(row => row.description && row.amount > 0 && row.amount <= 9999999)
-      .slice(0, 20)
-      .forEach(row => ins.run(noteId, row.description, row.amount, row.invoice_id));
-  },
-
-  create({ header = {}, items = [], charges = [], userId = null, trustedSnapshot = false }) {
-    const tx = db.transaction(() => {
-      this._syncSequence();
-      const pendingKey = `pending:${Date.now()}:${Math.random().toString(36).slice(2)}`;
-      const issued = _issueDocumentNumber('conduce', 'delivery_note_pending', pendingKey);
-      const number = issued.formatted_number;
-      let account = null;
-      if (header.customer_id && !(trustedSnapshot && header.preserve_contact_snapshot)) {
-        account = db.prepare('SELECT * FROM customers WHERE id=? AND active=1').get(header.customer_id);
-        if (!account) throw new Error('Cliente no encontrado o inactivo');
-      }
-      let contact = null;
-      if (header.customer_contact_id && header.customer_id) {
-        const stored = db.prepare('SELECT * FROM customer_contacts WHERE id=? AND customer_id=?')
-          .get(header.customer_contact_id, header.customer_id);
-        if (!stored) throw new Error('El representante no pertenece al cliente seleccionado');
-        if (trustedSnapshot && header.preserve_contact_snapshot) {
-          contact = {
-            ...stored, name: header.customer_contact_name || stored.name,
-            document: header.customer_contact_document || stored.document,
-            role: header.customer_contact_role || stored.role,
-            phone: header.customer_contact_phone || stored.phone,
-            email: header.customer_contact_email || stored.email,
-          };
-        } else {
-          const contactAccount = db.prepare('SELECT customer_type FROM customers WHERE id=?').get(header.customer_id);
-          if (contactAccount?.customer_type !== 'company') throw new Error('Solo una empresa puede usar representantes');
-          if (stored.active !== 1) throw new Error('El representante seleccionado está inactivo');
-          if (stored.can_order !== 1) throw new Error('El representante no está autorizado para solicitar compras');
-          contact = stored;
-        }
-      }
-      // Sucursal de entrega del cliente (distinta de branch_id, que es la
-      // sucursal del propio negocio).
-      let custBranch = null;
-      if (header.customer_branch_id && header.customer_id) {
-        const storedB = db.prepare('SELECT * FROM customer_branches WHERE id=? AND customer_id=?')
-          .get(header.customer_branch_id, header.customer_id);
-        if (!storedB) throw new Error('La sucursal no pertenece al cliente seleccionado');
-        if (trustedSnapshot && header.preserve_branch_snapshot) {
-          custBranch = { ...storedB, name: header.customer_branch_name || storedB.name,
-            code: header.customer_branch_code || storedB.code,
-            address: header.customer_branch_address || storedB.address,
-            phone: header.customer_branch_phone || storedB.phone };
-        } else {
-          if (storedB.active !== 1) throw new Error('La sucursal seleccionada está inactiva');
-          custBranch = storedB;
-        }
-      }
-      const r = db.prepare(`
-        INSERT INTO delivery_notes
-          (number, customer_id, customer_name, customer_rnc,
-           customer_contact_id,customer_contact_name,customer_contact_document,
-           customer_contact_role,customer_contact_phone,customer_contact_email,
-           customer_branch_id,customer_branch_name,customer_branch_code,customer_branch_address,customer_branch_phone,branch_id,
-           source_type, source_id, status, issue_date, delivery_address,
-           driver_name, vehicle_plate, notes, invoice_id, created_by)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-      `).run(
-        number, header.customer_id || null, account?.name || header.customer_name || 'Consumidor Final',
-        account?.rnc || header.customer_rnc || '', contact?.id || null, contact?.name || '', contact?.document || '',
-        contact?.role || '', contact?.phone || '', contact?.email || '',
-        custBranch?.id || null, custBranch?.name || '', custBranch?.code || '', custBranch?.address || '', custBranch?.phone || '',
-        header.branch_id || null,
-        header.source_type || 'manual', header.source_id || null,
-        header.status || 'borrador', header.issue_date || todayStr(),
-        header.delivery_address || '', header.driver_name || '',
-        header.vehicle_plate || '', header.notes || '', header.invoice_id || null, userId
-      );
-      const id = r.lastInsertRowid;
-      db.prepare(`
-        UPDATE document_issues
-        SET source_type='delivery_note',source_id=?
-        WHERE kind='conduce' AND source_type='delivery_note_pending' AND source_id=?
-      `).run(String(id), pendingKey);
-      this._insertItems(id, items);
-      this._insertCharges(id, charges);
-      return id;
-    });
-    return tx();
-  },
-
-  getAll(filters = {}) {
-    const where = ["dn.status!='anulado'"], params = [];
-    if (filters.status)      { where.push('dn.status = ?');      params.push(filters.status); }
-    if (filters.customer_id) { where.push('dn.customer_id = ?'); params.push(filters.customer_id); }
-    if (filters.source_type) { where.push('dn.source_type = ?'); params.push(filters.source_type); }
-    if (filters.from)        { where.push('dn.issue_date >= ?'); params.push(filters.from); }
-    if (filters.to)          { where.push('dn.issue_date <= ?'); params.push(filters.to); }
-    const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
-    return db.prepare(`
-      SELECT dn.*, u.name AS created_by_name,
-             (SELECT COUNT(*) FROM delivery_note_items di WHERE di.delivery_note_id = dn.id) AS item_count
-      FROM delivery_notes dn
-      LEFT JOIN users u ON dn.created_by = u.id
-      ${w}
-      ORDER BY dn.issue_date DESC, dn.id DESC
-      LIMIT ${Number(filters.limit) || 500}
-    `).all(...params);
-  },
-
-  getById(id) {
-    const dn = db.prepare('SELECT * FROM delivery_notes WHERE id=?').get(id);
-    if (!dn) return null;
-    dn.items         = db.prepare('SELECT * FROM delivery_note_items WHERE delivery_note_id=? ORDER BY id').all(id);
-    dn.invoice_links = db.prepare('SELECT * FROM delivery_note_invoice_links WHERE delivery_note_id=? ORDER BY id').all(id);
-    dn.charges       = tableExists('delivery_note_charges')
-      ? db.prepare('SELECT * FROM delivery_note_charges WHERE delivery_note_id=? ORDER BY id').all(id)
-      : [];
-    return dn;
-  },
-
-  update(id, { header = {}, items = null, charges = null }) {
-    const dn = db.prepare('SELECT * FROM delivery_notes WHERE id=?').get(id);
-    if (!dn) throw new Error('Conduce no encontrado');
-    // Antes de despachar el conduce es solo un plan de entrega. Después refleja
-    // mercancía que salió y se corrige anulándolo y creando otro.
-    if (!['borrador', 'preparado'].includes(dn.status)) {
-      throw new Error('Solo se puede modificar un conduce en BORRADOR o PREPARADO');
-    }
-    const tx = db.transaction(() => {
-      let account = null;
-      let contact = null;
-      if (header.customer_id) {
-        account = db.prepare('SELECT * FROM customers WHERE id=? AND active=1').get(header.customer_id);
-        if (!account) throw new Error('Cliente no encontrado o inactivo');
-      }
-      if (header.customer_contact_id) {
-        if (!account || account.customer_type !== 'company') {
-          throw new Error('Solo una empresa puede tener representante');
-        }
-        contact = db.prepare(`
-          SELECT * FROM customer_contacts WHERE id=? AND customer_id=? AND active=1 AND can_order=1
-        `).get(header.customer_contact_id, account.id);
-        if (!contact) throw new Error('El representante no pertenece a la empresa, está inactivo o no puede solicitar compras');
-      }
-      let custBranch = null;
-      if (header.customer_branch_id) {
-        if (!account || account.customer_type !== 'company') {
-          throw new Error('Solo una empresa puede tener sucursales');
-        }
-        custBranch = db.prepare('SELECT * FROM customer_branches WHERE id=? AND customer_id=? AND active=1')
-          .get(header.customer_branch_id, account.id);
-        if (!custBranch) throw new Error('La sucursal no pertenece a la empresa o está inactiva');
-      }
-      db.prepare(`
-        UPDATE delivery_notes SET
-          customer_id=?, customer_name=?, customer_rnc=?, customer_contact_id=?,
-          customer_contact_name=?,customer_contact_document=?,customer_contact_role=?,
-          customer_contact_phone=?,customer_contact_email=?,
-          customer_branch_id=?,customer_branch_name=?,customer_branch_code=?,customer_branch_address=?,customer_branch_phone=?,branch_id=?,
-          delivery_address=?, driver_name=?, vehicle_plate=?, notes=?,
-          updated_at=datetime('now','localtime')
-        WHERE id=?
-      `).run(
-        header.customer_id || null, account?.name || header.customer_name || 'Consumidor Final',
-        account?.rnc || header.customer_rnc || '', contact?.id || null,
-        contact?.name || '',contact?.document || '',contact?.role || '',
-        contact?.phone || '',contact?.email || '',
-        custBranch?.id || null, custBranch?.name || '', custBranch?.code || '', custBranch?.address || '', custBranch?.phone || '',
-        header.branch_id || null,
-        header.delivery_address || '', header.driver_name || '',
-        header.vehicle_plate || '', header.notes || '', id
-      );
-      if (Array.isArray(items)) {
-        db.prepare('DELETE FROM delivery_note_items WHERE delivery_note_id=?').run(id);
-        this._insertItems(id, items);
-      }
-      if (Array.isArray(charges) && tableExists('delivery_note_charges')) {
-        db.prepare('DELETE FROM delivery_note_charges WHERE delivery_note_id=?').run(id);
-        this._insertCharges(id, charges);
-      }
-    });
-    tx();
-    return this.getById(id);
-  },
-
-  // Cambio de estado validado. `data` transporta campos según el destino.
-  setStatus(id, newStatus, data = {}) {
-    const dn = db.prepare('SELECT * FROM delivery_notes WHERE id=?').get(id);
-    if (!dn) throw new Error('Conduce no encontrado');
-    if (!this.canTransition(dn.status, newStatus)) {
-      throw new Error(`Transición no permitida: ${dn.status} → ${newStatus}`);
-    }
-    const sets = ['status=?', "updated_at=datetime('now','localtime')"];
-    const vals = [newStatus];
-    if (newStatus === 'despachado') {
-      sets.push('dispatch_date=?', 'dispatched_by=?');
-      vals.push(data.dispatch_date || nowStr(), data.userId || null);
-      if (data.driver_name != null)      { sets.push('driver_name=?');      vals.push(data.driver_name); }
-      if (data.vehicle_plate != null)    { sets.push('vehicle_plate=?');    vals.push(data.vehicle_plate); }
-      if (data.delivery_address != null) { sets.push('delivery_address=?'); vals.push(data.delivery_address); }
-    }
-    if (newStatus === 'entregado' || newStatus === 'parcial') {
-      sets.push('received_date=?', 'received_by_user_id=?');
-      vals.push(data.received_date || nowStr(), data.userId || null);
-      if (data.received_by_name != null)     { sets.push('received_by_name=?');     vals.push(data.received_by_name); }
-      if (data.received_by_document != null) { sets.push('received_by_document=?'); vals.push(data.received_by_document); }
-    }
-    const tx = db.transaction(() => {
-      if (Array.isArray(data.deliveredItems)) {
-        const upd = db.prepare("UPDATE delivery_note_items SET delivered_qty=?, pending_qty=?, updated_at=datetime('now','localtime') WHERE id=? AND delivery_note_id=?");
-        for (const d of data.deliveredItems) {
-          const row = db.prepare('SELECT requested_qty FROM delivery_note_items WHERE id=? AND delivery_note_id=?').get(d.itemId, id);
-          if (!row) continue;
-          const del = Math.max(0, Number(d.delivered_qty) || 0);
-          upd.run(del, Math.max(0, (row.requested_qty || 0) - del), d.itemId, id);
-        }
-      }
-      db.prepare(`UPDATE delivery_notes SET ${sets.join(', ')} WHERE id=?`).run(...vals, id);
-    });
-    tx();
-    return this.getById(id);
-  },
-
-  cancel(id, { userId = null, reason = '' } = {}) {
-    const dn = db.prepare('SELECT status FROM delivery_notes WHERE id=?').get(id);
-    if (!dn) throw new Error('Conduce no encontrado');
-    if (dn.status === 'anulado')   throw new Error('El conduce ya está anulado');
-    if (dn.status === 'facturado') throw new Error('No se puede anular un conduce ya facturado — maneja primero la factura');
-    if (!reason || !reason.trim()) throw new Error('Debes indicar un motivo de anulación');
-    db.prepare(`
-      UPDATE delivery_notes SET status='anulado', cancelled_by=?, cancellation_reason=?,
-        updated_at=datetime('now','localtime') WHERE id=?
-    `).run(userId, reason.trim(), id);
-    return this.getById(id);
-  },
-
-  // ── Facturación desde conduce ────────────────────────────────
-  // Cantidad ya facturada por línea (suma de enlaces).
-  _invoicedByItem(conduceId) {
-    const rows = db.prepare(`
-      SELECT delivery_note_item_id AS iid, COALESCE(SUM(qty_linked),0) AS q
-      FROM delivery_note_invoice_links WHERE delivery_note_id=? GROUP BY delivery_note_item_id
-    `).all(conduceId);
-    const map = {};
-    rows.forEach(r => { map[r.iid] = r.q; });
-    return map;
-  },
-
-  // Por cada línea: base facturable (lo entregado si se registró, si no lo solicitado),
-  // lo ya facturado, y lo que resta por facturar.
-  invoiceableLines(conduceId) {
-    const dn = this.getById(conduceId);
-    if (!dn) throw new Error('Conduce no encontrado');
-    const inv = this._invoicedByItem(conduceId);
-    return dn.items.map(it => {
-      const base    = (it.delivered_qty && it.delivered_qty > 0) ? it.delivered_qty : it.requested_qty;
-      const already = inv[it.id] || 0;
-      return { ...it, base, already, invoiceable: Math.max(0, round2(base - already)) };
-    });
-  },
-
-  // Crea una FACTURA desde el conduce reusando salesRepo (que descuenta stock
-  // UNA sola vez). El conduce nunca descontó → cero doble descuento. Registra
-  // los enlaces para impedir doble facturación y permitir facturación parcial.
-  invoiceFromConduce({ conduceId, lines = null, payment = {}, session = null, user, priceMode = 'retail' }) {
-    const dn = db.prepare('SELECT * FROM delivery_notes WHERE id=?').get(conduceId);
-    if (!dn) throw new Error('Conduce no encontrado');
-    if (!['despachado', 'entregado', 'parcial', 'facturado'].includes(dn.status)) {
-      throw new Error('El conduce debe estar despachado o entregado para poder facturarse');
-    }
-    const avail = this.invoiceableLines(conduceId);
-    const toInvoice = [];
-    for (const a of avail) {
-      let qty = a.invoiceable;
-      if (Array.isArray(lines)) {
-        const req = lines.find(l => Number(l.itemId) === a.id);
-        if (!req) continue;
-        qty = Number(req.qty) || 0;
-      }
-      if (qty <= 0) continue;
-      if (qty > a.invoiceable + 1e-9) {
-        throw new Error(`No puedes facturar ${qty} de "${a.description}" — disponible por facturar: ${a.invoiceable}`);
-      }
-      if (!a.product_id) throw new Error(`La línea "${a.description}" no tiene producto vinculado; no se puede facturar`);
-      const prod = productsRepo.getById(a.product_id);
-      if (!prod) throw new Error(`El producto de "${a.description}" ya no existe`);
-      const price = priceMode === 'wholesale' ? (prod.wholesale || prod.price) : prod.price;
-      toInvoice.push({ item: a, qty, prod, price });
-    }
-    if (!toInvoice.length) throw new Error('No hay cantidades pendientes por facturar en este conduce');
-
-    // 1) Crear la factura (descuenta stock una sola vez — afectaStock=true)
-    const saleRes = salesRepo.create({
-      session,
-      customer: {
-        id: dn.customer_id || 1, name: dn.customer_name, rnc: dn.customer_rnc || '',
-        contact_id: dn.customer_contact_id || null,
-        preserve_customer_snapshot: true, preserve_contact_snapshot: true,
-        customer_type: dn.customer_contact_id ? 'company' : undefined,
-        contact: dn.customer_contact_id ? {
-          id:dn.customer_contact_id,name:dn.customer_contact_name || '',
-          document:dn.customer_contact_document || '',role:dn.customer_contact_role || '',
-          phone:dn.customer_contact_phone || '',email:dn.customer_contact_email || '',
-        } : null,
-      },
-      items: toInvoice.map(t => ({
-        product_id: t.prod.id, product_code: t.prod.code, product_name: t.prod.name,
-        unit_cost: t.prod.cost, unit_price: t.price, qty: t.qty,
-        sourceConduceItemId: t.item.id,
-      })),
-      payment: {
-        ...payment,
-        method: payment.method || 'efectivo', disc: payment.disc || 0, priceMode,
-        sourceConduceId: conduceId,
-        // Sin carrito de por medio, la factura lleva todos los cargos pendientes.
-        charges: tableExists('delivery_note_charges')
-          ? db.prepare(`
-              SELECT id AS source_conduce_charge_id,description,amount FROM delivery_note_charges
-              WHERE delivery_note_id=? AND invoice_id IS NULL ORDER BY id
-            `).all(conduceId)
-          : [],
-      },
-      user,
-      type: 'factura',
-      trustedCustomerSnapshot: true,
-    });
-    const saleId = saleRes.saleId;
-
-    return {
-      saleId,
-      documentKind: saleRes.documentKind,
-      documentNumber: saleRes.documentNumber,
-      documentNumberFmt: saleRes.documentNumberFmt,
-      ncf: saleRes.ncf,
-      total: saleRes.total,
-      conduce: this.getById(conduceId),
-    };
-  },
-
-  // Genera un conduce A PARTIR de una venta existente (cotización o factura).
-  // cotización → conduce: para despachar lo cotizado (se factura después).
-  // factura → conduce: la factura ya descontó stock; el conduce nace vinculado
-  // y en estado 'facturado' (no se vuelve a facturar ni a descontar).
-  createFromSale(saleId, { userId = null } = {}) {
-    const sale = db.prepare('SELECT * FROM sales WHERE id=?').get(saleId);
-    if (!sale) throw new Error('Venta/cotización no encontrada');
-    if (sale.type === 'devolucion') throw new Error('No se puede generar un conduce de una devolución');
-    // Idempotente: si ya existe un conduce (no anulado) para esta venta, se
-    // devuelve el existente en vez de duplicar. Así el botón "Generar conduce"
-    // puede pulsarse varias veces sin crear copias.
-    const existing = db.prepare(
-      "SELECT id FROM delivery_notes WHERE source_id=? AND source_type IN ('factura','cotizacion') AND status!='anulado' ORDER BY id DESC LIMIT 1"
-    ).get(saleId);
-    if (existing) return this.getById(existing.id);
-    const items = db.prepare('SELECT * FROM sale_items WHERE sale_id=?').all(saleId);
-    if (!items.length) throw new Error('La venta no tiene líneas');
-    const sourceCharges = tableExists('sale_charges')
-      ? db.prepare('SELECT description,amount FROM sale_charges WHERE sale_id=? ORDER BY id').all(saleId)
-      : [];
-
-    const id = this.create({
-      header: {
-        customer_id: sale.customer_id, customer_name: sale.customer_name,
-        customer_rnc: sale.customer_rnc,
-        customer_contact_id: sale.customer_contact_id || null,
-        customer_contact_name: sale.customer_contact_name || '',
-        customer_contact_document: sale.customer_contact_document || '',
-        customer_contact_role: sale.customer_contact_role || '',
-        customer_contact_phone: sale.customer_contact_phone || '',
-        customer_contact_email: sale.customer_contact_email || '',
-        preserve_contact_snapshot: true,
-        preserve_customer_snapshot: true,
-        source_type: sale.type === 'cotizacion' ? 'cotizacion' : 'factura',
-        source_id: saleId,
-        invoice_id: sale.type === 'factura' ? saleId : null,
-      },
-      items: items.map(it => ({
-        product_id: it.product_id, product_code: it.product_code,
-        description: it.product_name, unit: 'und', qty: it.qty,
-      })),
-      charges: sourceCharges.map(row => ({
-        ...row,
-        invoice_id: sale.type === 'factura' ? saleId : null,
-      })),
-      userId,
-      trustedSnapshot: true,
-    });
-
-    // Si viene de una factura, ya está facturado: enlazar y marcar (no re-factura).
-    if (sale.type === 'factura') {
-      const linkTx = db.transaction(() => {
-        const dn = this.getById(id);
-        const insLink = db.prepare(`
-          INSERT INTO delivery_note_invoice_links
-            (delivery_note_id, delivery_note_item_id, invoice_id, product_id, qty_linked)
-          VALUES(?,?,?,?,?)
-        `);
-        dn.items.forEach(di => insLink.run(id, di.id, saleId, di.product_id, di.requested_qty));
-        db.prepare("UPDATE delivery_notes SET status='facturado' WHERE id=?").run(id);
-      });
-      linkTx();
-    }
-    return this.getById(id);
-  },
-
-  // ── Reportes ─────────────────────────────────────────────────
-  // Agregaciones de solo lectura. Filtros opcionales: { from, to } por issue_date.
-  reports(filters = {}) {
-    const cond = ["status!='anulado'"], p = [];
-    if (filters.from) { cond.push('issue_date >= ?'); p.push(filters.from); }
-    if (filters.to)   { cond.push('issue_date <= ?'); p.push(filters.to); }
-    const w = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
-    const list = (extra) => db.prepare(`
-      SELECT dn.id, dn.number, dn.customer_name, dn.issue_date, dn.status, dn.source_type, dn.source_id,
-             (SELECT COUNT(*) FROM delivery_note_items di WHERE di.delivery_note_id=dn.id) AS item_count
-      FROM delivery_notes dn ${w ? w + ' AND' : 'WHERE'} ${extra} ORDER BY dn.id DESC LIMIT 500
-    `).all(...p);
-
-    return {
-      byStatus: db.prepare(`SELECT status, COUNT(*) c FROM delivery_notes ${w} GROUP BY status`).all(...p),
-      // Pendientes de facturar: despachados/entregados/parciales aún no facturados.
-      pendientesFacturar:    list(`dn.status IN ('despachado','entregado','parcial')`),
-      despachadosNoEntregados: list(`dn.status='despachado'`),
-      entregadosNoFacturados:  list(`dn.status='entregado'`),
-      porVendedor: db.prepare(`
-        SELECT COALESCE(u.name,'—') AS vendedor, COUNT(*) c
-        FROM delivery_notes dn LEFT JOIN users u ON dn.created_by=u.id
-        ${w ? w + " AND" : "WHERE"} dn.status!='anulado' GROUP BY dn.created_by ORDER BY c DESC LIMIT 30
-      `).all(...p),
-      porCliente: db.prepare(`
-        SELECT customer_name, COUNT(*) c
-        FROM delivery_notes dn ${w ? w + " AND" : "WHERE"} status!='anulado'
-        GROUP BY customer_id, customer_name ORDER BY c DESC LIMIT 30
-      `).all(...p),
-      topProductos: db.prepare(`
-        SELECT di.description, SUM(di.requested_qty) qty, COUNT(DISTINCT di.delivery_note_id) conduces
-        FROM delivery_note_items di JOIN delivery_notes dn ON di.delivery_note_id=dn.id
-        ${w ? w + " AND" : "WHERE"} dn.status IN ('despachado','entregado','parcial','facturado')
-        GROUP BY di.product_id, di.description ORDER BY qty DESC LIMIT 30
-      `).all(...p),
-    };
-  },
-};
 
 // Vendedores/nómina se mantiene en un repositorio separado para no seguir
 // creciendo este archivo monolítico; usa siempre la DB activa (multi-negocio).
@@ -13706,708 +12005,8 @@ const saleCorrectionsRepo = createSaleCorrectionsRepo({
 // ══════════════════════════════════════════════
 // EXPORTS
 // ══════════════════════════════════════════════
-// ══════════════════════════════════════════════
-// CRM CEREBRO — repositorio (F0/F1)
-// ──────────────────────────────────────────────
-// Segmentación RFM ligera calculada 100% offline sobre sales/customers.
-// F0 entrega el panel de inicio (conteos por segmento + destacados) y la
-// bitácora de interacciones. El scoring RFM+ de 6 ejes se profundiza en F1.
-// ══════════════════════════════════════════════
+const crmRepo = createCrmRepo({ getDb: () => db });
 
-// Clasifica un cliente según sus agregados de compra (recencia/frecuencia).
-// Umbrales conservadores y explicables — nada de "magia".
-function _crmSegmentOf(agg) {
-  const freq = agg.freq || 0;
-  if (freq === 0) return 'nuevo';
-  const r = (agg.recency == null) ? 9999 : agg.recency;
-  if (freq >= 3 && r <= 45) return 'vip';
-  if (freq >= 3 && r > 90)  return 'en_riesgo';
-  if (r > 90)               return 'dormido';
-  return 'frecuente';
-}
-
-// Formato de dinero/fecha para los mensajes redactados del CRM (F3).
-function _crmMoney(n) { return (Number(n) || 0).toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-function _crmDateStr(iso) {
-  const d = new Date(String(iso).replace(' ', 'T'));
-  if (isNaN(d)) return String(iso || '');
-  return d.toLocaleDateString('es-DO', { day: '2-digit', month: 'long', year: 'numeric' });
-}
-
-// Clasifica un producto por demanda, rotación y antigüedad. Umbrales fijos y
-// explicables, iguales en el panel de inventario y en la ficha de producto.
-//   congelado = con stock pero sin venderse hace mucho (capital muerto)
-//   reponer   = se vende y está por agotarse (bajo mínimo o < 15 días de stock)
-//   estrella  = alta demanda (≥10 und/90d) con buen margen (≥25%)
-//   estable   = el resto con movimiento normal
-function _crmProductSegment(x) {
-  const stock = x.stock || 0;
-  if (stock > 0 && (
-        (x.qtyTotal === 0) ? (x.shelfAge != null && x.shelfAge > 120)
-                           : (x.daysSinceLastSale != null && x.daysSinceLastSale > 180))) {
-    return 'congelado';
-  }
-  if (x.qty90 > 0 && (stock <= (x.stockMin || 0) || (x.daysOfStock != null && x.daysOfStock < 15))) {
-    return 'reponer';
-  }
-  if (x.qty90 >= (x.starQty || 10) && x.marginPct >= 25) return 'estrella';
-  return 'estable';
-}
-
-// Umbral "estrella" adaptado al negocio (F-Aprendizaje): percentil 80 de las
-// unidades vendidas en 90 días, mínimo 5. Así "mucha venta" se calibra a la
-// escala real de ESTA tienda en vez de un número fijo.
-function _crmLearnedStarQty() {
-  const q = db.prepare(`
-    SELECT SUM(CASE WHEN julianday('now','localtime')-julianday(s.created_at) <= 90 THEN si.qty ELSE 0 END) AS q90
-      FROM sale_items si JOIN sales s ON s.id = si.sale_id
-     WHERE s.type='factura' AND s.status='completed' AND si.product_id IS NOT NULL
-     GROUP BY si.product_id
-  `).all().map(r => r.q90 || 0).filter(v => v > 0).sort((a, b) => a - b);
-  if (!q.length) return 10;
-  return Math.max(5, q[Math.min(q.length - 1, Math.floor(q.length * 0.8))]);
-}
-
-let _crmInventoryCache = null;
-const crmRepo = {
-  // Panel de inicio del CRM: totales, conteo por segmento y listas destacadas.
-  // Solo lee ventas confirmadas (factura + completed); ignora cotizaciones,
-  // devoluciones y anuladas para que los números reflejen negocio real.
-  overview() {
-    const customers = db.prepare(
-      `SELECT id, name, trade_name, customer_type, balance, credit_limit, status
-         FROM customers WHERE active=1 AND is_walk_in=0`
-    ).all();
-
-    const agg = db.prepare(`
-      SELECT customer_id AS id,
-             COUNT(*)            AS freq,
-             COALESCE(SUM(total),0) AS monetary,
-             MAX(created_at)     AS last_sale,
-             CAST(julianday('now','localtime') - julianday(MAX(created_at)) AS INTEGER) AS recency
-        FROM sales
-       WHERE type='factura' AND status='completed' AND customer_id IS NOT NULL
-       GROUP BY customer_id
-    `).all();
-
-    const byId = {};
-    agg.forEach(a => { byId[a.id] = a; });
-
-    const segments = { vip: 0, frecuente: 0, en_riesgo: 0, dormido: 0, nuevo: 0 };
-    const enriched = customers.map(c => {
-      const a = byId[c.id] || { freq: 0, monetary: 0, recency: null };
-      const segment = _crmSegmentOf(a);
-      segments[segment]++;
-      return {
-        id: c.id,
-        name: c.trade_name || c.name,
-        freq: a.freq || 0,
-        monetary: a.monetary || 0,
-        recency: a.recency,
-        balance: c.balance || 0,
-        segment,
-      };
-    });
-
-    const topSpenders = enriched
-      .filter(e => e.monetary > 0)
-      .sort((x, y) => y.monetary - x.monetary)
-      .slice(0, 8);
-
-    const atRisk = enriched
-      .filter(e => e.segment === 'en_riesgo' || e.segment === 'dormido')
-      .sort((x, y) => y.monetary - x.monetary)
-      .slice(0, 8);
-
-    return {
-      generatedAt: new Date().toISOString(),
-      totalCustomers: customers.length,
-      withPurchases: agg.length,
-      segments,
-      topSpenders,
-      atRisk,
-    };
-  },
-
-  // Registra un contacto/nota del CRM en la bitácora del cliente.
-  logInteraction({ customerId, kind = 'nota', reason = '', message = '', userId = null }) {
-    const info = db.prepare(
-      `INSERT INTO customer_interactions(customer_id, kind, reason, message, user_id)
-       VALUES(?,?,?,?,?)`
-    ).run(customerId, kind, reason, message, userId);
-    return info.lastInsertRowid;
-  },
-
-  // Últimas interacciones de un cliente (para el historial del panel 360°).
-  interactionsFor(customerId, limit = 20) {
-    return db.prepare(
-      `SELECT id, kind, reason, message, user_id, created_at
-         FROM customer_interactions
-        WHERE customer_id = ?
-        ORDER BY created_at DESC
-        LIMIT ?`
-    ).all(customerId, limit);
-  },
-
-  // ── Cliente 360° (F1) ──────────────────────────
-  // RFM+ de 6 ejes + hábitos de compra + crédito, todo offline sobre datos
-  // que ya existen. Devuelve null si el cliente no existe.
-  customer360(customerId) {
-    const c = db.prepare(
-      `SELECT id, name, trade_name, customer_type, phone, rnc, email, address,
-              balance, credit_limit, credit_days, credit_due, status, preferred_price_mode
-         FROM customers WHERE id = ?`
-    ).get(customerId);
-    if (!c) return null;
-
-    // Ventas confirmadas (excluye cotizaciones/anuladas/devoluciones).
-    const sales = db.prepare(`
-      SELECT id, total, ncf, created_at,
-             CAST(julianday('now','localtime') - julianday(created_at) AS INTEGER) AS days_ago
-        FROM sales
-       WHERE customer_id = ? AND type='factura' AND status='completed'
-       ORDER BY created_at DESC
-    `).all(customerId);
-
-    const frequency = sales.length;
-    const monetary  = sales.reduce((s, x) => s + (x.total || 0), 0);
-    const recency   = frequency ? sales[0].days_ago : null;
-    const lastSale  = frequency ? sales[0].created_at : null;
-    const firstSale = frequency ? sales[frequency - 1].created_at : null;
-    const avgTicket = frequency ? monetary / frequency : 0;
-
-    // Eje 4 — Margen real aportado (ingreso de ítems − costo). Si el costo es 0
-    // en todos los ítems (típico de data importada sin costo), el margen no es
-    // confiable: marcamos marginKnown=false para no mostrar "100% de margen".
-    const marginRow = db.prepare(`
-      SELECT COALESCE(SUM(si.subtotal), 0)          AS revenue,
-             COALESCE(SUM(si.unit_cost * si.qty), 0) AS cost
-        FROM sale_items si JOIN sales s ON s.id = si.sale_id
-       WHERE s.customer_id = ? AND s.type='factura' AND s.status='completed'
-    `).get(customerId);
-    const marginKnown = (marginRow.cost || 0) > 0;
-    const margin      = marginKnown ? (marginRow.revenue - marginRow.cost) : 0;
-    const marginPct   = (marginKnown && marginRow.revenue > 0)
-      ? (margin / marginRow.revenue) * 100 : 0;
-
-    // Eje 5 — Tendencia: gasto últimos 90 días vs los 90 previos.
-    const t = db.prepare(`
-      SELECT
-        COALESCE(SUM(CASE WHEN julianday('now','localtime')-julianday(created_at) <= 90 THEN total END),0) AS recent,
-        COALESCE(SUM(CASE WHEN julianday('now','localtime')-julianday(created_at) > 90
-                      AND julianday('now','localtime')-julianday(created_at) <= 180 THEN total END),0) AS previous
-        FROM sales
-       WHERE customer_id = ? AND type='factura' AND status='completed'
-    `).get(customerId);
-    let direction = 'estable';
-    if (t.recent > t.previous * 1.15 && t.recent > 0) direction = 'subiendo';
-    else if (t.recent < t.previous * 0.85) direction = 'bajando';
-
-    // Eje 6 — Comportamiento de pago (crédito vencido o estado del cliente).
-    const overdue = !!(c.balance > 0 && c.credit_due && new Date(c.credit_due) < new Date());
-    const paymentStatus = (c.status === 'moroso' || overdue)
-      ? 'moroso'
-      : (c.status === 'bloqueado' ? 'bloqueado' : 'al_dia');
-
-    // "Suele comprar" — productos más recurrentes de este cliente.
-    const topProducts = db.prepare(`
-      SELECT si.product_name AS name, SUM(si.qty) AS qty, COUNT(DISTINCT si.sale_id) AS times
-        FROM sale_items si JOIN sales s ON s.id = si.sale_id
-       WHERE s.customer_id = ? AND s.type='factura' AND s.status='completed'
-       GROUP BY COALESCE(si.product_id, si.product_code), si.product_name
-       ORDER BY times DESC, qty DESC
-       LIMIT 5
-    `).all(customerId);
-
-    // Recompra prevista del producto más frecuente (promedio de días entre compras).
-    let nextRepurchase = null;
-    if (topProducts.length) {
-      const top = topProducts[0];
-      const g = db.prepare(`
-        SELECT MIN(s.created_at) AS first, MAX(s.created_at) AS last, COUNT(DISTINCT s.id) AS n
-          FROM sale_items si JOIN sales s ON s.id = si.sale_id
-         WHERE s.customer_id = ? AND s.type='factura' AND s.status='completed'
-           AND si.product_name = ?
-      `).get(customerId, top.name);
-      if (g.n >= 2) {
-        const span = (new Date(g.last) - new Date(g.first)) / 86400000;
-        const avgDays = Math.max(1, Math.round(span / (g.n - 1)));
-        const daysSince = Math.round((Date.now() - new Date(g.last)) / 86400000);
-        nextRepurchase = { product: top.name, avgDays, daysSince, due: daysSince >= avgDays * 0.85 };
-      }
-    }
-
-    // Segmento (misma lógica del panel de inicio) + puntajes RFM 1–5.
-    const segment = _crmSegmentOf({ freq: frequency, recency });
-    const rScore = recency == null ? 1 : recency <= 15 ? 5 : recency <= 45 ? 4 : recency <= 90 ? 3 : recency <= 180 ? 2 : 1;
-    const fScore = frequency >= 10 ? 5 : frequency >= 5 ? 4 : frequency >= 3 ? 3 : frequency >= 1 ? 2 : 1;
-    const mScore = monetary >= 100000 ? 5 : monetary >= 50000 ? 4 : monetary >= 20000 ? 3 : monetary >= 5000 ? 2 : 1;
-
-    const interactions = db.prepare(
-      `SELECT id, kind, reason, message, user_id, created_at
-         FROM customer_interactions WHERE customer_id = ?
-        ORDER BY created_at DESC LIMIT 10`
-    ).all(customerId);
-
-    return {
-      customer: c,
-      metrics: { recency, frequency, monetary, margin, marginKnown, marginPct, avgTicket, firstSale, lastSale },
-      trend: { recent: t.recent, previous: t.previous, direction },
-      payment: { status: paymentStatus, overdue },
-      segment,
-      rfm: { r: rScore, f: fScore, m: mScore },
-      topProducts,
-      nextRepurchase,
-      recentSales: sales.slice(0, 10),
-      interactions,
-    };
-  },
-
-  // ── Cerebro de inventario (F2) ─────────────────
-  // Segmenta cada producto activo por demanda/rotación/antigüedad, 100% offline
-  // sobre products + sale_items + inventory_movements que ya existen.
-  inventoryOverview() {
-    if (_crmInventoryCache && _crmInventoryCache.db === db &&
-        Date.now() - _crmInventoryCache.createdAt < 15000) {
-      return _crmInventoryCache.data;
-    }
-    const products = db.prepare(
-      `SELECT id, name, code, category, stock, stock_min, cost, price, created_at
-         FROM products WHERE active=1`
-    ).all();
-
-    const soldRows = db.prepare(`
-      SELECT si.product_id AS pid,
-             SUM(CASE WHEN julianday('now','localtime')-julianday(s.created_at) <= 90 THEN si.qty ELSE 0 END) AS qty90,
-             SUM(si.qty) AS qtyTotal,
-             MAX(s.created_at) AS lastSale
-        FROM sale_items si JOIN sales s ON s.id = si.sale_id
-       WHERE s.type='factura' AND s.status='completed' AND si.product_id IS NOT NULL
-       GROUP BY si.product_id
-    `).all();
-    const sold = {};
-    soldRows.forEach(r => { sold[r.pid] = r; });
-
-    const entryRows = db.prepare(
-      `SELECT product_id AS pid, MAX(created_at) AS lastEntry
-         FROM inventory_movements WHERE type='entrada' GROUP BY product_id`
-    ).all();
-    const entry = {};
-    entryRows.forEach(r => { entry[r.pid] = r.lastEntry; });
-
-    const now = Date.now();
-    const daysSince = (iso) => iso ? Math.round((now - new Date(String(iso).replace(' ', 'T'))) / 86400000) : null;
-
-    const starQty = _crmLearnedStarQty();
-    const segments = { estrella: 0, estable: 0, reponer: 0, congelado: 0 };
-    const enriched = products.map(p => {
-      const s = sold[p.id] || { qty90: 0, qtyTotal: 0, lastSale: null };
-      const qty90 = s.qty90 || 0;
-      const velocity = qty90 / 90;
-      const daysOfStock = velocity > 0 ? Math.round(p.stock / velocity) : null;
-      const marginPct = p.price > 0 ? (p.price - p.cost) / p.price * 100 : 0;
-      const daysSinceLastSale = daysSince(s.lastSale);
-      const shelfAge = daysSince(entry[p.id] || p.created_at);
-      const segment = _crmProductSegment({
-        stock: p.stock, stockMin: p.stock_min, qty90, qtyTotal: s.qtyTotal || 0,
-        marginPct, daysSinceLastSale, shelfAge, daysOfStock, starQty,
-      });
-      segments[segment]++;
-      return {
-        id: p.id, name: p.name, code: p.code, stock: p.stock, stockMin: p.stock_min,
-        qty90, daysOfStock, marginPct, daysSinceLastSale, shelfAge,
-        stockValue: (p.stock || 0) * (p.cost || 0), segment,
-      };
-    });
-
-    const result = {
-      generatedAt: new Date().toISOString(),
-      totalProducts: products.length,
-      withStock: products.filter(p => (p.stock || 0) > 0).length,
-      stockValue: enriched.reduce((s, e) => s + e.stockValue, 0),
-      segments,
-      reorderList: enriched.filter(e => e.segment === 'reponer')
-        .sort((a, b) => (a.daysOfStock ?? 9999) - (b.daysOfStock ?? 9999)).slice(0, 8),
-      deadList: enriched.filter(e => e.segment === 'congelado')
-        .sort((a, b) => b.stockValue - a.stockValue).slice(0, 8),
-      starList: enriched.filter(e => e.segment === 'estrella')
-        .sort((a, b) => b.qty90 - a.qty90).slice(0, 8),
-    };
-    _crmInventoryCache = { db, createdAt: Date.now(), data: result };
-    return result;
-  },
-
-  // Ficha 360° de un producto: rotación, margen, antigüedad, "se vende junto
-  // con" y movimientos recientes. Devuelve null si no existe.
-  product360(productId) {
-    const p = db.prepare(
-      `SELECT id, name, code, barcode, category, brand, model, stock, stock_min,
-              cost, price, wholesale, created_at,
-              perishable, shelf_life_months, expiry_date, care_type, care_every_months,
-              last_care_at, storage_note
-         FROM products WHERE id = ?`
-    ).get(productId);
-    if (!p) return null;
-
-    const s = db.prepare(`
-      SELECT SUM(CASE WHEN julianday('now','localtime')-julianday(sa.created_at) <= 90 THEN si.qty ELSE 0 END) AS qty90,
-             SUM(si.qty) AS qtyTotal,
-             MAX(sa.created_at) AS lastSale,
-             COUNT(DISTINCT sa.id) AS timesSold
-        FROM sale_items si JOIN sales sa ON sa.id = si.sale_id
-       WHERE si.product_id = ? AND sa.type='factura' AND sa.status='completed'
-    `).get(productId);
-
-    const qty90 = s.qty90 || 0;
-    const velocity = qty90 / 90;
-    const velocityMonth = Math.round(velocity * 30 * 10) / 10;
-    const daysOfStock = velocity > 0 ? Math.round(p.stock / velocity) : null;
-    const marginPct = p.price > 0 ? (p.price - p.cost) / p.price * 100 : 0;
-
-    const now = Date.now();
-    const daysSince = (iso) => iso ? Math.round((now - new Date(String(iso).replace(' ', 'T'))) / 86400000) : null;
-    const lastEntry = db.prepare(
-      `SELECT MAX(created_at) AS e FROM inventory_movements WHERE product_id = ? AND type='entrada'`
-    ).get(productId).e;
-    const shelfAge = daysSince(lastEntry || p.created_at);
-    const daysSinceLastSale = daysSince(s.lastSale);
-
-    const segment = _crmProductSegment({
-      stock: p.stock, stockMin: p.stock_min, qty90, qtyTotal: s.qtyTotal || 0,
-      marginPct, daysSinceLastSale, shelfAge, daysOfStock, starQty: _crmLearnedStarQty(),
-    });
-
-    const boughtWith = db.prepare(`
-      SELECT si2.product_name AS name, COUNT(DISTINCT si2.sale_id) AS times
-        FROM sale_items si1
-        JOIN sale_items si2 ON si2.sale_id = si1.sale_id AND si2.product_id <> si1.product_id
-        JOIN sales sa ON sa.id = si1.sale_id
-       WHERE si1.product_id = ? AND sa.type='factura' AND sa.status='completed'
-       GROUP BY COALESCE(si2.product_id, si2.product_name)
-       ORDER BY times DESC LIMIT 5
-    `).all(productId);
-
-    const recentMovements = db.prepare(
-      `SELECT type, qty, qty_after, reason, created_at
-         FROM inventory_movements WHERE product_id = ?
-        ORDER BY created_at DESC LIMIT 8`
-    ).all(productId);
-
-    // Estado físico (F2b): caducidad y mantenimiento, si están configurados.
-    const parseD = (iso) => { const dd = new Date(String(iso).replace(' ', 'T')); return isNaN(dd) ? null : dd; };
-    const addM = (iso, months) => { const dd = iso ? parseD(iso) : null; if (!dd || months == null) return null; dd.setMonth(dd.getMonth() + Number(months)); return dd; };
-    const expiryDate = p.expiry_date ? parseD(p.expiry_date)
-      : (p.perishable && p.shelf_life_months ? addM(lastEntry || p.created_at, p.shelf_life_months) : null);
-    let careDue = null;
-    if (p.care_type && p.care_every_months) careDue = addM(p.last_care_at || lastEntry || p.created_at, p.care_every_months);
-    const care = {
-      perishable: !!p.perishable,
-      expiry: expiryDate ? expiryDate.toISOString().slice(0, 10) : null,
-      daysToExpiry: expiryDate ? Math.round((expiryDate - now) / 86400000) : null,
-      careType: p.care_type || '',
-      careEveryMonths: p.care_every_months,
-      lastCareAt: p.last_care_at,
-      daysToCare: careDue ? Math.round((careDue - now) / 86400000) : null,
-      storageNote: p.storage_note || '',
-    };
-
-    return {
-      product: p,
-      metrics: {
-        stock: p.stock, stockMin: p.stock_min, cost: p.cost, price: p.price,
-        marginPct, stockValue: (p.stock || 0) * (p.cost || 0),
-      },
-      sales: {
-        qty90, qtyTotal: s.qtyTotal || 0, timesSold: s.timesSold || 0,
-        lastSale: s.lastSale, velocityMonth, daysOfStock, daysSinceLastSale,
-      },
-      shelfAge, segment, care, boughtWith, recentMovements,
-    };
-  },
-
-  // ── Salud física del inventario (F2b) ──────────
-  // "Revisar en almacén": productos con stock que necesitan atención por
-  // caducidad, mantenimiento o sensibilidad. Solo actúa sobre los productos
-  // que tienen esos atributos configurados (por producto o plantilla).
-  warehouseReview() {
-    const products = db.prepare(
-      `SELECT id, name, code, category, stock, perishable, shelf_life_months, expiry_date,
-              care_type, care_every_months, last_care_at, storage_note, created_at
-         FROM products WHERE active=1`
-    ).all();
-    const entryRows = db.prepare(
-      `SELECT product_id AS pid, MAX(created_at) AS lastEntry
-         FROM inventory_movements WHERE type='entrada' GROUP BY product_id`
-    ).all();
-    const entry = {};
-    entryRows.forEach(r => { entry[r.pid] = r.lastEntry; });
-
-    const now = Date.now();
-    const parse = (iso) => { const d = new Date(String(iso).replace(' ', 'T')); return isNaN(d) ? null : d; };
-    const addMonths = (iso, months) => {
-      const d = iso ? parse(iso) : null;
-      if (!d || months == null) return null;
-      d.setMonth(d.getMonth() + Number(months));
-      return d;
-    };
-
-    const expiring = [], maintenance = [], sensitive = [];
-    products.forEach(p => {
-      if ((p.stock || 0) <= 0) return; // sin stock no hay nada físico que revisar
-      // Caducidad: fecha explícita, o estimada desde la última entrada + vida útil.
-      let expDate = null;
-      if (p.expiry_date) expDate = parse(p.expiry_date);
-      else if (p.perishable && p.shelf_life_months) expDate = addMonths(entry[p.id] || p.created_at, p.shelf_life_months);
-      if (expDate) {
-        const daysToExpiry = Math.round((expDate - now) / 86400000);
-        if (daysToExpiry <= 60) expiring.push({ id: p.id, name: p.name, code: p.code, stock: p.stock, daysToExpiry, expiry: expDate.toISOString().slice(0, 10) });
-      }
-      // Mantenimiento: vencido o por vencer (≤15 días) desde el último cuidado.
-      if (p.care_type && p.care_every_months) {
-        const due = addMonths(p.last_care_at || entry[p.id] || p.created_at, p.care_every_months);
-        if (due) {
-          const daysToCare = Math.round((due - now) / 86400000);
-          if (daysToCare <= 15) maintenance.push({ id: p.id, name: p.name, code: p.code, stock: p.stock, careType: p.care_type, daysOverdue: -daysToCare, lastCare: p.last_care_at });
-        }
-      }
-      if (p.storage_note) sensitive.push({ id: p.id, name: p.name, note: p.storage_note });
-    });
-
-    expiring.sort((a, b) => a.daysToExpiry - b.daysToExpiry);
-    maintenance.sort((a, b) => b.daysOverdue - a.daysOverdue);
-
-    return {
-      generatedAt: new Date().toISOString(),
-      configured: products.filter(p => p.perishable || p.care_type || p.expiry_date).length,
-      expiring: expiring.slice(0, 20),
-      maintenance: maintenance.slice(0, 20),
-      sensitive: sensitive.slice(0, 20),
-    };
-  },
-
-  // Categorías del inventario con su plantilla de cuidado (si existe) y conteo.
-  categoryTemplates() {
-    const cats = db.prepare(
-      `SELECT DISTINCT category FROM products
-        WHERE active=1 AND TRIM(COALESCE(category,'')) <> '' ORDER BY category`
-    ).all().map(r => r.category);
-    const tpls = {};
-    db.prepare(`SELECT * FROM crm_category_care`).all().forEach(t => { tpls[t.category] = t; });
-    return cats.map(c => ({
-      category: c,
-      template: tpls[c] || null,
-      productCount: db.prepare(`SELECT COUNT(*) n FROM products WHERE active=1 AND category=?`).get(c).n,
-    }));
-  },
-
-  // Guarda la plantilla de una categoría y, si applyNow, la aplica a todos sus
-  // productos de una vez (para no configurar miles a mano).
-  saveCategoryTemplate(t) {
-    const params = {
-      category: t.category,
-      perishable: t.perishable ? 1 : 0,
-      shelf_life_months: (t.shelf_life_months === '' || t.shelf_life_months == null) ? null : Number(t.shelf_life_months),
-      care_type: t.care_type || '',
-      care_every_months: (t.care_every_months === '' || t.care_every_months == null) ? null : Number(t.care_every_months),
-      storage_note: t.storage_note || '',
-    };
-    db.prepare(`
-      INSERT INTO crm_category_care(category,perishable,shelf_life_months,care_type,care_every_months,storage_note,updated_at)
-      VALUES(@category,@perishable,@shelf_life_months,@care_type,@care_every_months,@storage_note,datetime('now','localtime'))
-      ON CONFLICT(category) DO UPDATE SET
-        perishable=@perishable, shelf_life_months=@shelf_life_months, care_type=@care_type,
-        care_every_months=@care_every_months, storage_note=@storage_note, updated_at=datetime('now','localtime')
-    `).run(params);
-    let applied = 0;
-    if (t.applyNow) {
-      applied = db.prepare(`
-        UPDATE products SET perishable=@perishable, shelf_life_months=@shelf_life_months,
-          care_type=@care_type, care_every_months=@care_every_months, storage_note=@storage_note,
-          updated_at=datetime('now','localtime')
-        WHERE active=1 AND category=@category
-      `).run(params).changes;
-    }
-    return { ok: true, applied };
-  },
-
-  // Edita los atributos físicos de un producto; markCareDone marca el
-  // mantenimiento como recién hecho (reinicia el reloj del próximo).
-  setProductCare(productId, attrs = {}) {
-    const cur = db.prepare(
-      `SELECT perishable, shelf_life_months, expiry_date, care_type, care_every_months, last_care_at, storage_note
-         FROM products WHERE id = ?`
-    ).get(productId);
-    if (!cur) return { ok: false, error: 'Producto no encontrado' };
-    const next = { ...cur, ...attrs };
-    if (attrs.markCareDone) next.last_care_at = new Date().toISOString().slice(0, 19).replace('T', ' ');
-    const num = (v) => (v === '' || v == null) ? null : Number(v);
-    db.prepare(
-      `UPDATE products SET perishable=?, shelf_life_months=?, expiry_date=?, care_type=?,
-              care_every_months=?, last_care_at=?, storage_note=?, updated_at=datetime('now','localtime')
-        WHERE id = ?`
-    ).run(next.perishable ? 1 : 0, num(next.shelf_life_months), next.expiry_date || null,
-          next.care_type || '', num(next.care_every_months), next.last_care_at || null,
-          next.storage_note || '', productId);
-    return { ok: true };
-  },
-
-  // ── Contactar hoy (F3) ─────────────────────────
-  // Detecta clientes que conviene contactar y REDACTA el mensaje (offline).
-  // El envío es manual: la UI abre WhatsApp con el texto ya escrito.
-  contactToday() {
-    const biz = db.prepare("SELECT value FROM settings WHERE key='biz_name'").get()?.value || 'nuestro negocio';
-    const now = Date.now();
-    const customers = db.prepare(
-      `SELECT id, name, trade_name, customer_type, phone, balance, credit_due, status
-         FROM customers WHERE active=1 AND is_walk_in=0`
-    ).all();
-    const agg = db.prepare(`
-      SELECT customer_id AS id, COUNT(*) AS freq, MAX(created_at) AS last_sale,
-             CAST(julianday('now','localtime') - julianday(MAX(created_at)) AS INTEGER) AS recency
-        FROM sales WHERE type='factura' AND status='completed' AND customer_id IS NOT NULL
-       GROUP BY customer_id
-    `).all();
-    const byId = {};
-    agg.forEach(a => { byId[a.id] = a; });
-
-    const disp = c => c.customer_type === 'company' ? (c.trade_name || c.name) : c.name;
-    const first = c => String(disp(c) || '').trim().split(/\s+/)[0] || disp(c) || 'estimado cliente';
-
-    const topProductOf = (id) => db.prepare(`
-      SELECT si.product_name AS name FROM sale_items si JOIN sales s ON s.id = si.sale_id
-       WHERE s.customer_id = ? AND s.type='factura' AND s.status='completed'
-       GROUP BY COALESCE(si.product_id, si.product_code), si.product_name
-       ORDER BY COUNT(DISTINCT si.sale_id) DESC LIMIT 1
-    `).get(id)?.name;
-
-    const items = [];
-    customers.forEach(c => {
-      const a = byId[c.id];
-      const name = disp(c), fn = first(c);
-
-      // 1) Crédito por vencer (≤3 días) o vencido — máxima prioridad.
-      if (c.balance > 0 && c.credit_due) {
-        const due = new Date(String(c.credit_due).replace(' ', 'T'));
-        if (!isNaN(due)) {
-          const days = Math.round((due - now) / 86400000);
-          if (days <= 3) {
-            const overdue = days < 0;
-            items.push({
-              customerId: c.id, name, phone: c.phone || '', reasonType: 'credito', priority: overdue ? 0 : 1,
-              reason: overdue ? `Crédito vencido hace ${-days} día(s) · RD$${_crmMoney(c.balance)}`
-                              : (days === 0 ? `Crédito vence hoy · RD$${_crmMoney(c.balance)}` : `Crédito vence en ${days} día(s) · RD$${_crmMoney(c.balance)}`),
-              message: `Hola ${fn}, le saluda ${biz}. Le recordamos que su cuenta por RD$${_crmMoney(c.balance)} ${overdue ? 'está vencida desde el' : 'vence el'} ${_crmDateStr(c.credit_due)}. Cualquier cosa estamos a la orden. ¡Gracias!`,
-            });
-            return; // un solo motivo por cliente
-          }
-        }
-      }
-
-      // 2) Dormido: tenía compras y lleva 60+ días sin volver.
-      if (a && a.recency != null && a.recency >= 60) {
-        const prod = topProductOf(c.id);
-        items.push({
-          customerId: c.id, name, phone: c.phone || '', reasonType: 'dormido', priority: 3,
-          reason: `Sin comprar hace ${a.recency} días`,
-          message: `Hola ${fn}, ¿cómo va todo? Hace un tiempo no le vemos por ${biz}. Ya tenemos mercancía nueva${prod ? ` y contamos con ${prod} que suele llevar` : ''}. ¡Le esperamos!`,
-        });
-        return;
-      }
-
-      // 3) Recompra prevista: su producto habitual entra en ventana de recompra.
-      if (a && a.freq >= 2) {
-        const top = db.prepare(`
-          SELECT si.product_name AS name, MIN(s.created_at) AS first, MAX(s.created_at) AS last, COUNT(DISTINCT s.id) AS n
-            FROM sale_items si JOIN sales s ON s.id = si.sale_id
-           WHERE s.customer_id = ? AND s.type='factura' AND s.status='completed'
-           GROUP BY COALESCE(si.product_id, si.product_code), si.product_name
-           ORDER BY COUNT(DISTINCT s.id) DESC LIMIT 1
-        `).get(c.id);
-        if (top && top.n >= 2) {
-          const span = (new Date(top.last) - new Date(top.first)) / 86400000;
-          const avg = Math.max(1, Math.round(span / (top.n - 1)));
-          const since = Math.round((now - new Date(String(top.last).replace(' ', 'T'))) / 86400000);
-          if (since >= avg * 0.85 && since <= avg * 2) {
-            items.push({
-              customerId: c.id, name, phone: c.phone || '', reasonType: 'recompra', priority: 2,
-              reason: `Recompra de ${top.name}: cada ~${avg} días, van ${since}`,
-              message: `Hola ${fn}, según nuestro registro pronto le tocaría ${top.name}. Lo tenemos en existencia; si quiere se lo apartamos. ¡Saludos!`,
-            });
-          }
-        }
-      }
-    });
-
-    items.sort((x, y) => x.priority - y.priority);
-    return { generatedAt: new Date().toISOString(), count: items.length, items: items.slice(0, 50) };
-  },
-
-  // ── El cerebro que aprende (F-Aprendizaje) ─────
-  // (A) lo aprendido del negocio (percentiles/ritmos propios) y
-  // (B) el bucle de resultados: ¿los contactos registrados llevaron a compra?
-  // Todo offline y explicable — sin caja negra.
-  learningStats() {
-    // (A) Aprendizaje del negocio
-    const salesCount = db.prepare(
-      `SELECT COUNT(*) n FROM sales WHERE type='factura' AND status='completed'`
-    ).get().n;
-    const customersWithPurchases = db.prepare(
-      `SELECT COUNT(DISTINCT customer_id) n FROM sales WHERE type='factura' AND status='completed' AND customer_id IS NOT NULL`
-    ).get().n;
-
-    // "compra grande" = percentil 75 de los totales
-    let bigTicket = 0;
-    if (salesCount > 0) {
-      bigTicket = db.prepare(
-        `SELECT total FROM sales WHERE type='factura' AND status='completed' ORDER BY total LIMIT 1 OFFSET ?`
-      ).get(Math.floor(salesCount * 0.75))?.total || 0;
-    }
-
-    // ritmo típico = mediana de la brecha promedio entre compras (clientes con 2+)
-    const gaps = db.prepare(`
-      SELECT (julianday(MAX(created_at)) - julianday(MIN(created_at))) / (COUNT(*) - 1) AS gap
-        FROM sales WHERE type='factura' AND status='completed' AND customer_id IS NOT NULL
-       GROUP BY customer_id HAVING COUNT(*) >= 2
-    `).all().map(r => r.gap).filter(g => g != null && g > 0).sort((a, b) => a - b);
-    const medianGapDays = gaps.length ? Math.round(gaps[Math.floor(gaps.length / 2)]) : null;
-
-    const starQty = _crmLearnedStarQty();
-
-    const mrow = db.prepare(`
-      SELECT COALESCE(SUM(si.subtotal),0) rev, COALESCE(SUM(si.unit_cost*si.qty),0) cost
-        FROM sale_items si JOIN sales s ON s.id = si.sale_id
-       WHERE s.type='factura' AND s.status='completed'
-    `).get();
-    const avgMarginPct = (mrow.cost > 0 && mrow.rev > 0) ? ((mrow.rev - mrow.cost) / mrow.rev * 100) : null;
-
-    // (B) Efectividad de contactos: interacción seguida de compra dentro de 30 días
-    const inter = db.prepare(`
-      SELECT ci.reason AS reason,
-             SUM(CASE WHEN EXISTS(
-               SELECT 1 FROM sales s
-                WHERE s.customer_id = ci.customer_id AND s.type='factura' AND s.status='completed'
-                  AND s.created_at > ci.created_at
-                  AND julianday(s.created_at) - julianday(ci.created_at) <= 30
-             ) THEN 1 ELSE 0 END) AS bought,
-             COUNT(*) AS sent
-        FROM customer_interactions ci
-       WHERE ci.kind IN ('whatsapp','llamada','recordatorio')
-       GROUP BY ci.reason
-    `).all();
-    const byReason = inter.map(r => ({
-      reason: r.reason || 'otro', sent: r.sent, bought: r.bought,
-      rate: r.sent ? Math.round(r.bought / r.sent * 100) : 0,
-    })).sort((a, b) => b.rate - a.rate);
-    const totSent = byReason.reduce((a, b) => a + b.sent, 0);
-    const totBought = byReason.reduce((a, b) => a + b.bought, 0);
-
-    return {
-      generatedAt: new Date().toISOString(),
-      business: { salesCount, customersWithPurchases, bigTicket, medianGapDays, starQty, avgMarginPct },
-      effectiveness: { sent: totSent, bought: totBought, rate: totSent ? Math.round(totBought / totSent * 100) : 0, byReason },
-    };
-  },
-};
 
 // ── Inventario serializado (VELO SUITE / VELO TECH POS) ─────────────────────
 // Rastrea cada unidad física por IMEI/serial. INERTE para auto-repuestos:
@@ -15759,6 +13358,7 @@ const serviceOrdersRepo = {
 };
 
 module.exports = {
+  withCustomerRead,
   suppliersRepo,
   purchasesRepo,
   techPrivatePurchasesRepo,
@@ -15780,6 +13380,8 @@ module.exports = {
   reportsRepo,
   audit,
   getDB: () => db,
+  getDatabaseContext: () => databaseContext.capture(),
+  withUnitOfWork: (operation, context) => databaseContext.unitOfWork(operation, context),
   // Expuesta para que las pruebas verifiquen que su caché no congela ausencias.
   tableExists,
   // Exportada para auth:login y auth:getSuperPass en main.js

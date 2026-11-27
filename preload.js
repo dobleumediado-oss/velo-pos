@@ -11,6 +11,7 @@ const api = {
 
   // ── Auth ──────────────────────────────────
   auth: {
+    session:      ()         => ipcRenderer.invoke('auth:session'),
     login:        (data)     => ipcRenderer.invoke('auth:login', data),
     logout:       (data)     => ipcRenderer.invoke('auth:logout', data),
     heartbeat:    (data)     => ipcRenderer.invoke('auth:heartbeat', data),

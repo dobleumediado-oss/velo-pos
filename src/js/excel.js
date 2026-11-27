@@ -159,7 +159,7 @@ function _excelPayloadFromDocument(doc, options = {}) {
     title,
     company: _excelText(options.company || (typeof CFG !== 'undefined' ? CFG.biz : '') || 'VELO POS'),
     subtitle,
-    generatedAt: `${typeof today === 'function' ? today() : new Date().toISOString().slice(0, 10)} ${typeof nowt === 'function' ? nowt() : ''}`.trim(),
+    generatedAt: `${typeof today === 'function' ? today() : VeloBusinessDates.localDateStr()} ${typeof nowt === 'function' ? nowt() : ''}`.trim(),
     suggestedName: options.suggestedName || title,
     sheets,
   };

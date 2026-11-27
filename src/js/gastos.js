@@ -27,7 +27,7 @@ function _getUser() {
 // ── Utilitarios ───────────────────────────────
 const _gFmt = n => 'RD$' + (n||0).toLocaleString('es-DO', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const _gFmtDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('es-DO', { day:'2-digit', month:'short', year:'numeric' }) : '—';
-const _gToday = () => new Date().toISOString().split('T')[0];
+const _gToday = () => today();
 const _gThisMonth = () => _gToday().slice(0,7);
 const _gSvg = (name, size = 16) => (svg(name) || '').replace('<svg ', `<svg style="width:${size}px;height:${size}px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 ${size}px" `);
 

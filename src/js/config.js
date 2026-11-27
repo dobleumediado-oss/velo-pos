@@ -4,11 +4,6 @@
 
 // Usuario actual. Antes varias acciones (guardar usuario, backup, categorías)
 // usaban `user` sin definirlo → ReferenceError que dejaba los botones sin efecto.
-function _cfgUser() {
-  if (window._currentUser) return window._currentUser;
-  try { return JSON.parse(sessionStorage.getItem('vp_user')); } catch { return null; }
-}
-
 async function renderConfiguracion(el) {
   // Fluidez: doble-buffer. Se construye todo en un buffer desprendido mientras
   // corren los fetches (settings, versión, licencia, impresoras) y se hace un
@@ -1055,7 +1050,7 @@ async function renderConfiguracion(el) {
   ));
   backupCard.appendChild(h('button', { class: 'btn btn-out btn-fw', style: 'margin-bottom:12px',
     onclick: abrirRecuperacionCompleta, html: '↺ Recuperar copia en carpeta nueva' }));
-  if (_cfgUser()?.role === 'superadmin') {
+  if (sessionUser()?.role === 'superadmin') {
     backupCard.appendChild(h('button', { class: 'btn btn-out btn-fw', style: 'margin-bottom:12px',
       onclick: abrirImportacionCompleta, html: '＋ Incorporar copia como negocio nuevo' }));
   }
@@ -1071,7 +1066,7 @@ async function renderConfiguracion(el) {
       h('div', { class: 'alrt-title' }, 'Negocio en modo consulta'),
       h('div', { class: 'alrt-sub' }, `Desktop ya no guarda cambios en ninguna terminal. Congelado para el corte a VELO Cloud el ${new Date(cutover.frozenAt).toLocaleString('es-DO')}`))));
     backupCard.appendChild(h('button', { class: 'btn btn-out', style: 'margin-bottom:12px;margin-right:8px', onclick: abrirCorteCloud }, 'Sacar otra vez la copia final'));
-    if (_cfgUser()?.role === 'superadmin') backupCard.appendChild(h('button', { class: 'btn btn-out', style: 'margin-bottom:12px', onclick: abrirDescongelarCorte }, 'Descongelar negocio'));
+    if (sessionUser()?.role === 'superadmin') backupCard.appendChild(h('button', { class: 'btn btn-out', style: 'margin-bottom:12px', onclick: abrirDescongelarCorte }, 'Descongelar negocio'));
   } else if (cutover) {
     backupCard.appendChild(h('button', { class: 'btn btn-out', style: 'margin-bottom:12px;margin-left:8px', onclick: abrirCorteCloud }, 'Corte final a Cloud (con archivo)'));
   }
@@ -1547,7 +1542,7 @@ async function guardarClavePrecioPOS() {
 
   const res = await window.api.auth.setPriceChangePassword({
     password: pass,
-    requestUserId: _cfgUser()?.id || user?.id,
+    requestUserId: sessionUser()?.id || user?.id,
   }).catch(e => ({ ok: false, error: e?.message || 'No se pudo guardar la clave' }));
 
   if (btn) {
@@ -1723,10 +1718,10 @@ async function guardarEdicionUsuario(id) {
   const data = {
     name, email, role: existing?.role||'cajero', avatar: avatar||name[0].toUpperCase(), active: existing?.active??1,
   };
-  const result = await window.api.users.update({ id, data, requestUserId: _cfgUser().id });
+  const result = await window.api.users.update({ id, data, requestUserId: sessionUser().id });
   if (!result.ok) { toast(result.error||'Error', 'err'); return; }
   if (pass) {
-    await window.api.users.changePassword({ id, password: pass, requestUserId: _cfgUser().id });
+    await window.api.users.changePassword({ id, password: pass, requestUserId: sessionUser().id });
   }
   window._cachedUsers = await window.api.users.getAll() || [];
   closeModal();
@@ -1737,7 +1732,7 @@ async function guardarEdicionUsuario(id) {
 async function toggleUsuario(u) {
   confirmModal(`¿Deseas ${u.active?'desactivar':'activar'} a <strong>${_esc(u.name)}</strong>?`,
     async () => {
-      const result = await window.api.users.update({ id: u.id, data: {...u, active: u.active?0:1}, requestUserId: _cfgUser().id });
+      const result = await window.api.users.update({ id: u.id, data: {...u, active: u.active?0:1}, requestUserId: sessionUser().id });
       if (!result.ok) { toast(result.error||'Error', 'err'); return; }
       window._cachedUsers = await window.api.users.getAll() || [];
       toast(`✓ Usuario ${u.active?'desactivado':'activado'}`);
@@ -1752,7 +1747,7 @@ async function toggleUsuario(u) {
 // BACKUPS
 // ══════════════════════════════════════════════
 async function hacerBackupManual() {
-  const result = await window.api.backup.create({ requestUserId: _cfgUser().id });
+  const result = await window.api.backup.create({ requestUserId: sessionUser().id });
   if (result.ok) {
     toast(`✓ Backup creado`);
     veloRepaint(() => renderConfiguracion(document.getElementById('page')));
@@ -1781,7 +1776,7 @@ function abrirPreparacionCloud() {
       const picked = await window.api.backup.pickExternalDirectory();
       if (!picked?.ok) { if (picked?.error !== 'Cancelado') toast(picked?.error || 'No se pudo seleccionar la carpeta', 'err'); return; }
       button.textContent = 'Preparando y verificando…';
-      const result = await window.api.backup.prepareCloud({ requestUserId: _cfgUser().id, passphrase, destinationDir: picked.path });
+      const result = await window.api.backup.prepareCloud({ requestUserId: sessionUser().id, passphrase, destinationDir: picked.path });
       if (!result?.ok) throw new Error(result?.error || 'No se pudo preparar la copia');
       password.value = ''; confirmation.value = '';
       if (button.isConnected) closeModal();
@@ -1817,7 +1812,7 @@ function abrirCorteCloud() {
       const picked = await window.api.backup.pickExternalDirectory();
       if (!picked?.ok) { if (picked?.error !== 'Cancelado') toast(picked?.error || 'No se pudo seleccionar la carpeta', 'err'); return; }
       status.textContent = frozen ? 'Sacando y verificando la copia final…' : 'Congelando el negocio y sacando la copia final…';
-      const result = await window.api.cloudCutover.freezeAndExport({ requestUserId: _cfgUser().id, passphrase, destinationDir: picked.path, confirm });
+      const result = await window.api.cloudCutover.freezeAndExport({ requestUserId: sessionUser().id, passphrase, destinationDir: picked.path, confirm });
       await _refreshCutoverBanner();
       if (!result?.ok) {
         // Si ya quedó congelado, la copia se puede volver a sacar desde aquí mismo.
@@ -1850,7 +1845,7 @@ const _cdReviewHtml = review => !review ? '' : `<div class="alrt-sub" style="mar
   ${_cdList(review.configuration.length ? review.configuration.map(item => `<li>${_cdShort(item.label)}</li>`).join('') : '<li>Nada que revisar</li>')}
   <div class="alrt-sub" style="margin:8px 0 2px"><strong>Quedará solo como historial</strong> (se consulta en VELO Cloud, no se opera):</div>
   ${_cdList(review.historyOnly.length ? review.historyOnly.map(item => `<li>${_cdShort(item.label)} (${Number(item.rows || 0).toLocaleString('es-DO')})</li>`).join('') : '<li>Nada</li>')}`;
-const _cdApi = (name, extra) => window.api.cloudDirect[name]({ requestUserId: _cfgUser().id, ...(extra || {}) });
+const _cdApi = (name, extra) => window.api.cloudDirect[name]({ requestUserId: sessionUser().id, ...(extra || {}) });
 const _cdBody = () => document.getElementById('cd-body');
 const _cdStopPoll = () => { if (_cdPoll) { clearInterval(_cdPoll); _cdPoll = null; } };
 const _cdBox = (tone, title, sub = '') => `<div class="alrt ${tone}" style="margin:10px 0"><div class="alrt-dot ${tone}"></div><div><div class="alrt-title">${title}</div>${sub ? `<div class="alrt-sub">${sub}</div>` : ''}</div></div>`;
@@ -1939,7 +1934,7 @@ function _cdAccessView(st) {
 }
 
 function _cdResolveButton(item, index) {
-  if (item.action === 'retireTech' && _cfgUser()?.role !== 'superadmin') return '<div class="alrt-sub" style="margin-top:4px">Lo resuelve el superadmin desde aquí mismo.</div>';
+  if (item.action === 'retireTech' && sessionUser()?.role !== 'superadmin') return '<div class="alrt-sub" style="margin-top:4px">Lo resuelve el superadmin desde aquí mismo.</div>';
   const labels = { voidTestSales: `Anular ${item.sales?.length === 1 ? 'la venta' : 'las ventas'} de prueba`, retireTech: 'Retirar datos de prueba', cancelDraft: 'Descartar el conteo' };
   if (!labels[item.action]) return '';
   const confirmWord = item.action === 'retireTech' ? `<input class="inp" id="cd-fix-word-${index}" placeholder="Escribe RETIRAR" autocomplete="off" maxlength="20" style="max-width:180px;margin:6px 6px 0 0">` : '';
@@ -1951,17 +1946,17 @@ async function _cdResolve(item, button) {
   try {
     if (item.action === 'voidTestSales') {
       for (const sale of item.sales) {
-        const out = await window.api.sales.cancel({ id: sale.id, reason: 'Venta de prueba de VELO TECH antes del paso a VELO Cloud', requestUserId: _cfgUser().id, operationId: `cancel:${sale.id}:${globalThis.crypto?.randomUUID ? crypto.randomUUID() : Date.now()}` });
+        const out = await window.api.sales.cancel({ id: sale.id, reason: 'Venta de prueba de VELO TECH antes del paso a VELO Cloud', requestUserId: sessionUser().id, operationId: `cancel:${sale.id}:${globalThis.crypto?.randomUUID ? crypto.randomUUID() : Date.now()}` });
         if (!out?.ok) throw new Error(`${sale.number}: ${out?.error || 'no se pudo anular'}`);
       }
       toast('Ventas de prueba anuladas', 'ok');
     } else if (item.action === 'retireTech') {
       const word = document.getElementById(button.id.replace('cd-fix-', 'cd-fix-word-'))?.value.trim();
-      const out = await window.api.cloudCutover.retireTechTestData({ requestUserId: _cfgUser().id, confirm: word });
+      const out = await window.api.cloudCutover.retireTechTestData({ requestUserId: sessionUser().id, confirm: word });
       if (!out?.ok) throw new Error(out?.error || 'No se pudieron retirar los datos');
       toast(`Datos de prueba retirados. Respaldo: ${out.data.backup}`, 'ok');
     } else if (item.action === 'cancelDraft') {
-      const out = await window.api.inventoryCount.cancel({ countId: item.countId, requestUserId: _cfgUser().id });
+      const out = await window.api.inventoryCount.cancel({ countId: item.countId, requestUserId: sessionUser().id });
       if (!out?.ok) throw new Error(out?.error || 'No se pudo descartar el conteo');
       toast('Conteo en borrador descartado', 'ok');
     }
@@ -2133,7 +2128,7 @@ function _cdVerifyView(st) {
 
 async function renderDatosPruebaTech(el) {
   let status = null;
-  try { status = (await window.api.cloudCutover?.techTestDataStatus({ requestUserId: _cfgUser().id }))?.data || null; } catch { status = null; }
+  try { status = (await window.api.cloudCutover?.techTestDataStatus({ requestUserId: sessionUser().id }))?.data || null; } catch { status = null; }
   // La tarjeta puede no estar aún en la página: se dibuja igual y aparece al insertarse.
   if (!status?.present) return;
   const parts = [`${status.serializedProducts} ${status.serializedProducts === 1 ? 'artículo' : 'artículos'} con IMEI`, `${status.units} ${status.units === 1 ? 'equipo' : 'equipos'}`, `${status.unitLines} ${status.unitLines === 1 ? 'línea de venta' : 'líneas de venta'} con equipo`];
@@ -2141,7 +2136,7 @@ async function renderDatosPruebaTech(el) {
     h('div', { class: 'alrt-title' }, 'Datos de prueba de VELO TECH'),
     h('div', { class: 'alrt-sub' }, `Este negocio es VELO POS pero tiene ${parts.join(', ')}. VELO Cloud no convierte el negocio mientras estén.`),
     ...status.blockers.map(text => h('div', { class: 'alrt-sub', style: 'margin-top:4px' }, '• ' + text)))));
-  if (_cfgUser()?.role === 'superadmin') {
+  if (sessionUser()?.role === 'superadmin') {
     el.appendChild(h('button', { class: 'btn btn-out', style: 'margin-bottom:12px', disabled: status.canRetire ? null : 'disabled', onclick: () => abrirRetiroDatosTech(status) }, 'Retirar datos de prueba'));
   }
 }
@@ -2156,7 +2151,7 @@ function abrirRetiroDatosTech(status) {
   button.onclick = async () => {
     button.disabled = true;
     try {
-      const result = await window.api.cloudCutover.retireTechTestData({ requestUserId: _cfgUser().id, confirm: document.getElementById('tech-retire-confirm').value.trim() });
+      const result = await window.api.cloudCutover.retireTechTestData({ requestUserId: sessionUser().id, confirm: document.getElementById('tech-retire-confirm').value.trim() });
       if (!result?.ok) { toast(result?.error || 'No se pudieron retirar los datos', 'err'); return; }
       closeModal();
       toast(`Datos de prueba retirados (${result.data.units} equipos). Respaldo: ${result.data.backup}`, 'ok');
@@ -2177,7 +2172,7 @@ function abrirDescongelarCorte() {
   button.onclick = async () => {
     button.disabled = true;
     try {
-      const result = await window.api.cloudCutover.unfreeze({ requestUserId: _cfgUser().id,
+      const result = await window.api.cloudCutover.unfreeze({ requestUserId: sessionUser().id,
         confirm: document.getElementById('unfreeze-confirm').value.trim(), reason: document.getElementById('unfreeze-reason').value });
       if (!result?.ok) { toast(result?.error || 'No se pudo descongelar', 'err'); return; }
       await _refreshCutoverBanner();
@@ -2236,7 +2231,7 @@ function abrirBackupCifrado() {
     button.textContent = 'Creando y verificando…';
     status.textContent = 'Creando una captura consistente del negocio. No cierres VELO hasta terminar.';
     try {
-      const result = await window.api.backup.createEncrypted({ requestUserId:_cfgUser().id, passphrase, destinationDir });
+      const result = await window.api.backup.createEncrypted({ requestUserId:sessionUser().id, passphrase, destinationDir });
       if (!result?.ok) throw new Error(result?.error || 'No se pudo crear la copia');
       closeModal();
       toast('✓ Respaldo completo cifrado y verificado', 'ok');
@@ -2253,7 +2248,7 @@ function abrirBackupCifrado() {
 
 function abrirVerificacionCifrada() {
   openModal(`<div class="modal-title">Probar respaldo cifrado</div><div class="modal-sub">La prueba recupera los datos en una carpeta temporal, comprueba su integridad y después los elimina. Las copias nuevas incluyen las evidencias de servicio; las antiguas contienen solo la base. Los datos activos no se modifican.</div><div class="fg" style="margin-top:14px"><label class="lbl">Clave del respaldo *</label><input class="inp" id="continuity-verify-pass" type="password" autocomplete="current-password"></div><div class="modal-foot"><button class="btn btn-out" onclick="closeModal()">Cancelar</button><button class="btn btn-dark" id="continuity-verify">Seleccionar archivo y probar</button></div>`, 'ajustes-mobile-modal');
-  document.getElementById('continuity-verify').onclick=async event=>{const passphrase=document.getElementById('continuity-verify-pass').value;if(!passphrase)return toast('Escribe la clave del respaldo','w');event.currentTarget.disabled=true;const picked=await window.api.backup.pickEncryptedFile();if(!picked?.ok){event.currentTarget.disabled=false;return picked?.error==='Cancelado'?null:toast(picked?.error||'No se pudo seleccionar el archivo','err');}const result=await window.api.backup.verifyEncrypted({requestUserId:_cfgUser().id,passphrase,filePath:picked.path});if(!result?.ok){event.currentTarget.disabled=false;return toast(result?.error||'La copia no superó la prueba','err');}closeModal();toast('✓ Copia íntegra y restaurable','ok');};
+  document.getElementById('continuity-verify').onclick=async event=>{const passphrase=document.getElementById('continuity-verify-pass').value;if(!passphrase)return toast('Escribe la clave del respaldo','w');event.currentTarget.disabled=true;const picked=await window.api.backup.pickEncryptedFile();if(!picked?.ok){event.currentTarget.disabled=false;return picked?.error==='Cancelado'?null:toast(picked?.error||'No se pudo seleccionar el archivo','err');}const result=await window.api.backup.verifyEncrypted({requestUserId:sessionUser().id,passphrase,filePath:picked.path});if(!result?.ok){event.currentTarget.disabled=false;return toast(result?.error||'La copia no superó la prueba','err');}closeModal();toast('✓ Copia íntegra y restaurable','ok');};
 }
 
 function abrirRecuperacionCompleta() {
@@ -2269,7 +2264,7 @@ function abrirRecuperacionCompleta() {
       const destination = await window.api.backup.pickExternalDirectory();
       if (!destination?.ok) { if (destination?.error !== 'Cancelado') throw new Error(destination?.error || 'No se pudo elegir la carpeta'); return; }
       button.textContent = 'Recuperando y verificando…';
-      const result = await window.api.backup.recoverComplete({ requestUserId:_cfgUser().id,
+      const result = await window.api.backup.recoverComplete({ requestUserId:sessionUser().id,
         passphrase, filePath:source.path, destinationDir:destination.path });
       if (!result?.ok) throw new Error(result?.error || 'No se pudo recuperar la copia');
       closeModal();
@@ -2291,7 +2286,7 @@ function abrirImportacionCompleta() {
       const source = await window.api.backup.pickEncryptedFile();
       if (!source?.ok) { if (source?.error !== 'Cancelado') throw new Error(source?.error || 'No se pudo elegir la copia'); return; }
       button.textContent = 'Incorporando y verificando…';
-      const result = await window.api.backup.importComplete({ requestUserId: _cfgUser().id,
+      const result = await window.api.backup.importComplete({ requestUserId: sessionUser().id,
         passphrase, filePath: source.path });
       if (!result?.ok) throw new Error(result?.error || 'No se pudo incorporar la copia');
       closeModal();
@@ -2305,7 +2300,7 @@ function abrirImportacionCompleta() {
 async function restaurarBackup() {
   confirmModal('Al restaurar el último backup, los datos actuales serán reemplazados. ¿Continuar?',
     async () => {
-      const result = await window.api.backup.restore({ requestUserId: _cfgUser().id });
+      const result = await window.api.backup.restore({ requestUserId: sessionUser().id });
       if (result.ok) { toast('✓ Restaurando...'); setTimeout(() => location.reload(), 1500); }
       else toast(result.error||'Error al restaurar', 'err');
     }, 'Restaurar', 'btn-red');
@@ -2314,7 +2309,7 @@ async function restaurarBackup() {
 async function restaurarBackupEspecifico(nombre) {
   confirmModal(`¿Restaurar <strong>${nombre}</strong>?<br><span style="font-size:11px;color:var(--muted)">Los datos actuales serán reemplazados.</span>`,
     async () => {
-      const result = await window.api.backup.restore({ fileName: nombre, requestUserId: _cfgUser().id });
+      const result = await window.api.backup.restore({ fileName: nombre, requestUserId: sessionUser().id });
       if (result.ok) { toast('✓ Restaurando...'); setTimeout(() => location.reload(), 1500); }
       else toast(result.error||'Error al restaurar', 'err');
     }, 'Restaurar este backup', 'btn-red');
@@ -2364,7 +2359,7 @@ async function crearCajero() {
   if (!pass||pass.length<6) { toast('Mínimo 6 caracteres', 'err'); return; }
   const result = await window.api.users.create({ data: {
     name, email, password: pass, role, avatar,
-  }, requestUserId: _cfgUser().id });
+  }, requestUserId: sessionUser().id });
   if (!result.ok) { toast(result.error||'Error al crear', 'err'); return; }
   window._cachedUsers = await window.api.users.getAll() || [];
   closeModal();
@@ -2415,7 +2410,7 @@ function openNuevaCategoriaModal() {
 async function crearCategoria() {
   const name = document.getElementById('cat-name')?.value?.trim();
   if (!name) { toast('El nombre es requerido', 'err'); return; }
-  const r = await window.api.categories.create({ name, requestUserId: _cfgUser().id });
+  const r = await window.api.categories.create({ name, requestUserId: sessionUser().id });
   if (!r.ok) { toast(r.error||'Error al crear', 'err'); return; }
   await reloadCategories();
   closeModal();
@@ -2428,7 +2423,7 @@ function eliminarCategoria(id, name) {
   confirmModal(`¿Eliminar la categoría <strong>${name}</strong>?<br>
     <span style="font-size:11px;color:var(--muted)">Los productos quedarán sin categoría.</span>`,
     async () => {
-      const r = await window.api.categories.delete({ id, requestUserId: _cfgUser().id });
+      const r = await window.api.categories.delete({ id, requestUserId: sessionUser().id });
       if (!r.ok) { toast(r.error||'Error', 'err'); return; }
       await reloadCategories();
       toast('✓ Categoría eliminada');
@@ -2633,7 +2628,7 @@ function _renderHandoffPanel(res) {
 
 async function renderConexionCard(container) {
   if (!container) return;
-  const res = await window.api.connection.getInfo({ requestUserId: _cfgUser()?.id }).catch(() => null);
+  const res = await window.api.connection.getInfo({ requestUserId: sessionUser()?.id }).catch(() => null);
   if (!res || !res.ok) { container.innerHTML = ''; return; }
 
   const mode  = res.mode || 'local';
@@ -2754,13 +2749,13 @@ function _connReRender() {
 
 async function bloquearServerTraslado() {
   if (!confirm('Se bloquearán las ventas y cambios mientras creas las copias finales de todos los negocios. ¿Continuar?')) return;
-  const res = await window.api.connection.handoffLock({ requestUserId:_cfgUser()?.id });
+  const res = await window.api.connection.handoffLock({ requestUserId:sessionUser()?.id });
   if (!res?.ok) return toast(res?.error || 'No se pudo bloquear el Server', 'err');
   toast('Server bloqueado. Crea una copia final de cada negocio.'); _connReRender();
 }
 async function cancelarBloqueoTraslado() {
   if (!confirm('¿Cancelar el bloqueo antes de activar el traslado? Las copias tomadas ya no servirán para un nuevo intento.')) return;
-  const res = await window.api.connection.handoffUnlock({ requestUserId:_cfgUser()?.id });
+  const res = await window.api.connection.handoffUnlock({ requestUserId:sessionUser()?.id });
   if (!res?.ok) return toast(res?.error || 'No se pudo cancelar', 'err');
   toast('Bloqueo cancelado'); _connReRender();
 }
@@ -2778,7 +2773,7 @@ function exportarPerfilTerminales() {
     if (passphrase.length < 12 || passphrase !== document.getElementById('handoff-export-confirm').value) {
       return toast('La clave debe tener 12 caracteres o más y coincidir', 'w');
     }
-    const res = await window.api.connection.handoffExport({ requestUserId:_cfgUser()?.id, passphrase });
+    const res = await window.api.connection.handoffExport({ requestUserId:sessionUser()?.id, passphrase });
     if (res?.canceled) return;
     if (!res?.ok) return toast(res?.error || 'No se pudo guardar el perfil', 'err');
     closeModal(); toast(`Perfil cifrado guardado: ${res.terminalCount} terminales`);
@@ -2794,7 +2789,7 @@ function importarPerfilTerminales() {
       <button class="btn btn-dark" id="handoff-import-go">Elegir perfil y verificar</button></div>`, 'ajustes-mobile-modal');
   document.getElementById('handoff-import-go').onclick = async () => {
     const passphrase = document.getElementById('handoff-import-key').value;
-    const res = await window.api.connection.handoffImportPreview({ requestUserId:_cfgUser()?.id, passphrase });
+    const res = await window.api.connection.handoffImportPreview({ requestUserId:sessionUser()?.id, passphrase });
     if (res?.canceled) return;
     if (!res?.ok) return toast(res?.error || 'No se pudo validar el perfil', 'err');
     const out = document.getElementById('handoff-preview');
@@ -2802,7 +2797,7 @@ function importarPerfilTerminales() {
     const button = document.getElementById('handoff-import-go');
     button.textContent = 'Confirmar recepción';
     button.onclick = async () => {
-      const applied = await window.api.connection.handoffImportApply({ requestUserId:_cfgUser()?.id, token:res.token });
+      const applied = await window.api.connection.handoffImportApply({ requestUserId:sessionUser()?.id, token:res.token });
       if (!applied?.ok) return toast(applied?.error || 'No se pudo recibir el perfil', 'err');
       closeModal(); toast('Terminales autorizadas en el Server nuevo'); _connReRender();
     };
@@ -2811,7 +2806,7 @@ function importarPerfilTerminales() {
 async function prepararTrasladoTerminales() {
   const addresses = (document.getElementById('handoff-hosts')?.value || '').split(',').map(x => x.trim()).filter(Boolean);
   const port = Number(document.getElementById('handoff-port')?.value || 8443);
-  const res = await window.api.connection.handoffPrepare({ requestUserId:_cfgUser()?.id, addresses, port });
+  const res = await window.api.connection.handoffPrepare({ requestUserId:sessionUser()?.id, addresses, port });
   if (!res?.ok) return toast(res?.error || 'El destino no pasó la validación', 'err');
   toast(`${res.data.businessCount} negocios validados en el Server nuevo`); _connReRender();
 }
@@ -2822,7 +2817,7 @@ async function activarTrasladoTerminales(rolloutAll) {
     ? 'La terminal piloto debe figurar conectada en el Server nuevo. Las demás se conectarán automáticamente tras probar su acceso. ¿Activar el cambio general?'
     : 'El Server anterior seguirá bloqueado. Solo la terminal piloto intentará conectarse al nuevo Server. ¿Iniciar la prueba?';
   if (!confirm(message)) return;
-  const res = await window.api.connection.handoffActivate({ requestUserId:_cfgUser()?.id,
+  const res = await window.api.connection.handoffActivate({ requestUserId:sessionUser()?.id,
     pilotTerminalId, rolloutAll:!!rolloutAll });
   if (!res?.ok) return toast(res?.error || 'No se pudo activar el traslado', 'err');
   toast(rolloutAll ? 'Cambio general activo. Verifica todas las terminales en el Server nuevo.'
@@ -2830,14 +2825,14 @@ async function activarTrasladoTerminales(rolloutAll) {
 }
 
 async function cambiarModoConexion(mode) {
-  const res = await window.api.settings.set({ key: 'connection_mode', value: mode, requestUserId: _cfgUser()?.id });
+  const res = await window.api.settings.set({ key: 'connection_mode', value: mode, requestUserId: sessionUser()?.id });
   if (res && res.ok === false) { toast(res.error || 'No se pudo cambiar el modo', 'err'); return; }
   toast(`Modo: ${mode} · reinicia la app para aplicar`);
   _connReRender();
 }
 
 async function generarClaveConexion() {
-  const res = await window.api.connection.generateKey({ requestUserId: _cfgUser()?.id });
+  const res = await window.api.connection.generateKey({ requestUserId: sessionUser()?.id });
   if (!res || res.ok === false) { toast(res?.error || 'No se pudo generar la clave', 'err'); return; }
   toast('✓ Clave de acceso generada');
   _connReRender();
@@ -2848,7 +2843,7 @@ async function guardarClienteConexion() {
   const port = document.getElementById('conn-port')?.value?.trim() || '8443';
   const key  = document.getElementById('conn-key')?.value?.trim();
   if (!ip)  { toast('Escribe la IP del servidor', 'w'); return; }
-  const uid = _cfgUser()?.id;
+  const uid = sessionUser()?.id;
   await window.api.settings.set({ key: 'connection_server_ip',   value: ip,   requestUserId: uid });
   await window.api.settings.set({ key: 'connection_server_port', value: port, requestUserId: uid });
   if (key) await window.api.settings.set({ key: 'connection_access_key', value: key, requestUserId: uid });
@@ -2861,7 +2856,7 @@ async function probarConexionCliente() {
   const out  = document.getElementById('conn-test-result');
   if (!ip) { toast('Escribe la IP primero', 'w'); return; }
   if (out) out.innerHTML = 'Probando…';
-  const res = await window.api.connection.test({ requestUserId: _cfgUser()?.id, host: ip, port });
+  const res = await window.api.connection.test({ requestUserId: sessionUser()?.id, host: ip, port });
   if (res && res.ok && res.reachable) {
     if (out) out.innerHTML = `<span style="color:var(--green)">✓ Conectado · ${res.ms} ms</span>`;
   } else {
@@ -2873,14 +2868,14 @@ async function agregarTerminalAllow() {
   const id   = document.getElementById('conn-add-id')?.value?.trim();
   const name = document.getElementById('conn-add-name')?.value?.trim();
   if (!id) { toast('Escribe el ID de la terminal', 'w'); return; }
-  const res = await window.api.connection.setAllowedTerminal({ requestUserId: _cfgUser()?.id, terminalId: id, name });
+  const res = await window.api.connection.setAllowedTerminal({ requestUserId: sessionUser()?.id, terminalId: id, name });
   if (!res || res.ok === false) { toast(res?.error || 'No se pudo autorizar', 'err'); return; }
   toast('✓ Terminal autorizada');
   _connReRender();
 }
 
 async function quitarTerminalAllow(id) {
-  const res = await window.api.connection.setAllowedTerminal({ requestUserId: _cfgUser()?.id, terminalId: id, remove: true });
+  const res = await window.api.connection.setAllowedTerminal({ requestUserId: sessionUser()?.id, terminalId: id, remove: true });
   if (!res || res.ok === false) { toast(res?.error || 'No se pudo quitar', 'err'); return; }
   toast('✓ Terminal quitada');
   _connReRender();
@@ -2888,7 +2883,7 @@ async function quitarTerminalAllow(id) {
 
 async function asignarNegocioTerminal(terminalId, businessId) {
   const res = await window.api.connection.setTerminalBusinesses({
-    requestUserId: _cfgUser()?.id,
+    requestUserId: sessionUser()?.id,
     terminalId,
     businessIds: businessId ? [businessId] : [],
   });
@@ -2983,7 +2978,7 @@ let auditFilter = '';
 // ══════════════════════════════════════════════════════════════════════════════
 
 async function renderECFConfig(container) {
-  const requestUserId = _cfgUser()?.id;
+  const requestUserId = sessionUser()?.id;
   const cfgRes = await window.api.ecf.getConfig({ requestUserId }).catch(() => null);
   if (!cfgRes?.ok) return;
   const cfg = cfgRes.data || {};

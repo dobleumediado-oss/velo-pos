@@ -436,7 +436,7 @@ async function renderDash(el) {
   // cerca del inicio del mes.
   let periodSales = sales;
   if (dashPeriod === '3days') {
-    const cutoff = new Date(Date.now() - 3*24*60*60*1000).toISOString().split('T')[0];
+    const cutoff = localDateStr(new Date(Date.now() - 3*24*60*60*1000));
     periodSales  = (weekSales||[]).filter(s => isOperationalSale(s)
       && (s.sale_date||'').slice(0,10) >= cutoff);
   } else if (dashPeriod === 'week') {
@@ -464,7 +464,7 @@ async function renderDash(el) {
     if (dashPeriod === 'today') {
       return cotizaciones.filter(s => (s.sale_date||'').slice(0,10) === today_);
     } else if (dashPeriod === '3days') {
-      const c3 = new Date(Date.now()-3*24*60*60*1000).toISOString().split('T')[0];
+      const c3 = localDateStr(new Date(Date.now()-3*24*60*60*1000));
       return cotizaciones.filter(s => (s.sale_date||'').slice(0,10) >= c3);
     } else if (dashPeriod === 'week') {
       return cotizaciones;
@@ -477,7 +477,7 @@ async function renderDash(el) {
   const trend7 = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
-    trend7.push(dailyByDate[d.toISOString().split('T')[0]]?.total || 0);
+    trend7.push(dailyByDate[localDateStr(d)]?.total || 0);
   }
   const trendMax = Math.max(1, ...trend7);
   [
@@ -709,7 +709,7 @@ async function renderDash(el) {
   for (let i = 6; i >= 0; i--) {
     const d  = new Date();
     d.setDate(d.getDate() - i);
-    const ds = d.toISOString().split('T')[0];
+    const ds = localDateStr(d);
     days7.push({
       date:  ds,
       label: d.toLocaleDateString('es-DO', { weekday: 'short' }),
@@ -770,7 +770,7 @@ async function renderDash(el) {
   } else if (chartPeriod === '30d') {
     for (let i = 29; i >= 0; i--) {
       const d  = new Date(); d.setDate(d.getDate() - i);
-      const ds = d.toISOString().split('T')[0];
+      const ds = localDateStr(d);
       chartLabels.push(d.getDate() + '/' + (d.getMonth()+1));
       chartData.push(dailyByDate[ds]?.total || 0);
       chartDates.push(ds);
@@ -793,7 +793,7 @@ async function renderDash(el) {
     });
     for (let i = 11; i >= 0; i--) {
       const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
-      const mp = d.toISOString().slice(0,7);
+      const mp = localMonthStr(d);
       chartLabels.push(d.toLocaleDateString('es-DO',{month:'short'}));
       chartData.push(trendByMonth[mp] || 0);
       chartDates.push(mp);
@@ -859,7 +859,7 @@ async function renderDash(el) {
   const backupOk     = lastBackup === hoy;
   const backupAyer   = lastBackup === (() => {
     const d = new Date(); d.setDate(d.getDate() - 1);
-    return d.toISOString().split('T')[0];
+    return localDateStr(d);
   })();
   const backupColor  = backupOk ? 'g' : backupAyer ? 'a' : 'r';
   const backupMsg    = backupOk

@@ -9,12 +9,8 @@ let _enviosCache     = [];  // última lista cargada — para Ver/Editar sin re-
 let _enviosView      = 'activos'; // los cancelados viven en Historial, no en la operación diaria
 let _enviosRoot      = null;
 
-function _eUser() {
-  if (window._currentUser) return window._currentUser;
-  try { return JSON.parse(sessionStorage.getItem('vp_user')); } catch { return null; }
-}
 const _eFmt   = n => 'RD$' + (n||0).toLocaleString('es-DO', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const _eToday = () => new Date().toISOString().split('T')[0];
+const _eToday = () => today();
 const _eEsc   = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
   .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
@@ -128,7 +124,7 @@ const EXPRESOS_RD = {
 async function renderEnvios(el) {
   _enviosRoot = el;
   el.innerHTML = window.experienceLoading?.('Preparando envíos y rutas…') || '<div class="empty"><p>Cargando envíos…</p></div>';
-  const user = _eUser();
+  const user = sessionUser();
   if (!user) return;
 
   if (!window.api?.deliveries) {
@@ -297,7 +293,7 @@ async function renderEnvios(el) {
 
 // ── Modal nuevo envío ─────────────────────────
 function modalNuevoEnvio(parentEl, vehiculos) {
-  const user = _eUser();
+  const user = sessionUser();
   const expresoOpts = Object.keys(EXPRESOS_RD)
     .map(e => `<option value="${e}">${e}</option>`).join('');
 
@@ -916,7 +912,7 @@ function editarEnvio(id) {
   if (!['pendiente', 'en_camino'].includes(e.status)) {
     _eToast('Solo se pueden editar envíos pendientes o en camino'); return;
   }
-  const user = _eUser();
+  const user = sessionUser();
   const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const esExpreso = e.delivery_type === 'expreso' || !!e.carrier_name;
   const feeLocked = !!e.expense_id;
@@ -972,7 +968,7 @@ function editarEnvio(id) {
 
 // ── Actualizar estado del envío ───────────────
 window.actualizarEnvio = async (id, status) => {
-  const user   = _eUser();
+  const user   = sessionUser();
   const env    = (_enviosCache || []).find(x => Number(x.id) === Number(id));
   const labels = {
     en_camino: '¿Marcar como En camino?',

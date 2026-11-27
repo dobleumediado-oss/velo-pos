@@ -4,7 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const businessCtx = require('./business-context');
+const { createConsoleVerifier } = require('./console-authority');
 const conn = require('./connection');
+const { isLoopback } = require('../../lib/network-addresses');
 const { rpcTimeoutFor } = require('./ipc-bridge');
 const { markHandoffCopies } = require('./terminal-handoff');
 const {
@@ -53,11 +55,6 @@ function _readBody(req) {
     req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
-}
-
-function _isLoopback(address) {
-  const remote = String(address || '');
-  return remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
 }
 
 function _primaryName(rootDataDir, fallback) {
@@ -334,6 +331,8 @@ function startServerService({
     req.pipe(upstream);
   };
 
+  const verifyConsole = createConsoleVerifier({ secret:() => loadServiceConfig(rootDataDir).consoleAuthorityKey });
+
   const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/health') {
       const config = loadServiceConfig(rootDataDir);
@@ -349,7 +348,7 @@ function startServerService({
     // Enrolamiento de una sola vez para la interfaz instalada en la MISMA PC
     // del servicio. Nunca se expone a LAN/Tailscale y se cierra después de usarlo.
     if (req.method === 'POST' && req.url === '/local-bootstrap') {
-      if (!_isLoopback(req.socket.remoteAddress)) {
+      if (!isLoopback(req.socket.remoteAddress)) {
         return _json(res, 403, conn.makeResponse(false, null, conn.RPC_ERRORS.FORBIDDEN));
       }
       let parsed;
@@ -411,7 +410,7 @@ function startServerService({
     const requestedBusinessId = String(parsed?.auth?.businessId || '');
     const serviceChannel = String(parsed?.channel || '').startsWith('service:');
     const serverAdminChannel = String(parsed?.channel || '').startsWith('serverAdmin:');
-    if (serverAdminChannel && !_isLoopback(req.socket.remoteAddress)) {
+    if (serverAdminChannel && !isLoopback(req.socket.remoteAddress)) {
       return _json(res, 403, conn.makeResponse(false, null, conn.RPC_ERRORS.FORBIDDEN));
     }
     const authError = authorize(parsed?.auth, requestedBusinessId, {
@@ -419,6 +418,11 @@ function startServerService({
     });
     if (authError) return _json(res, authError === conn.RPC_ERRORS.UNAUTHORIZED ? 401 : 403,
       conn.makeResponse(false, null, authError));
+
+    if (String(parsed?.channel || '').startsWith('serverAdmin:') &&
+        !verifyConsole(parsed.channel, parsed.args, parsed.auth || {})) {
+      return _json(res, 403, conn.makeResponse(false, null, conn.RPC_ERRORS.FORBIDDEN));
+    }
 
     if (parsed.channel === 'service:businesses:list') {
       const config = loadServiceConfig(rootDataDir);

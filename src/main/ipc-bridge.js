@@ -36,6 +36,29 @@ let _ipcMain = null;
 try { const e = require('electron'); if (e && e.ipcMain) _ipcMain = e.ipcMain; } catch { /* node puro */ }
 
 const _handlers = new Map();
+let _security = null;
+function currentActor() { return _als.getStore()?.ticket?.actor || null; }
+function currentSessionId() { return _als.getStore()?.ticket?.sessionId || null; }
+async function _execute(channel, arg, context, run) {
+  const ticket = _security ? await _security.begin(channel, arg, context) : { args:arg, context };
+  return _als.run({ ...context, ticket }, async () => {
+    const result = channel === 'auth:session' || (channel === 'auth:logout' && _security && !ticket.actor)
+      ? { ok:true } : await run(ticket.args);
+    return _security ? _security.complete(channel, result, ticket) : result;
+  });
+}
+function _forwardCredentials(channel, args, cfg) {
+  const ticket = _als.getStore()?.ticket;
+  if (channel.startsWith('serverAdmin:') && _security) {
+    const actor = ticket?.actor;
+    const proof = _consoleProof?.({ channel, args, terminalId:cfg.terminalId, actor,
+      sourceBusinessId:ticket?.context?.businessId, remote:!!ticket?.remoteToken });
+    if (!proof) throw new Error('FORBIDDEN');
+    return { ...cfg, businessId:'principal', consoleProof:proof };
+  }
+  return { ...cfg, sessionToken:ticket?.remoteToken };
+}
+let _consoleProof = null;
 
 // Contexto de modo/conexión, inyectado en el arranque (main.js). Por defecto
 // 'local' → comportamiento actual intacto aunque no se configure nada.
@@ -109,7 +132,7 @@ function _notifyMutation(channel) {
 // - local/server: ejecuta el handler registrado.
 async function routeCall(channel, arg) {
   if (_ctx.mode() === 'client') {
-    const cfg = _ctx.client() || {};
+    const cfg = _forwardCredentials(channel, arg, _ctx.client() || {});
     const res = await rpcCall({ ...cfg, channel, args: arg, timeoutMs: rpcTimeoutFor(channel) });
     if (res && res.ok === true) return res.data;
     const err = new Error(_rpcErrorMessage(res));
@@ -144,12 +167,8 @@ function dispatch(channel, args, ctx) {
   // `null` lanza TypeError ANTES del try/catch y el servidor responde HANDLER_ERROR.
   // Restaurar `undefined` hace que el modo cliente se comporte igual que el local.
   const normArgs = args === null ? undefined : args;
-  return _als.run({
-    terminalId: ctx && ctx.terminalId,
-    businessId: ctx && ctx.businessId,
-  }, () =>
-    _withCutoverMessage(() => fn(normArgs)).then((r) => { _notifyMutation(channel); return r; })
-  );
+  return _execute(channel, normArgs, { ...ctx, transport:'rpc' }, normalized =>
+    _withCutoverMessage(() => fn(normalized)).then((r) => { _notifyMutation(channel); return r; }));
 }
 
 // ── Interceptor de ipcMain.handle (migración centralizada) ────────────────────
@@ -157,31 +176,32 @@ function dispatch(channel, args, ctx) {
 //   (1) disponible para dispatch de red (el servidor puede servirlo), y
 //   (2) mode-aware en el lado renderer: en modo 'client' (y si no es local-only)
 //       reenvía al servidor; en 'local'/'server' ejecuta el handler local.
-// En modo 'local' (por defecto) es un PASSTHROUGH → cero cambio de comportamiento.
+// La autoridad configurada en main valida sesión/emisor antes de toda ejecución.
 // Los handlers de este proyecto usan la firma (event, arg) e ignoran event, así
 // que el dispatch de red pasa event=null sin problema.
 // `localOnly`: canales que NUNCA se reenvían (identidad, conexión, licencia,
 // updater, settings) porque son propios de la máquina.
-function installIpcInterceptor(ipcMainRef, { localOnly } = {}) {
+function installIpcInterceptor(ipcMainRef, { localOnly, security, consoleProof } = {}) {
   if (!ipcMainRef || typeof ipcMainRef.handle !== 'function' || ipcMainRef.__veloBridgeWrapped) return false;
+  _security = security || null;
+  _consoleProof = consoleProof || null;
   const localSet = localOnly instanceof Set ? localOnly : new Set(localOnly || []);
   const orig = ipcMainRef.handle.bind(ipcMainRef);
   ipcMainRef.handle = (channel, fn) => {
     _handlers.set(channel, (arg) => fn(null, arg));
-    orig(channel, async (event, arg) => {
+    orig(channel, (event, arg) => _execute(channel, arg, { transport:'ipc', event }, async normalized => {
       if (_ctx.mode() === 'client' && !localSet.has(channel)) {
-        const cfg = _ctx.client() || {};
-        const res = await rpcCall({ ...cfg, channel, args: arg, timeoutMs: rpcTimeoutFor(channel) });
-        if (res && res.ok === true) return res.data;
+        const cfg = _forwardCredentials(channel, normalized, _ctx.client() || {});
+        const res = await rpcCall({ ...cfg, channel, args:normalized, timeoutMs:rpcTimeoutFor(channel) });
+        if (res?.ok === true) return res.data;
         const err = new Error(_rpcErrorMessage(res));
-        err.offline = !!(res && res.offline);
-        err.rpc = res && res.error;
+        err.offline = !!res?.offline; err.rpc = res?.error;
         throw err;
       }
-      const out = await _withCutoverMessage(() => fn(event, arg));
-      _notifyMutation(channel); // server/local: avisa a otras terminales si el canal muta datos compartidos
+      const out = await _withCutoverMessage(() => fn(event, normalized));
+      _notifyMutation(channel);
       return out;
-    });
+    }));
   };
   ipcMainRef.__veloBridgeWrapped = true;
   return true;
@@ -191,7 +211,12 @@ function installIpcInterceptor(ipcMainRef, { localOnly } = {}) {
 // por clave, p.ej. settings). Devuelve la data real o LANZA con offline.
 function getMode() { return _ctx.mode(); }
 async function forwardToServer(channel, args) {
-  const cfg = _ctx.client() || {};
+  if (channel === 'auth:login' && _security) {
+    const ticket = _als.getStore()?.ticket;
+    if (!ticket) throw new Error('SESSION_REQUIRED');
+    ticket.remoteLogin = true;
+  }
+  const cfg = _forwardCredentials(channel, args, _ctx.client() || {});
   const res = await rpcCall({ ...cfg, channel, args, timeoutMs: rpcTimeoutFor(channel) });
   if (res && res.ok === true) return res.data;
   const err = new Error(res && res.offline ? 'SERVER_OFFLINE' : ((res && res.error) || 'RPC_ERROR'));
@@ -214,6 +239,8 @@ module.exports = {
   forwardToServer,
   currentTerminalId,
   currentBusinessId,
+  currentActor,
+  currentSessionId,
   rpcTimeoutFor,
   hasChannel,
   channelCount,

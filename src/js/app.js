@@ -432,32 +432,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   } catch (e) { /* si el preflight falla, seguir normal (nunca bloquear modo local) */ }
 
-  // Cargar todos los datos vía IPC
-  await loadAppData();
-  if (typeof printerMonitorStart === 'function') printerMonitorStart();
-
-  // Multi-negocio se elige desde el login. Si cambia el negocio activo,
-  // main reinicia Velo POS para montar la base de datos correcta.
-
-  // Restaurar sesión de sessionStorage
-  const saved = sessionStorage.getItem('vp_user');
-  if (saved) {
-    try { user = JSON.parse(saved); window._currentUser = user; } catch {}
-  }
-  if (user && window.api?.users?.getById) {
-    try {
-      const refreshed = await window.api.users.getById(user.id);
-      if (refreshed?.ok && refreshed.data) {
-        user = refreshed.data;
-        window._currentUser = user;
-        sessionStorage.setItem('vp_user', JSON.stringify(user));
-      }
-    } catch {}
-  }
+  // sessionStorage solo es caché visual; la identidad siempre viene de main.
+  let identity = null;
+  try { identity = await window.api.auth.session(); } catch {}
+  user = identity?.ok ? identity.user : null;
+  window._currentUser = user;
   if (user) {
+    sessionStorage.setItem('vp_user', JSON.stringify(user));
+    await loadAppData();
+    if (typeof printerMonitorStart === 'function') printerMonitorStart();
     _startSessionHeartbeat();
     renderApp();
-  } else renderLogin();
+  } else {
+    sessionStorage.removeItem('vp_user');
+    const branding = await window.api.settings.getAll().catch(() => ({}));
+    CFG.biz = branding.biz_name || CFG.biz;
+    CFG.biz_logo = branding.biz_logo || '';
+    CFG.module_multi_negocio = branding.module_multi_negocio || '0';
+    renderLogin();
+  }
 
   // ── Suscribirse a eventos del updater ──────────────────────────
   // onProgress: progreso de descarga (barra flotante)
@@ -1130,6 +1123,7 @@ function renderLogin() {
     sessionStorage.setItem('vp_user', JSON.stringify(user));
     _startSessionHeartbeat();    // mantiene viva la sesión única de esta terminal
     await loadAppData();
+    if (typeof printerMonitorStart === 'function') printerMonitorStart();
     renderApp();
 
     // ── Verificar primer login / cambio de contraseña obligatorio ──

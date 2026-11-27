@@ -7,84 +7,95 @@
 //          · Precios retail / mayorista
 // ══════════════════════════════════════════════
 
-let posSearch = '';
 
-const POS_CART_WIDTH_STORAGE_KEY = 'velo.pos.cartWidthPx';
 
-function _posCartWidthBounds(wrap) {
-  const available = Number(wrap?.clientWidth || window.innerWidth || 0);
-  const min = 300;
-  // Conserva espacio suficiente para buscar y seleccionar productos.
-  const max = Math.max(min, Math.min(720, available - 360));
-  return { min, max };
-}
 
-function _posStoredCartWidth() {
-  try {
-    const value = Number(window.localStorage?.getItem(POS_CART_WIDTH_STORAGE_KEY));
-    return Number.isFinite(value) && value > 0 ? value : 382;
-  } catch { return 382; }
-}
+const posRuntime = window.VeloPOSModules.runtime({
+  documents: posDocumentState,
+  payment: {
+ readEnvironment: () => ({ config: CFG, ncfLabels: NCF_TYPE_LABELS, role: user?.role, salespeople: DB.salespeople || [], tradeInEnabled: window._vertical?.modules?.trade_in, rates: typeof _ratesData === 'undefined' ? null : _ratesData, api: window.api }),
+ currentInv: (...args) => currentInv(...args), getDocument: () => document,
+ setBaseTotals: value => posRuntime.setBaseTotals(value), setUsdRate: value => { window._cbrUsdRate = value; },
+ setPreview(value) { if ('available' in value) window._ncfAvail = value.available; if ('proximo' in value) window._ncfProximo = value.proximo; if ('invoice' in value) window._proximaFactura = value.invoice; },
+ renderView: (...args) => window.VeloPOSModules.paymentModal(...args),
+ openModal: (...args) => openModal(...args), setTimeout: (...args) => setTimeout(...args),
+ posTieneQueCobrar: (...args) => posTieneQueCobrar(...args),
+ calcTotals: (...args) => calcTotals(...args),
+ _posTradeInAmount: (...args) => _posTradeInAmount(...args),
+ _posAmountDue: (...args) => _posAmountDue(...args),
+ _posUserCanSellCredit: (...args) => _posUserCanSellCredit(...args),
+ _posUserCreditLimit: (...args) => _posUserCreditLimit(...args),
+ _posCashierAutoCreditLimit: (...args) => _posCashierAutoCreditLimit(...args),
+ _cbrBankAccounts: (...args) => _cbrBankAccounts(...args),
+ posEscHtml: (...args) => posEscHtml(...args),
+ fmt: (...args) => fmt(...args),
+ svg: (...args) => svg(...args),
+ today: (...args) => today(...args),
+ _cbrNeedsAccount: (...args) => _cbrNeedsAccount(...args),
+ posInvoiceTaxDisabled: (...args) => posInvoiceTaxDisabled(...args),
+ posQuoteActionLabel: (...args) => posQuoteActionLabel(...args),
+ cbrCalcCambio: (...args) => cbrCalcCambio(...args),
+ cbrCalcInitial: (...args) => cbrCalcInitial(...args),
+ cbrInitialMethodChanged: (...args) => cbrInitialMethodChanged(...args),
+ cbrUpdatePaymentCurrency: (...args) => cbrUpdatePaymentCurrency(...args),
+ posRenderPrintOutput: (...args) => posRenderPrintOutput(...args),
+ posNcfSequenceAvailable: (...args) => posNcfSequenceAvailable(...args),
+ cbrPopulateNcfTypes: (...args) => cbrPopulateNcfTypes(...args),
+ cbrDocHint: (...args) => cbrDocHint(...args),
+  },
 
-function _posApplyCartWidth(wrap, side, requestedWidth) {
-  const { min, max } = _posCartWidthBounds(wrap);
-  const width = Math.max(min, Math.min(max, Number(requestedWidth) || 382));
-  side.style.width = `${Math.round(width)}px`;
-  side.style.minWidth = `${Math.round(width)}px`;
-  return width;
-}
-
-function _posSetupCartResize(wrap, side, handle) {
-  if (!wrap || !side || !handle) return;
-  let preferredWidth = _posStoredCartWidth();
-  _posApplyCartWidth(wrap, side, preferredWidth);
-
-  const save = () => {
-    try { window.localStorage?.setItem(POS_CART_WIDTH_STORAGE_KEY, String(Math.round(preferredWidth))); }
-    catch { /* la preferencia visual nunca bloquea el POS */ }
-  };
-  const setFromPointer = event => {
-    preferredWidth = wrap.getBoundingClientRect().right - event.clientX;
-    _posApplyCartWidth(wrap, side, preferredWidth);
-  };
-  handle.addEventListener('pointerdown', event => {
-    event.preventDefault();
-    handle.classList.add('dragging');
-    handle.setPointerCapture?.(event.pointerId);
-    setFromPointer(event);
-  });
-  handle.addEventListener('pointermove', event => {
-    if (!handle.classList.contains('dragging')) return;
-    setFromPointer(event);
-  });
-  const finish = event => {
-    if (!handle.classList.contains('dragging')) return;
-    handle.classList.remove('dragging');
-    handle.releasePointerCapture?.(event.pointerId);
-    save();
-  };
-  handle.addEventListener('pointerup', finish);
-  handle.addEventListener('pointercancel', finish);
-  handle.addEventListener('keydown', event => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key)) return;
-    event.preventDefault();
-    const { min } = _posCartWidthBounds(wrap);
-    preferredWidth = event.key === 'Home'
-      ? 382
-      : preferredWidth + (event.key === 'ArrowLeft' ? 20 : -20);
-    preferredWidth = Math.max(min, preferredWidth);
-    _posApplyCartWidth(wrap, side, preferredWidth);
-    save();
-  });
-
-  window._posCartResizeObserver?.disconnect?.();
-  if (typeof ResizeObserver !== 'undefined') {
-    window._posCartResizeObserver = new ResizeObserver(() => {
-      _posApplyCartWidth(wrap, side, preferredWidth);
-    });
-    window._posCartResizeObserver.observe(wrap);
-  }
-}
+  factories: { catalog: window.VeloPOSCatalogQuery, scanner: window.VeloPOSScanner, drafts: window.VeloPOSDrafts, customers: window.VeloPOSModules.customers, payment: window.VeloPOSModules.paymentController },
+  catalog: { normalize: value => searchNorm(value), match: (value, query) => matchText(value, query) },
+  scanner: {
+    getDocument: () => document, now: () => Date.now(), createAbortController: () => new AbortController(),
+    onQueryChanged: () => renderPOSGrid(),
+    onEnter: value => _posResolveScan(value), onScan: code => _posHandleScan(code),
+    onCategory: () => renderPOSGrid(),
+  },
+  drafts: {
+    state: posDocumentState,
+    currentInv: (...args) => currentInv(...args),
+    posSaveDraft: (...args) => posSaveDraft(...args),
+    toast: (...args) => toast(...args),
+    posDocumentLabel: (...args) => posDocumentLabel(...args),
+    removeInvoice: (...args) => removeInvoice(...args),
+    renderInvTabs: (...args) => renderInvTabs(...args),
+    renderCart: (...args) => renderCart(...args),
+    renderPOSGrid: (...args) => renderPOSGrid(...args),
+    renderPOSCustomerSelection: (...args) => renderPOSCustomerSelection(...args),
+    posDeleteDraft: (...args) => posDeleteDraft(...args),
+    closeModal: (...args) => closeModal(...args),
+    openModal: (...args) => openModal(...args),
+    posEscHtml: (...args) => posEscHtml(...args),
+    posTicketTitle: (...args) => posTicketTitle(...args),
+    fmt: (...args) => fmt(...args),
+    calcTotals: (...args) => calcTotals(...args),
+    posConduceCanAccess: (...args) => posConduceCanAccess(...args),
+    posListDrafts: (...args) => posListDrafts(...args),
+    posRegisteredCustomerName: (...args) => posRegisteredCustomerName(...args),
+    posSetTab: (...args) => posSetTab(...args),
+    _posWorkspaceCleanInvoice: (...args) => _posWorkspaceCleanInvoice(...args),
+    renumberInvoices: (...args) => renumberInvoices(...args),
+  },
+  customers: {
+    getCustomers: () => DB.customers, getDocument: () => document,
+    currentInv: (...args) => currentInv(...args),
+    searchNorm: (...args) => searchNorm(...args),
+    digitsOf: (...args) => digitsOf(...args),
+    matchText: (...args) => matchText(...args),
+    posEscHtml: (...args) => posEscHtml(...args),
+    fmt: (...args) => fmt(...args),
+    svg: (...args) => svg(...args),
+    _setPosPmode: (...args) => _setPosPmode(...args),
+    renderInvTabs: (...args) => renderInvTabs(...args),
+    renderCart: (...args) => renderCart(...args),
+    toast: (...args) => toast(...args),
+    posScheduleWorkspaceSave: (...args) => posScheduleWorkspaceSave(...args),
+    calcTotals: (...args) => calcTotals(...args),
+    cbrRefreshTotals: (...args) => cbrRefreshTotals(...args),
+    cbrDocHint: (...args) => cbrDocHint(...args),
+  },
+});
 
 function posConduceCanAccess() {
   if (window._vertical?.id === 'tech') return false;
@@ -96,53 +107,10 @@ function posConduceCanAccess() {
   return CFG?.module_conduce === '1' && (user?.role === 'superadmin' || roles.includes(user?.role));
 }
 
-function _posIsManualNumericEntry(control) {
-  return control?.dataset?.posPrice === 'on' || control?.id === 'pos-discount-input';
-}
 
-function _posBarcodeKeydown(e, scan, barcodeAbort) {
-  if (!document.getElementById('pos-search')) {
-    barcodeAbort.abort();
-    return;
-  }
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-
-  // Los importes manuales no son códigos de barras, aun si se teclean rápido.
-  if (_posIsManualNumericEntry(document.activeElement)) {
-    scan.buf = '';
-    scan.lastTs = 0;
-    return;
-  }
-
-  const now = Date.now();
-  const gap = now - scan.lastTs;
-  scan.lastTs = now;
-
-  if (e.key === 'Enter') {
-    const isScan = scan.buf.length >= 3 && gap <= 30;
-    const code = scan.buf;
-    scan.buf = '';
-    if (isScan) {
-      e.preventDefault();
-      e.stopPropagation();
-      _posHandleScan(code);
-    }
-    return;
-  }
-
-  if (e.key.length !== 1) return;
-  if (gap > 30) scan.buf = '';
-  scan.buf += e.key;
-
-  // En campos ordinarios se bloquea la ráfaga del lector para que un código
-  // numérico no se convierta, por ejemplo, en una cantidad del carrito.
-  const el = document.activeElement;
-  if (el && el.id !== 'pos-search' &&
-      ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) &&
-      gap <= 30 && scan.buf.length >= 2) {
-    e.preventDefault();
-  }
-}
+// Fachadas de compatibilidad para consumidores existentes.
+function _posIsManualNumericEntry(control) { return posRuntime.scanner.isManual(control); }
+function _posBarcodeKeydown(event, scan, abort) { return posRuntime.scanner.keydown(event, scan, abort); }
 
 async function renderPOS(el) {
   try {
@@ -184,7 +152,7 @@ async function renderPOS(el) {
         <div class="ic">${svg('search')}</div>
         <input class="inp" id="pos-search" type="text"
                placeholder="Buscar producto, código..."
-               value="${posSearch}"/>
+               value="${posRuntime.getSearch()}"/>
       </div>
       <select class="inp" id="pos-cat" style="width:140px">
         <option value="">Todas</option>
@@ -267,39 +235,7 @@ async function renderPOS(el) {
     el.appendChild(wrap);
     _posSetupCartResize(wrap, right, cartResizer);
 
-    setTimeout(() => {
-      const si = document.getElementById('pos-search');
-      const sc = document.getElementById('pos-cat');
-      if (si) {
-        si.addEventListener('input', e => { posSearch = e.target.value; renderPOSGrid(); });
-        // Enter en el buscador: resuelve el producto (código interno o de barras).
-        si.addEventListener('keydown', e => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            _posResolveScan(si.value);
-          }
-        });
-      }
-      if (sc) sc.addEventListener('change', () => renderPOSGrid());
-      document.getElementById('pos-search')?.focus();
-
-      // ── Captura global del lector de código de barras ─────────────────
-      // Un escaneo SIEMPRE debe agregar el producto — nunca debe caer como
-      // cantidad en un campo enfocado. El lector USB "teclea" mucho más rápido
-      // que una persona; detectamos esa ráfaga por el tiempo entre teclas y la
-      // desviamos al alta de producto, bloqueando que contamine el campo de
-      // cantidad (donde un código numérico se interpretaba como "todo el stock").
-      // Se instala una sola vez y se limpia cuando el POS se desmonta.
-      if (window._barcodeListenerAbort) {
-        window._barcodeListenerAbort.abort(); // limpiar listener anterior
-      }
-      const barcodeAbort = new AbortController();
-      window._barcodeListenerAbort = barcodeAbort;
-
-      const scan = { buf: '', lastTs: 0 };
-      document.addEventListener('keydown', e => _posBarcodeKeydown(e, scan, barcodeAbort),
-        { capture: true, signal: barcodeAbort.signal });
-    }, 0);
+    setTimeout(() => posRuntime.scanner.attach(), 0);
 
     renderPOSGrid();
     renderInvTabs();
@@ -354,267 +290,23 @@ function _setPosPmode(mode) {
   renderCart();
 }
 
-// ── Grid de productos ─────────────────────────
-// En una sustitución, las unidades de la factura original vuelven al
-// inventario dentro de la misma operación: cuentan como disponibles.
-function posSubstitutionStock(productId) {
-  const credit = currentInv()?.substitutesStockCredit || {};
-  return Number(credit[Number(productId)] || 0);
-}
-
-function _posAvailableStock(product) {
-  // Serializado (VELO TECH POS): disponibilidad = unidades en stock. Fungible
-  // (auto-repuestos): campo numérico menos lo reservado en despacho.
-  const base = product && product.serialized
-    ? (Number(product.effective_stock) || 0)
-    : (Number(product?.stock) || 0);
-  return Math.max(0, base - (Number(product?.reserved_stock) || 0));
-}
-
-function renderPOSGrid() {
-  const grid = document.getElementById('pos-grid');
-  if (!grid) return;
-
-  const qNorm = searchNorm(posSearch);
-  const cat = document.getElementById('pos-cat')?.value || '';
-  const inv = currentInv();
-  const pm  = inv.pmode || 'retail';
-
-  const prods = DB.products.filter(p => {
-    const mCat = !cat || p.category === cat;
-    const mQ   = !qNorm ||
-      matchText(p.name, qNorm) ||
-      matchText(p.code, qNorm) ||
-      matchText(p.brand, qNorm) ||
-      matchText(p.model, qNorm) ||
-      matchText(p.barcode, qNorm);
-    return mCat && mQ && p.active !== 0;
-  });
-
-  if (!prods.length) {
-    grid.innerHTML = `
-      <div style="grid-column:1/-1;text-align:center;padding:44px;color:var(--muted2)">
-        <div class="pos-empty-icon" aria-hidden="true" style="margin-bottom:8px">${svg('search')}</div>
-        <div style="font-weight:600">Sin resultados</div>
-      </div>`;
-    return;
-  }
-
-  // HTML de una tarjeta de producto
-  const cardHTML = (p) => {
-    const price  = (pm === 'wholesale' && p.wholesale > 0) ? p.wholesale : p.price;
-    const available = _posAvailableStock(p);
-    const reserved = Number(p.reserved_stock) || 0;
-    const isOut  = available <= 0;
-    const isLow  = available > 0 && available <= p.stock_min;
-    const inCart = inv.cart.find(i => i.pid === p.id);
-    return `
-      <div class="prod-card ${isOut ? 'out' : ''}"
-           onclick="${isOut ? '' : `posAddItem(${p.id})`}"
-           id="pcard-${p.id}"
-           style="cursor:${isOut ? 'not-allowed' : 'pointer'};opacity:${isOut ? '.4' : '1'}">
-        <div class="pc-icon">${svg('pkg')}</div>
-        <div class="pc-name">${p.name}</div>
-        <div class="pc-code">${p.code}${p.condition && p.condition !== 'nuevo'
-          ? ` · <span style="color:var(--amber);font-weight:700;font-size:9px;text-transform:uppercase">${
-              p.condition === 'usado' ? 'USADO' :
-              p.condition === 'reacondicionado' ? 'REACOND.' :
-              p.condition === 'consignacion' ? 'CONSIG.' : 'ESPECIAL'
-            }</span>` : ''}</div>
-        <div class="pc-price">${fmt(price)}</div>
-        ${p.taxable === 0 ? '' : `<div style="font-size:9.5px;font-weight:700;color:var(--blue);margin-top:1px">ITBIS incl.</div>`}
-        ${p.model ? `<div style="font-size:10px;font-weight:600;color:var(--blue);margin-top:2px">${p.model}</div>` : ''}
-        <div class="pc-stock" style="color:${isLow ? 'var(--red)' : 'var(--muted2)'}">
-          ${isOut ? 'Sin disponibilidad' : `${available} disponibles`}${reserved > 0 ? ` · ${reserved} reservados` : ''}
-        </div>
-        ${inCart ? `<div style="margin-top:5px;font-size:10px;font-weight:700;
-          color:var(--green);background:var(--green-bg);padding:2px 6px;
-          border-radius:20px;display:inline-block">En carrito: ${inCart.qty}</div>` : ''}
-      </div>`;
-  };
-
-  // ── Renderizado incremental ──────────────────────────────────────
-  // Pintar 1200+ tarjetas de golpe congela la UI. Pintamos un lote inicial
-  // y cargamos el resto al hacer scroll en el contenedor de la grilla.
-  const BATCH = 60;
-  let rendered = Math.min(BATCH, prods.length);
-  grid.innerHTML = prods.slice(0, rendered).map(cardHTML).join('');
-
-  if (rendered < prods.length) {
-    const scroller = grid.closest('[style*="overflow"]') || grid.parentElement;
-    const loadMore = () => {
-      if (rendered >= prods.length) return;
-      grid.insertAdjacentHTML('beforeend',
-        prods.slice(rendered, rendered + BATCH).map(cardHTML).join(''));
-      rendered += BATCH;
-    };
-    if (scroller) {
-      // Listener nombrado para poder limpiarlo al re-renderizar la grilla.
-      if (scroller._posScrollHandler) scroller.removeEventListener('scroll', scroller._posScrollHandler);
-      scroller._posScrollHandler = () => {
-        if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 400) loadMore();
-      };
-      scroller.addEventListener('scroll', scroller._posScrollHandler);
-    }
-  }
-}
-
 // ── Tabs de facturas ──────────────────────────
-function posDocumentLabel(inv, lowercase = false) {
-  const labels = { factura:'Factura', cotizacion:'Cotización', conduce:'Conduce' };
-  const label = labels[inv?.itype] || 'Factura';
-  return lowercase ? label.toLowerCase() : label;
-}
 
-function posRegisteredCustomerName(inv) {
-  return Number(inv?.cliId) !== 1 && String(inv?.cliName || '').trim()
-    ? String(inv.cliName).trim() : '';
-}
 
-function posTicketTitle(inv, { tab = false } = {}) {
-  const customerName = posRegisteredCustomerName(inv);
-  if (customerName) return tab ? customerName : `${posDocumentLabel(inv)} · ${customerName}`;
-  return `${posDocumentLabel(inv)} #${inv?.id || 1}`;
-}
 
-function posSaveCurrentDraft(closeAfter = false) {
-  const inv = currentInv();
-  const row = posSaveDraft(inv);
-  if (!row) { toast('Agrega artículos o cargos antes de guardar el borrador', 'w'); return false; }
-  toast(`✓ Borrador de ${posDocumentLabel(inv, true)} guardado`);
-  if (closeAfter) {
-    inv.draftId = '';
-    removeInvoice(activeInvoice);
-    renderInvTabs(); renderCart(); renderPOSGrid(); renderPOSCustomerSelection();
-  } else {
-    renderInvTabs(); renderCart();
-  }
-  return true;
-}
 
-function posCloseTabNow(idx) {
-  removeInvoice(idx);
-  renderInvTabs();
-  renderCart();
-  renderPOSGrid();
-  renderPOSCustomerSelection();
-}
 
-function posCloseTabWithoutSaving(idx, deleteSaved = false) {
-  const inv = invoices[idx];
-  if (deleteSaved && inv?.draftId) posDeleteDraft(inv.draftId);
-  closeModal();
-  posCloseTabNow(idx);
-}
 
-function posPromptCloseTab(idx) {
-  const inv = invoices[idx];
-  if (!inv || (!(inv.cart || []).length && !(inv.charges || []).length)) {
-    posCloseTabNow(idx);
-    return;
-  }
-  const saved = !!inv.draftId;
-  openModal(`
-    <div class="modal-title">¿Qué deseas hacer con este ${posDocumentLabel(inv, true)}?</div>
-    <div class="modal-sub">${posEscHtml(posTicketTitle(inv))} · ${(inv.cart || []).length} artículo(s) · ${fmt(calcTotals(inv).total)}</div>
-    <div class="alrt a" style="margin-top:14px"><div class="alrt-dot a"></div><div><div class="alrt-title">Todavía no es un documento confirmado</div><div class="alrt-sub">Guardarlo como borrador no cobra, no mueve inventario y no genera numeración fiscal.</div></div></div>
-    <div class="modal-foot" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><div class="flex" style="gap:8px;flex-wrap:wrap">${saved ? `<button class="btn btn-out" style="color:var(--red)" onclick="posCloseTabWithoutSaving(${idx},true)">Eliminar borrador y cerrar</button><button class="btn btn-out" onclick="posCloseTabWithoutSaving(${idx},false)">Cerrar sin actualizar</button>` : `<button class="btn btn-out" style="color:var(--red)" onclick="posCloseTabWithoutSaving(${idx},false)">Cerrar sin guardar</button>`}<button class="btn btn-dark" onclick="closeModal();activeInvoice=${idx};posSaveCurrentDraft(true)">${saved ? 'Actualizar borrador y cerrar' : 'Guardar borrador y cerrar'}</button></div></div>`);
-}
 
-function posOpenDrafts() {
-  const conduceAvailable = posConduceCanAccess();
-  const drafts = posListDrafts().filter(row => conduceAvailable || row?.invoice?.itype !== 'conduce');
-  const documentScope = conduceAvailable
-    ? 'Facturas, cotizaciones y conduces'
-    : 'Facturas y cotizaciones';
-  openModal(`
-    <div class="modal-title">Borradores del Punto de Venta</div>
-    <div class="modal-sub">${documentScope} guardados en este equipo para continuar después.</div>
-    <div style="margin-top:14px;max-height:55vh;overflow:auto">${drafts.length ? drafts.map(row => {
-      const inv = row.invoice || {};
-      const total = calcTotals(inv).total;
-      const customer = posRegisteredCustomerName(inv) || inv.cliName || 'Consumidor Final';
-      const date = new Date(Number(row.updatedAt || row.createdAt || Date.now())).toLocaleString('es-DO',{dateStyle:'short',timeStyle:'short'});
-      return `<div class="card" style="padding:11px 12px;margin-bottom:8px"><div class="fxb" style="gap:10px"><div style="min-width:0"><div style="font-weight:700;font-size:12px">${posEscHtml(posDocumentLabel(inv))} · ${posEscHtml(customer)}</div><div style="font-size:10.5px;color:var(--muted2);margin-top:3px">${(inv.cart||[]).length} artículo(s) · ${fmt(total)} · Actualizado ${posEscHtml(date)}</div></div><div class="flex" style="gap:6px;flex-shrink:0"><button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="posRemoveSavedDraft('${row.id}')">Eliminar</button><button class="btn btn-dark btn-sm" onclick="posRestoreDraft('${row.id}')">Abrir</button></div></div></div>`;
-    }).join('') : '<div class="cart-empty" style="min-height:180px"><p>No hay borradores guardados</p><span style="font-size:11px;color:var(--muted2)">Usa “Guardar borrador” desde el carrito.</span></div>'}</div>
-    <div class="modal-foot"><button class="btn btn-out" onclick="closeModal()">Cerrar</button></div>`,'modal-lg');
-}
-
-function posRestoreDraft(draftId) {
-  const row = posListDrafts().find(item => item.id === String(draftId));
-  if (!row) { toast('El borrador ya no está disponible', 'w'); posOpenDrafts(); return; }
-  if (row?.invoice?.itype === 'conduce' && !posConduceCanAccess()) {
-    toast('Los conduces no están disponibles en esta edición', 'w');
-    return;
-  }
-  const alreadyOpen = invoices.findIndex(inv => inv.draftId === row.id);
-  if (alreadyOpen >= 0) {
-    closeModal(); posSetTab(alreadyOpen); toast('Ese borrador ya estaba abierto'); return;
-  }
-  const current = currentInv();
-  const replaceCurrent = !(current.cart || []).length && !(current.charges || []).length;
-  if (!replaceCurrent && invoices.length >= 20) { toast('Cierra una pestaña antes de abrir otro borrador', 'w'); return; }
-  const targetId = replaceCurrent ? current.id : invoices.length + 1;
-  const restored = _posWorkspaceCleanInvoice(row.invoice, targetId);
-  restored.draftId = row.id;
-  restored.draftCreatedAt = Number(row.createdAt) || Date.now();
-  restored.draftSavedAt = Number(row.updatedAt) || Date.now();
-  if (replaceCurrent) invoices[activeInvoice] = restored;
-  else { invoices.push(restored); activeInvoice = invoices.length - 1; renumberInvoices(); }
-  closeModal();
-  renderInvTabs(); renderCart(); renderPOSGrid(); renderPOSCustomerSelection();
-  toast(`✓ Borrador de ${posDocumentLabel(restored, true)} abierto`);
-}
-
-function posRemoveSavedDraft(draftId) {
-  if (!posDeleteDraft(draftId)) return;
-  invoices.forEach(inv => { if (inv.draftId === draftId) { inv.draftId=''; inv.draftSavedAt=0; } });
-  toast('Borrador eliminado');
-  posOpenDrafts();
-  renderInvTabs();
-}
-
-function posDiscardLinkedDraft(inv) {
-  if (!inv?.draftId) return false;
-  const deleted = posDeleteDraft(inv.draftId);
-  inv.draftId = '';
-  inv.draftCreatedAt = 0;
-  inv.draftSavedAt = 0;
-  return deleted;
-}
-
-function renderInvTabs() {
-  const wrap = document.getElementById('inv-tabs');
-  if (!wrap) return;
-  wrap.innerHTML = '';
-
-  invoices.forEach((inv, idx) => {
-    const total = calcTotals(inv).total;
-    const tab   = document.createElement('div');
-    tab.className = `inv-tab ${idx === activeInvoice ? 'on' : ''}`;
-    tab.title = `${posDocumentLabel(inv)} #${inv.id}${posRegisteredCustomerName(inv) ? ` · ${posRegisteredCustomerName(inv)}` : ''}${inv.draftId ? ' · Borrador guardado' : ''}`;
-    tab.innerHTML = `
-      <span>${posEscHtml(posTicketTitle(inv,{tab:true}))}${total > 0 ? ' ' + fmt(total) : ''}${inv.draftId ? ' · ●' : ''}</span>
-      <span class="inv-tab-close"
-            onclick="event.stopPropagation();posRemoveTab(${idx})">×</span>`;
-    tab.addEventListener('click', () => posSetTab(idx));
-    wrap.appendChild(tab);
-  });
-
-  const addBtn = document.createElement('button');
-  addBtn.className   = 'inv-tab-add';
-  addBtn.title       = 'Nueva factura';
-  addBtn.textContent = '+';
-  addBtn.onclick     = () => { addInvoice(); renderInvTabs(); renderCart(); renderPOSGrid(); renderPOSCustomerSelection(); };
-  wrap.appendChild(addBtn);
-  const drafts = posListDrafts();
-  const draftBtn = document.createElement('button');
-  draftBtn.className = 'inv-tab-add';
-  draftBtn.title = `${drafts.length} borrador(es) guardado(s)`;
-  draftBtn.textContent = drafts.length ? `B${drafts.length}` : 'B';
-  draftBtn.onclick = posOpenDrafts;
-  wrap.appendChild(draftBtn);
-}
+// Las llamadas dinámicas de HTML conservan sus nombres y contratos.
+function posSaveCurrentDraft(closeAfter = false) { return posRuntime.drafts.posSaveCurrentDraft(closeAfter); }
+function posCloseTabNow(idx) { return posRuntime.drafts.posCloseTabNow(idx); }
+function posCloseTabWithoutSaving(idx, deleteSaved = false) { return posRuntime.drafts.posCloseTabWithoutSaving(idx, deleteSaved); }
+function posPromptCloseTab(idx) { return posRuntime.drafts.posPromptCloseTab(idx); }
+function posOpenDrafts() { return posRuntime.drafts.posOpenDrafts(); }
+function posRestoreDraft(draftId) { return posRuntime.drafts.posRestoreDraft(draftId); }
+function posRemoveSavedDraft(draftId) { return posRuntime.drafts.posRemoveSavedDraft(draftId); }
+function posDiscardLinkedDraft(inv) { return posRuntime.drafts.posDiscardLinkedDraft(inv); }
 
 function posSetTab(idx) {
   activeInvoice = idx;
@@ -635,43 +327,19 @@ function posRemoveTab(idx) {
 // SIEMPRE agrega cantidad 1 (vía posAddItem). Reutilizada por el buscador
 // y por la captura global del lector.
 function _posResolveScan(q) {
-  q = String(q == null ? '' : q).trim();
-  if (!q) return;
+  const result = posRuntime.catalog.resolve(DB.products, q);
+  if (!result.query) return;
   const si = document.getElementById('pos-search');
-  const exacto = DB.products.find(p =>
-    p.active !== 0 && (
-      p.code?.toLowerCase()    === q.toLowerCase() ||
-      p.code?.toLowerCase()    === q.toLowerCase().replace(/^0+/, '') ||
-      p.barcode?.toLowerCase() === q.toLowerCase() ||
-      p.barcode?.toLowerCase() === q.toLowerCase().replace(/^0+/, '')
-    )
-  );
-  if (exacto) {
-    posAddItem(exacto.id);
-    if (si) si.value = '';
-    posSearch = '';
+  if (!result.exact) {
+    posRuntime.setSearch(result.query);
     renderPOSGrid();
-    toast(`✓ ${exacto.name} agregado`, 'ok');
-    return;
   }
-  // Sin coincidencia exacta: búsqueda parcial; se agrega solo si es única.
-  posSearch = q;
-  renderPOSGrid();
-  const qN = searchNorm(q);
-  const filtered = DB.products.filter(p =>
-    p.active !== 0 && (
-      matchText(p.name, qN) ||
-      matchText(p.code, qN) ||
-      matchText(p.barcode, qN) ||
-      matchText(p.model, qN)
-    )
-  );
-  if (filtered.length === 1) {
-    posAddItem(filtered[0].id);
+  if (result.product) {
+    posAddItem(result.product.id);
     if (si) si.value = '';
-    posSearch = '';
+    posRuntime.setSearch('');
     renderPOSGrid();
-    toast(`✓ ${filtered[0].name} agregado`, 'ok');
+    toast(`✓ ${result.product.name} agregado`, 'ok');
   }
 }
 
@@ -808,300 +476,6 @@ function posAddItem(pid) {
   }
   renderInvTabs();
   renderCart();
-}
-
-// ── Render carrito ────────────────────────────
-function renderCart() {
-  const wrap = document.getElementById('cart-wrap');
-  if (!wrap) return;
-  if (typeof posScheduleWorkspaceSave === 'function') posScheduleWorkspaceSave();
-
-  const inv = currentInv();
-  const checkoutLocked = !!inv.checkoutOrderId;
-  const { subtotal, itbis, total, disc, discAmt, chargesTotal, offerPlan, grossSubtotal } = calcTotals(inv);
-  const documentLabels = { factura: 'Factura', cotizacion: 'Cotización', conduce: 'Conduce' };
-  const editingType = posEditingDocumentType(inv);
-  const availableTypes = editingType
-    ? [editingType]
-    : (inv.replacesSaleId || inv.sourceQuoteId || inv.sourceConduceId || inv.substitutesSaleId || inv.reuseNcfOfSaleId)
-    ? ['factura']
-    : ['factura', 'cotizacion', ...(posConduceCanAccess() ? ['conduce'] : [])];
-  const documentLabel = documentLabels[inv.itype] || 'Factura';
-  const draftCount = posListDrafts().length;
-
-  let html = `
-    <div class="cart-hdr">
-      <div class="fxb">
-        <div>
-          <span style="font-weight:700;font-size:13px">${checkoutLocked ? `Orden ${posEscHtml(inv.checkoutOrderNumber || '')}` : posEscHtml(posTicketTitle(inv))}</span>
-          <span style="font-size:10px;color:var(--muted);margin-left:8px">
-            ${inv.cart.length} artículo${inv.cart.length !== 1 ? 's' : ''}
-          </span>
-        </div>
-        <button class="btn btn-ghost btn-sm" onclick="${checkoutLocked ? 'posCloseCheckoutOrder()' : 'posLimpiar()'}">
-          ${checkoutLocked ? 'Cerrar orden' : `${svg('trash')} Limpiar`}
-        </button>
-      </div>
-      ${checkoutLocked ? `<div class="alrt g" style="margin-top:8px;padding:7px 9px"><div><div class="alrt-title">Lista para cobrar</div><div class="alrt-sub">Los articulos y precios estan bloqueados porque vienen de despacho.</div></div></div>` : `<div class="flex" id="pos-document-types" style="margin-top:8px;gap:5px">
-        ${availableTypes.map(t => `
-          <button class="btn btn-sm ${inv.itype === t ? 'btn-dark' : 'btn-out'}"
-                  style="font-size:10px;padding:3px 9px"
-                  onclick="posSetType('${t}')">
-            ${documentLabels[t]}
-          </button>`).join('')}
-      </div>
-      <div class="flex" style="margin-top:7px;gap:5px;flex-wrap:wrap">
-        <button class="btn btn-out btn-sm" style="font-size:10px;padding:3px 9px" onclick="posSaveCurrentDraft(false)">Guardar borrador</button>
-        <button class="btn btn-ghost btn-sm" style="font-size:10px;padding:3px 9px" onclick="posOpenDrafts()">Borradores${draftCount ? ` (${draftCount})` : ''}</button>
-        ${inv.itype === 'factura' ? `<button class="btn btn-out btn-sm" style="font-size:10px;padding:3px 9px"
-          ${inv.cart.length < 2 ? 'disabled' : ''} onclick="openPosOfferModal()">Oferta</button>` : ''}
-      </div>`}
-      ${inv.replacesSaleId ? `
-        <div style="margin-top:8px;padding:7px 9px;border:1px solid var(--amber-line);
-                    border-radius:7px;background:var(--amber-bg);font-size:10.5px;color:var(--muted2)">
-          <strong style="color:var(--text)">Registro sustitutivo · ${posEscHtml(inv.replacementDocumentNumber || '')}</strong>
-          <span> — conserva únicamente el número comercial; la anulación original seguirá auditada.</span>
-        </div>` : ''}
-      ${inv.sourceQuoteId ? `
-        <div style="margin-top:8px;padding:7px 9px;border:1px solid var(--green-line);
-                    border-radius:7px;background:var(--green-bg);font-size:10.5px;color:var(--muted2)">
-          <strong style="color:var(--text)">Cotización ${posEscHtml(inv.sourceQuoteNumber || '#' + inv.sourceQuoteId)} cargada</strong>
-          <span> — puedes modificarla con las herramientas del POS; se eliminará solo cuando confirmes la venta.</span>
-        </div>` : ''}
-      ${inv.sourceConduceId ? `
-        <div style="margin-top:8px;padding:7px 9px;border:1px solid var(--green-line);
-                    border-radius:7px;background:var(--green-bg);font-size:10.5px;color:var(--muted2)">
-          <strong style="color:var(--text)">Conduce ${posEscHtml(inv.sourceConduceNumber || '#' + inv.sourceConduceId)} cargado</strong>
-          <span> — se marcará facturado únicamente cuando confirmes esta venta.</span>
-        </div>` : ''}
-      ${inv.reuseNcfOfSaleId ? `
-        <div class="alrt b" style="margin-top:8px;padding:7px 9px">
-          <div>
-            <div class="alrt-title">Registrando ${posEscHtml(inv.reuseNcfNumber || '#' + inv.reuseNcfOfSaleId)} con el mismo NCF ${posEscHtml(inv.reuseNcf)}</div>
-            <div class="alrt-sub">Corrige artículos, cantidades o precios. Mismo cliente y comprobante ${posEscHtml(inv.reuseNcfType)}; conserva la fecha fiscal original.${Number(inv.reuseNcfFavor) > 0 ? ` Los ${fmt(inv.reuseNcfFavor)} anotados a favor se aplican solos si la factura es a crédito.` : ''} Limpiar cancela el registro.</div>
-          </div>
-        </div>` : ''}
-      ${inv.substitutesSaleId ? `
-        <div class="alrt a" style="margin-top:8px;padding:7px 9px">
-          <div>
-            <div class="alrt-title">Sustituyendo ${posEscHtml(inv.substitutesNumber || '#' + inv.substitutesSaleId)}</div>
-            <div class="alrt-sub">Corrige cliente, comprobante o artículos. Al confirmar se emite una nota de crédito por toda la factura original y el dinero ya recibido pasa a esta factura${inv.substitutesMethod && inv.substitutesMethod !== 'credito' ? ` (cóbrala por ${posEscHtml(inv.substitutesMethod)})` : ''}. Limpiar cancela la sustitución.</div>
-          </div>
-        </div>` : ''}
-      ${editingType ? `
-        <div class="alrt b" style="margin-top:8px;padding:7px 9px">
-          <div>
-            <div class="alrt-title">Modificando ${editingType === 'cotizacion'
-              ? `cotización ${posEscHtml(inv.editQuoteNumber || '#' + inv.editQuoteId)}`
-              : `conduce ${posEscHtml(inv.editConduceNumber || '#' + inv.editConduceId)}`}</div>
-            <div class="alrt-sub">Al guardar se actualiza el mismo documento y conserva su número. Limpiar cancela la modificación.</div>
-          </div>
-        </div>` : ''}
-    </div>`;
-
-  html += `<div class="cart-body">`;
-  if (!inv.cart.length) {
-    html += `
-      <div class="cart-empty">
-        <div>${svg('box')}</div>
-        <p>${(inv.charges || []).length ? 'Sin artículos · solo cargos adicionales' : 'Carrito vacío'}</p>
-        <span style="font-size:11px;color:var(--muted2)">
-          ${(inv.charges || []).length
-            ? 'Puedes cobrar así, o agregar productos del panel izquierdo'
-            : 'Selecciona productos del panel izquierdo'}
-        </span>
-      </div>`;
-  } else {
-    // El artículo recién agregado se muestra de primero (arriba hacia abajo)
-    // para evitar scroll innecesario. No se altera el orden real del carrito ni
-    // los índices `idx` que usan los controles de cada línea: solo se invierte
-    // el recorrido de renderizado.
-    inv.cart.map((item, idx) => ({ item, idx })).reverse().forEach(({ item, idx }) => {
-      const offerItem = offerPlan?.ok ? offerPlan.items[idx] : null;
-      const isGift = Number(item.offer_is_gift) === 1;
-      html += `
-        <div class="cart-item">
-          <div class="ci-info">
-            <div class="ci-name">${posEscHtml(item.name)}${isGift ? ' · <span style="color:var(--green);font-weight:800">OFERTA</span>' : ''}</div>
-            ${inv.itype === 'conduce' ? `
-            <div class="ci-price" style="font-size:10px;color:var(--muted2);font-weight:600">Artículo para entrega</div>` : `
-            <div class="ci-price" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              <span style="font-size:10px;color:var(--muted2);font-weight:600">Precio final</span>
-              ${isGift ? `<strong style="color:var(--green)">${fmt(0)}</strong><span style="font-size:10px;color:var(--muted2)">antes ${fmt(item.price)}</span>` : checkoutLocked || (DB?.settings?.pos_price_change_enabled === '0' && !['admin', 'superadmin'].includes(user?.role)) ? `<strong>${fmt(item.price)}</strong>` : `<input type="number" data-money="on" data-pos-price="on" min="0" step="0.01" value="${Number(item.price || 0).toFixed(2)}"
-                style="width:92px;text-align:right;font-size:12px;font-weight:700;
-                       border:1px solid var(--line);border-radius:4px;padding:2px 5px;
-                       font-family:inherit;background:var(--surface)"
-                onchange="posCommitPriceOnChange(${idx},this)"
-                onkeydown="posCommitPriceOnEnter(event,${idx},this)"
-                onclick="this.select()"/>`}
-              ${item.taxable === 0 || posInvoiceTaxDisabled(inv) ? '' : `<span style="font-size:10px;color:var(--blue);font-weight:700">ITBIS incl.</span>`}
-            </div>`}
-            ${isGift ? `<div style="font-size:10px;color:var(--green);font-weight:700;margin-top:3px">Regalo incluido en la promoción · precio regular ${fmt(offerItem?.offer_original_amount || 0)}</div>` : ''}
-            ${!isGift && Number(offerItem?.offer_absorbed_amount) > 0 ? `<div style="font-size:10px;color:var(--muted2);font-weight:700;margin-top:3px">Incluye el valor de la oferta: ${fmt(offerItem.offer_absorbed_amount)} · precio sin cambio</div>` : ''}
-            ${item.resale_source?.saleId ? `
-              <div style="font-size:10px;color:var(--green);font-weight:700;margin-top:3px">
-                ${inv.replacesSaleId ? 'Línea de factura anulada' : 'Reventa de venta'} #${String(item.resale_source.saleId).padStart(5,'0')}
-              </div>` : ''}
-            ${item.quote_source?.quoteId ? `
-              <div style="font-size:10px;color:var(--green);font-weight:700;margin-top:3px">
-                Cotización ${posEscHtml(item.quote_source.number || '#' + item.quote_source.quoteId)}
-              </div>` : ''}
-            ${item.conduce_source?.conduceId ? `
-              <div style="font-size:10px;color:var(--green);font-weight:700;margin-top:3px">
-                Conduce ${posEscHtml(item.conduce_source.number || '#' + item.conduce_source.conduceId)}
-              </div>` : ''}
-          </div>
-          ${checkoutLocked ? `<div class="qc"><strong>x${item.qty}</strong></div>` : `<div class="qc">
-            <button class="qb" onclick="posQty(${idx},-1)">−</button>
-            <input type="number" min="1" value="${item.qty}"
-              style="width:42px;text-align:center;font-size:12px;font-weight:700;
-                     border:1px solid var(--line);border-radius:4px;padding:2px 4px;
-                     font-family:inherit;background:var(--surface)"
-              oninput="posSetQty(${idx},this)"
-              onblur="posCommitQty(${idx},this)"
-              onkeydown="if(event.key==='Enter')this.blur()"
-              onclick="this.select()"/>
-            <button class="qb" onclick="posQty(${idx},1)">+</button>
-          </div>`}
-          ${inv.itype === 'conduce' ? '' : `<div class="ci-total">${fmt(isGift ? 0 : (item.price * item.qty))}</div>`}
-          ${checkoutLocked ? '' : `<button class="qb" style="margin-left:4px;color:var(--red)"
-                  onclick="posRemItem(${idx})">×</button>`}
-        </div>`;
-    });
-  }
-  // Los cargos adicionales se muestran como una línea más del carrito, igual
-  // que un artículo, pero sin cantidad ni precio editable: no son inventario.
-  if (['factura', 'cotizacion'].includes(inv.itype) && (inv.charges || []).length) {
-    const chargeCarriesTax = inv.itype === 'factura' && !posInvoiceTaxDisabled(inv) && CFG.charges_taxable === true;
-    (inv.charges || []).forEach((charge, idx) => {
-      html += `
-        <div class="cart-item cart-item-charge">
-          <div class="ci-info">
-            <div class="ci-name">${posEscHtml(charge.description)}</div>
-            <div class="ci-price" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              <span style="font-size:10px;color:var(--muted2);font-weight:600">Cargo adicional</span>
-              ${chargeCarriesTax ? `<span style="font-size:10px;color:var(--blue);font-weight:700">ITBIS incl.</span>` : ''}
-            </div>
-          </div>
-          <div class="ci-total">${fmt(charge.amount)}</div>
-          ${checkoutLocked ? '' : `<button class="qb" style="margin-left:4px;color:var(--red)"
-                  title="Quitar cargo" onclick="posRemoveCharge(${idx})">×</button>`}
-        </div>`;
-    });
-  }
-  html += `</div>`;
-
-  if (inv.itype === 'conduce') {
-    html += `
-      <div class="cart-foot">
-        <div class="alrt b" style="margin-bottom:10px;padding:9px 11px">
-          <div>
-            <div class="alrt-title">Documento no fiscal</div>
-            <div class="alrt-sub">Guarda la entrega en Conduces. No cobra, no genera impuestos y no mueve inventario.</div>
-          </div>
-        </div>
-        <div style="border-top:1px solid var(--line2);padding-top:7px;margin:4px 0 10px">
-          ${(inv.charges || []).map((charge, idx) => `
-            <div class="tr" style="font-size:11px">
-              <span>${posEscHtml(charge.description)}
-                <button class="btn btn-ghost btn-sm" style="padding:0 4px;color:var(--red)" onclick="posRemoveCharge(${idx})">×</button>
-              </span><strong>${fmt(charge.amount)}</strong>
-            </div>`).join('')}
-          <button class="btn btn-out btn-fw btn-sm" style="margin-top:5px" onclick="openPosChargeModal()">
-            ${svg('plus')} Cargos adicionales
-          </button>
-          ${(inv.charges || []).length ? `<div class="tr" style="margin-top:6px"><span>Total cargos</span><strong>${fmt(chargesTotal)}</strong></div>` : ''}
-        </div>
-        <button class="btn btn-green btn-fw btn-lg" id="pos-conduce-btn"
-                style="font-size:14px;opacity:${inv.cart.length ? '1' : '.4'}"
-                ${inv.cart.length && !inv.conduceSubmitting ? '' : 'disabled'}
-                onclick="posCreateConduceFromCart()">
-          ${inv.conduceSubmitting ? `${svg('clock')} Guardando...` : `${svg('pkg')} ${inv.editConduceId ? 'Guardar cambios del conduce' : 'Generar conduce'}`}
-        </button>
-      </div>`;
-    wrap.innerHTML = html;
-    return;
-  }
-
-  html += `
-    <div class="cart-foot">
-      ${checkoutLocked ? `
-      <div class="tr" style="margin-bottom:8px"><span>Origen</span><strong>${posEscHtml(inv.checkoutOrderNumber || 'Orden de despacho')}</strong></div>
-      <div style="font-size:10px;color:var(--green);margin-bottom:7px">Caja puede aplicar un descuento autorizado y cargos adicionales antes de cobrar.</div>
-      ` : ''}
-      <div class="flex" style="margin-bottom:8px;gap:6px;align-items:center">
-        <span style="font-size:11px;color:var(--muted);flex:1">Descuento</span>
-        <select class="inp" style="width:58px;padding:4px;font-size:12px"
-                onchange="posDiscMode(this.value)" title="Tipo de descuento">
-          <option value="pct" ${(inv.discMode || 'pct') !== 'amt' ? 'selected' : ''}>%</option>
-          <option value="amt" ${inv.discMode === 'amt' ? 'selected' : ''}>RD$</option>
-        </select>
-        <input type="text" data-uppercase="off" data-money="off" pattern="[0-9.,]*"
-               value="${inv.discMode === 'amt' ? (inv.discAmtInput || 0) : (inv.disc || 0)}"
-               id="pos-discount-input" inputmode="decimal" autocomplete="off"
-               class="inp" style="width:72px;padding:4px 7px;font-size:12px;text-align:right"
-               onfocus="this.select()"
-               ${inv.discMode === 'amt'
-                 ? 'onchange="posDiscConPin(this, this.value)"'
-                 : 'oninput="posDiscConPin(this, this.value)"'}/>
-      </div>
-      ${['factura', 'cotizacion'].includes(inv.itype) ? `
-      <div style="border-top:1px solid var(--line2);padding-top:7px;margin-top:4px">
-        <button class="btn btn-out btn-sm btn-fw" id="pos-add-charge-btn" type="button" onclick="openPosChargeModal()"
-                style="margin:3px 0 7px">${svg('plus')} Cargos adicionales</button>
-      </div>` : ''}
-      ${inv.itype === 'factura' && CFG.invoiceTaxToggleEnabled ? `
-        <button class="btn btn-out btn-sm btn-fw" id="pos-invoice-tax-btn" type="button"
-                role="switch" aria-checked="${!posInvoiceTaxDisabled(inv)}" onclick="posToggleInvoiceTax()"
-                style="margin:3px 0 7px;${posInvoiceTaxDisabled(inv) ? 'color:var(--red);border-color:var(--red)' : ''}">
-          ITBIS ${posInvoiceTaxDisabled(inv) ? 'apagado' : 'encendido'} · Solo esta factura
-        </button>
-        ${posInvoiceTaxDisabled(inv) ? '<div style="font-size:10px;color:var(--muted2);margin-bottom:7px">ITBIS en cero. Los precios y el total se mantienen.</div>' : ''}
-      ` : ''}
-      <div class="tr" id="pos-gross-row" style="${disc > 0 ? '' : 'display:none'}">
-        <span>Subtotal (ITBIS incl.)</span><span id="pos-gross-value">${fmt(grossSubtotal)}</span>
-      </div>
-      <div class="tr" id="pos-discount-row" style="${disc > 0 ? '' : 'display:none'}">
-        <span>Descuento</span><span id="pos-discount-value">−${fmt(discAmt)}</span>
-      </div>
-      <div class="tr"><span>Subtotal sin ITBIS</span><span id="pos-subtotal-value">${fmt(subtotal)}</span></div>
-      ${inv.itype === 'factura' && (itbis > 0 || posInvoiceTaxDisabled(inv))
-        ? `<div class="tr"><span>${posInvoiceTaxDisabled(inv) ? 'ITBIS apagado' : `ITBIS (${CFG.itbis}%)`}</span><span id="pos-itbis-value">${fmt(itbis)}</span></div>` : ''}
-      <div class="tr grand"><span>TOTAL</span><span id="pos-total-value">${fmt(total)}</span></div>
-      <div style="margin-top:7px">
-        <button class="btn btn-ghost btn-sm btn-fw" type="button" onclick="posToggleUsd()">
-          ${inv.displayCurrency === 'USD' ? 'Mostrar total en pesos' : 'Convertir total a dólares'}
-        </button>
-        ${inv.displayCurrency === 'USD' ? `
-          <div style="display:grid;grid-template-columns:1fr 88px;gap:7px;align-items:center;margin-top:6px;padding:7px 9px;background:var(--blue-bg);border:1px solid var(--blue-line);border-radius:7px">
-            <div>
-              <div style="font-size:10px;color:var(--muted)">Equivalente</div>
-              <strong id="pos-usd-total">${_cbrMoney(total / (Number(inv.displayExchangeRate) || 1), 'USD')}</strong>
-            </div>
-            <div>
-              <label style="display:block;font-size:9px;color:var(--muted)">Tasa venta</label>
-              <input class="inp" type="number" min="20" max="500" step="0.01"
-                     value="${Number(inv.displayExchangeRate || 0) || ''}"
-                     oninput="posSetUsdRate(this.value)" style="padding:4px 6px;text-align:right"/>
-            </div>
-          </div>` : ''}
-      </div>
-      ${!checkoutLocked && inv.itype === 'factura' && preventaCanAccess() ? `<button class="btn btn-out btn-fw" id="pos-send-checkout-btn"
-              style="margin-top:12px;font-size:12px;opacity:${inv.cart.length ? '1' : '.4'}"
-              ${inv.cart.length ? '' : 'disabled'} onclick="openCheckoutSendModal(invoices[activeInvoice])">
-        ${svg('send')} Enviar a caja
-      </button>` : ''}
-      <button class="btn btn-green btn-fw btn-lg" id="pos-charge-btn"
-              style="margin-top:12px;font-size:14px;opacity:${posTieneQueCobrar(inv) ? '1' : '.4'}"
-              ${posTieneQueCobrar(inv) ? '' : 'disabled'}
-              onclick="openCobroModal(invoices[activeInvoice])">
-        ${inv.itype === 'cotizacion'
-          ? `${svg('receipt')} Cotizar ${fmt(total)}`
-          : `${svg('cash')} ${checkoutLocked ? `Cobrar ${posEscHtml(inv.checkoutOrderNumber || '')}` : `Cobrar ${fmt(total)}`}`}
-      </button>
-    </div>`;
-
-  wrap.innerHTML = html;
 }
 
 // ── Helpers carrito ───────────────────────────
@@ -1886,7 +1260,7 @@ function posLoadResaleCart(payload = {}) {
   inv.ncfTypeChosen = Object.prototype.hasOwnProperty.call(payload, 'ncfType');
   inv.salespersonId = Number(payload.salespersonId) || null;
   inv.saleDate = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.saleDate || ''))
-    ? String(payload.saleDate) : new Date().toISOString().slice(0, 10);
+    ? String(payload.saleDate) : today();
   inv.priceChangeAuthToken = null;
   inv.priceChangeAuthExpiresAt = null;
   inv.priceChangeApprovedBy = null;
@@ -2204,356 +1578,34 @@ function invTotal(inv) { return calcTotals(inv).total; }
 // ══════════════════════════════════════════════
 // ENVIAR A CAJA — PREVENTA COMPARTIDA
 // ══════════════════════════════════════════════
-function pvCustomerMatches(customer, query) {
-  if (!customer || customer.active === 0 || Number(customer.id) === 1) return false;
-  const term = searchNorm(query);
-  const termDigits = digitsOf(query);
-  if (!term && !termDigits) return true;
 
-  const searchable = searchNorm([
-    customer.name, customer.trade_name, customer.rnc, customer.phone, customer.email, customer.billing_email,
-    ...(customer.phones || []).map(p => p.phone),
-  ].filter(Boolean).join(' '));
-  if (term && matchText(searchable, term)) return true;
-  return termDigits.length > 0 && [customer.rnc, customer.phone, ...(customer.phones || []).map(p => p.phone)]
-    .some(value => digitsOf(value).includes(termDigits));
-}
 
-function pvContactMatches(contact, query) {
-  const term = searchNorm(query);
-  const termDigits = digitsOf(query);
-  const searchable = searchNorm([contact?.name, contact?.role, contact?.email].filter(Boolean).join(' '));
-  if (term && matchText(searchable, term)) return true;
-  return termDigits.length > 0 && [contact?.document, contact?.phone]
-    .some(value => digitsOf(value).includes(termDigits));
-}
+function pvCustomerMatches(customer, query) { return posRuntime.customers.pvCustomerMatches(customer, query); }
 
-function pvCustomerOptions(query, showAll = false) {
-  const typed = String(query || '').trim();
-  const options = [];
-  for (const customer of (DB.customers || [])) {
-    if (!customer || customer.active === 0 || Number(customer.id) === 1) continue;
-    if (showAll || pvCustomerMatches(customer, typed)) options.push({ customer, contact: null });
-    if (!showAll && typed) {
-      for (const contact of (customer.contacts || [])) {
-        if (contact.active !== 0 && contact.can_order !== 0 && pvContactMatches(contact, typed)) options.push({ customer, contact });
-      }
-    }
-    if (options.length >= 10) break;
-  }
-  return options.slice(0, 10);
-}
+function pvContactMatches(contact, query) { return posRuntime.customers.pvContactMatches(contact, query); }
+
+function pvCustomerOptions(query, showAll = false) { return posRuntime.customers.pvCustomerOptions(query, showAll); }
 
 // Selector permanente del POS. La identidad se guarda en la factura activa
 // antes de agregar artículos, para que el catálogo y el carrito nazcan con el
 // precio preferido del cliente (detalle o mayorista).
-function renderPOSCustomerSelection() {
-  const inv = currentInv();
-  const input = document.getElementById('pos-customer-search');
-  const state = document.getElementById('pos-customer-state');
-  const customer = (DB.customers || []).find(c => Number(c.id) === Number(inv.cliId));
-  const contact = (customer?.contacts || []).find(c => Number(c.id) === Number(inv.cliContactId));
-  if (input) input.value = Number(inv.cliId) !== 1 && customer ? customer.name : 'Consumidor Final';
-  if (state) {
-    if (Number(inv.cliId) !== 1 && customer) {
-      state.style.color = 'var(--green)';
-      state.textContent = `${customer.customer_type === 'company' ? 'Empresa' : 'Cliente'}: ${customer.name}` +
-        `${contact ? ` · ${contact.name}` : ''}${inv.cliBranchName ? ` · Entregar en: ${inv.cliBranchName}` : ''} · ${inv.pmode === 'wholesale' ? 'Mayorista' : 'Detalle'}`;
-      state.title = state.textContent;
-    } else {
-      state.style.color = 'var(--muted)';
-      state.textContent = 'Consumidor Final · Precio detalle';
-      state.title = state.textContent;
-    }
-  }
-  renderPOSBranchSelection(customer);
-}
+function renderPOSCustomerSelection() { return posRuntime.customers.renderPOSCustomerSelection(); }
 
 // Selector "Sucursal de entrega": visible solo para empresas con sucursales.
 // La empresa sigue siendo dueña del RNC/crédito; esto solo elige dónde entregar.
-function renderPOSBranchSelection(customer) {
-  const bar = document.getElementById('pos-branch-bar');
-  if (!bar) return;
-  const inv = currentInv();
-  const branches = (customer?.customer_type === 'company' ? (customer.branches || []) : [])
-    .filter(b => b.active !== 0);
-  if (!branches.length) {
-    bar.style.display = 'none';
-    bar.innerHTML = '';
-    if (inv.cliBranchId) { inv.cliBranchId = null; inv.cliBranchName = ''; }
-    return;
-  }
-  bar.style.display = 'flex';
-  const locked = !!inv.checkoutOrderId;
-  bar.innerHTML = `
-    <span style="font-size:11px;color:var(--muted);font-weight:600;flex-shrink:0">Sucursal de entrega:</span>
-    <select class="inp" style="flex:1;min-width:0;max-width:340px;font-size:12px;padding:5px 8px"
-            ${locked ? 'disabled' : ''} onchange="posSelectBranch(this.value)">
-      <option value="">Casa matriz / sin sucursal específica</option>
-      ${branches.map(b => `<option value="${b.id}" ${Number(inv.cliBranchId) === Number(b.id) ? 'selected' : ''}>
-        ${posEscHtml(b.name)}${b.code ? ` (Est. ${posEscHtml(b.code)})` : ''}${b.address ? ` · ${posEscHtml(b.address)}` : ''}
-      </option>`).join('')}
-    </select>`;
-}
+function renderPOSBranchSelection(customer) { return posRuntime.customers.renderPOSBranchSelection(customer); }
 
-function posSelectBranch(branchId) {
-  const inv = currentInv();
-  if (inv.checkoutOrderId) return;
-  const customer = (DB.customers || []).find(c => Number(c.id) === Number(inv.cliId));
-  const branch = (customer?.branches || []).find(b => Number(b.id) === Number(branchId) && b.active !== 0);
-  inv.cliBranchId = branch?.id || null;
-  inv.cliBranchName = branch?.name || '';
-  inv.cliBranchCode = branch?.code || '';
-  inv.cliBranchAddress = branch?.address || '';
-  inv.cliBranchPhone = branch?.phone || '';
-  renderPOSCustomerSelection();
-  if (typeof posScheduleWorkspaceSave === 'function') posScheduleWorkspaceSave();
-}
+function posSelectBranch(branchId) { return posRuntime.customers.posSelectBranch(branchId); }
 
-function posFilterCustomers(query, showAll = false) {
-  const dd = document.getElementById('pos-customer-dd');
-  if (!dd) return;
-  const inv = currentInv();
-  const typed = String(query || '').trim();
-  const selected = (DB.customers || []).find(c => Number(c.id) === Number(inv.cliId));
-  const stillSelected = selected && Number(selected.id) !== 1 &&
-    searchNorm(selected.name) === searchNorm(typed);
+function posFilterCustomers(query, showAll = false) { return posRuntime.customers.posFilterCustomers(query, showAll); }
 
-  if (!showAll && !stillSelected) {
-    const hadRegisteredCustomer = Number(inv.cliId) !== 1;
-    inv.cliId = 1;
-    inv.cliName = typed || 'Consumidor Final';
-    inv.cliCedula = '';
-    inv.cliPhone = '';
-    inv.cliPhoneType = 'celular';
-    inv.cliPhoneId = null;
-    inv.cliContactId = null;
-    inv.cliContactName = '';
-    inv.cliContactRole = '';
-    inv.cliContactPhone = '';
-    inv.cliBranchId = null;
-    inv.cliBranchName = '';
-    inv.cliBranchCode = '';
-    inv.cliBranchAddress = '';
-    inv.cliBranchPhone = '';
-    if (hadRegisteredCustomer) _setPosPmode('retail');
-    const state = document.getElementById('pos-customer-state');
-    if (state) {
-      state.style.color = typed ? 'var(--amber)' : 'var(--muted)';
-      state.textContent = typed ? 'Selecciona un resultado para vincularlo' : 'Consumidor Final · Precio detalle';
-    }
-  }
+function posSelectCustomer(id, contactId = null) { return posRuntime.customers.posSelectCustomer(id, contactId); }
 
-  const normalized = searchNorm(typed);
-  const showConsumerFinal = !normalized || normalized === 'consumidor final';
-  const matches = pvCustomerOptions(showConsumerFinal && showAll ? '' : typed, showConsumerFinal && showAll);
-  let html = showConsumerFinal ? `
-    <div class="cli-opt" onmousedown="event.preventDefault()" onclick="posSelectCustomer(1)">
-      <div class="cli-opt-name">Consumidor Final</div>
-      <div class="cli-opt-meta">Venta sin cliente registrado · precio detalle</div>
-    </div>` : '';
-  html += matches.map(({ customer: c, contact }) => `
-    <div class="cli-opt" onmousedown="event.preventDefault()" onclick="posSelectCustomer(${Number(c.id)},${contact ? Number(contact.id) : 'null'})">
-      <div class="cli-opt-name">${contact
-        ? `${posEscHtml(contact.name)} <span class="badge b">Representante</span>`
-        : posEscHtml(c.name)}
-        <span style="font-size:10px;color:${c.preferred_price_mode === 'wholesale' ? 'var(--blue)' : 'var(--muted)'};margin-left:6px">
-          ${c.preferred_price_mode === 'wholesale' ? 'Mayorista' : 'Detalle'}
-        </span>
-      </div>
-      <div class="cli-opt-meta">${contact
-        ? `${posEscHtml(contact.role || 'Sin cargo')} · ${posEscHtml(c.name)} · ${posEscHtml(contact.phone || 'Sin teléfono')}`
-        : `${posEscHtml(c.customer_type === 'company' ? 'Empresa' : 'Persona')} · ${posEscHtml(c.rnc || 'Sin RNC')} · ${posEscHtml(c.phone || 'Sin teléfono')}`}</div>
-    </div>`).join('');
-  if (!matches.length && !showConsumerFinal) {
-    html = `<div class="cli-opt" style="cursor:default">
-      <div class="cli-opt-name" style="color:var(--muted)">No se encontró “${posEscHtml(typed)}”</div>
-      <div class="cli-opt-meta">Busca por nombre, documento, teléfono o representante</div>
-    </div>`;
-  }
-  dd.innerHTML = html;
-  dd.classList.toggle('show', Boolean(html));
-}
+function pvUpdateCustomerState(customer = null, occasionalName = '', contact = null) { return posRuntime.customers.pvUpdateCustomerState(customer, occasionalName, contact); }
 
-function posSelectCustomer(id, contactId = null) {
-  const inv = currentInv();
-  if (inv.checkoutOrderId) {
-    toast('La identidad de una orden enviada a caja no puede modificarse', 'w');
-    return;
-  }
-  document.getElementById('pos-customer-dd')?.classList.remove('show');
-  if (Number(id) === 1) {
-    inv.cliId = 1;
-    inv.cliName = 'Consumidor Final';
-    inv.cliCedula = '';
-    inv.cliContactId = null;
-    inv.cliContactName = '';
-    inv.cliContactRole = '';
-    inv.cliContactPhone = '';
-    inv.cliBranchId = null;
-    inv.cliBranchName = '';
-    inv.cliBranchCode = '';
-    inv.cliBranchAddress = '';
-    inv.cliBranchPhone = '';
-    _setPosPmode('retail');
-    renderPOSCustomerSelection();
-    return;
-  }
-  const customer = (DB.customers || []).find(c => Number(c.id) === Number(id) && c.active !== 0);
-  if (!customer) return;
-  const contact = (customer.contacts || []).find(c =>
-    Number(c.id) === Number(contactId) && c.active !== 0 && c.can_order !== 0
-  );
-  inv.cliId = customer.id;
-  inv.cliName = customer.name;
-  inv.cliCedula = customer.rnc || '';
-  const primaryPhone = (customer.phones || []).find(p => p.is_primary) || (customer.phones || [])[0] || null;
-  inv.cliPhone = primaryPhone?.phone || customer.phone || '';
-  inv.cliPhoneType = primaryPhone?.phone_type || 'telefono';
-  inv.cliPhoneId = primaryPhone?.id || null;
-  inv.cliContactId = contact?.id || null;
-  inv.cliContactName = contact?.name || '';
-  inv.cliContactRole = contact?.role || '';
-  inv.cliContactPhone = contact?.phone || '';
-  // Al elegir (o reelegir) una empresa, la sucursal previa no aplica: se limpia
-  // y el cajero elige la de entrega en su selector propio.
-  inv.cliBranchId = null;
-  inv.cliBranchName = '';
-  inv.cliBranchCode = '';
-  inv.cliBranchAddress = '';
-  inv.cliBranchPhone = '';
-  _setPosPmode(customer.preferred_price_mode === 'wholesale' ? 'wholesale' : 'retail');
-  renderPOSCustomerSelection();
-  toast(`✓ ${customer.name}${contact ? ` · ${contact.name}` : ''} · precio ${inv.pmode === 'wholesale' ? 'mayorista' : 'detalle'}`);
-}
+function pvFilterCustomers(query, showAll = false) { return posRuntime.customers.pvFilterCustomers(query, showAll); }
 
-function pvUpdateCustomerState(customer = null, occasionalName = '', contact = null) {
-  const el = document.getElementById('pv-customer-selected');
-  if (!el) return;
-  if (customer && Number(customer.id) !== 1) {
-    el.className = 'is-registered';
-    el.innerHTML = `${svg('check')} ${customer.customer_type === 'company' ? 'Empresa' : 'Cliente'} seleccionado${contact ? ` · ${posEscHtml(contact.name)}` : ''}`;
-  } else if (occasionalName && searchNorm(occasionalName) !== 'consumidor final') {
-    el.className = '';
-    el.textContent = 'Cliente ocasional — no vinculado al registro de clientes';
-  } else {
-    el.className = '';
-    el.textContent = 'Venta a Consumidor Final';
-  }
-}
-
-function pvFilterCustomers(query, showAll = false) {
-  const dd = document.getElementById('pv-customer-dd');
-  if (!dd) return;
-  const inv = currentInv();
-  const typed = String(query || '').trim();
-  const selected = (DB.customers || []).find(c => Number(c.id) === Number(inv.cliId));
-  const stillSelected = selected && Number(selected.id) !== 1 &&
-    searchNorm(selected.name) === searchNorm(typed);
-
-  // En cuanto se modifica el texto, ya no se debe conservar silenciosamente el
-  // ID ni el documento del cliente que estaba seleccionado antes.
-  if (!stillSelected) {
-    const hadRegisteredCustomer = Number(inv.cliId) !== 1;
-    inv.cliId = 1;
-    inv.cliName = typed || 'Consumidor Final';
-    inv.cliContactId = null;
-    inv.cliContactName = '';
-    inv.cliContactRole = '';
-    inv.cliContactPhone = '';
-    inv.cliBranchId = null; inv.cliBranchName = ''; inv.cliBranchCode = '';
-    inv.cliBranchAddress = ''; inv.cliBranchPhone = '';
-    if (hadRegisteredCustomer) {
-      inv.cliCedula = '';
-      const rnc = document.getElementById('pv-customer-rnc');
-      if (rnc) rnc.value = '';
-      renderInvTabs();
-      renderCart();
-    }
-    pvUpdateCustomerState(null, inv.cliName);
-  } else {
-    const contact = (selected.contacts || []).find(c => Number(c.id) === Number(inv.cliContactId));
-    pvUpdateCustomerState(selected, '', contact);
-  }
-
-  const normalized = searchNorm(typed);
-  const showConsumerFinal = !normalized || normalized === 'consumidor final';
-  const matches = pvCustomerOptions(showConsumerFinal && showAll ? '' : typed, showConsumerFinal && showAll);
-
-  let html = showConsumerFinal ? `
-    <div class="cli-opt" onmousedown="event.preventDefault()" onclick="pvSelectCustomer(1)">
-      <div class="cli-opt-name">Consumidor Final</div>
-      <div class="cli-opt-meta">Continuar sin vincular un cliente registrado</div>
-    </div>` : '';
-
-  html += matches.map(({ customer: c, contact }) => `
-    <div class="cli-opt" onmousedown="event.preventDefault()" onclick="pvSelectCustomer(${Number(c.id)},${contact ? Number(contact.id) : 'null'})">
-      <div class="cli-opt-name">${contact ? `${posEscHtml(contact.name)} <span class="badge b">Representante</span>` : posEscHtml(c.name)}
-        ${Number(c.balance) > 0 ? `<span class="pv-customer-balance">Bal: ${fmt(c.balance)}</span>` : ''}
-      </div>
-      <div class="cli-opt-meta">${contact
-        ? `${posEscHtml(contact.role || 'Sin cargo')} · ${posEscHtml(c.name)} · ${posEscHtml(contact.phone || 'Sin teléfono')}`
-        : `${posEscHtml(c.customer_type === 'company' ? 'Empresa' : 'Persona')} · ${posEscHtml(c.rnc || 'Sin RNC')} · ${posEscHtml(c.phone || 'Sin teléfono')}`}</div>
-    </div>`).join('');
-
-  if (!matches.length && !showConsumerFinal) {
-    html = `
-      <div class="cli-opt" style="cursor:default" onmousedown="event.preventDefault()"
-           onclick="document.getElementById('pv-customer-dd')?.classList.remove('show');document.getElementById('pv-customer-rnc')?.focus()">
-        <div class="cli-opt-name" style="color:var(--muted)">No se encontró “${posEscHtml(typed)}”</div>
-        <div class="cli-opt-meta">Puedes continuar como cliente ocasional o buscar con otro dato</div>
-      </div>`;
-  }
-
-  dd.innerHTML = html;
-  dd.classList.toggle('show', Boolean(html));
-}
-
-function pvSelectCustomer(id, contactId = null) {
-  const inv = currentInv();
-  const nameInput = document.getElementById('pv-customer-search');
-  const rncInput = document.getElementById('pv-customer-rnc');
-  const dd = document.getElementById('pv-customer-dd');
-
-  if (Number(id) === 1) {
-    inv.cliId = 1;
-    inv.cliName = 'Consumidor Final';
-    inv.cliCedula = '';
-    inv.cliContactId = null;
-    inv.cliContactName = '';
-    inv.cliContactRole = '';
-    inv.cliContactPhone = '';
-    inv.cliBranchId = null; inv.cliBranchName = ''; inv.cliBranchCode = '';
-    inv.cliBranchAddress = ''; inv.cliBranchPhone = '';
-    if (nameInput) nameInput.value = inv.cliName;
-    if (rncInput) rncInput.value = '';
-    pvUpdateCustomerState();
-    dd?.classList.remove('show');
-    renderInvTabs();
-    renderCart();
-    return;
-  }
-
-  const customer = (DB.customers || []).find(c => Number(c.id) === Number(id));
-  if (!customer) return;
-  inv.cliId = customer.id;
-  inv.cliName = customer.name;
-  inv.cliCedula = customer.rnc || '';
-  const contact = (customer.contacts || []).find(c => Number(c.id) === Number(contactId) && c.can_order !== 0);
-  inv.cliContactId = contact?.id || null;
-  inv.cliContactName = contact?.name || '';
-  inv.cliContactRole = contact?.role || '';
-  inv.cliContactPhone = contact?.phone || '';
-  inv.cliBranchId = null; inv.cliBranchName = ''; inv.cliBranchCode = '';
-  inv.cliBranchAddress = ''; inv.cliBranchPhone = '';
-  inv.pmode = customer.preferred_price_mode === 'wholesale' ? 'wholesale' : 'retail';
-  if (nameInput) nameInput.value = customer.name;
-  if (rncInput) rncInput.value = customer.rnc || '';
-  pvUpdateCustomerState(customer, '', contact);
-  dd?.classList.remove('show');
-  renderInvTabs();
-  renderCart();
-}
+function pvSelectCustomer(id, contactId = null) { return posRuntime.customers.pvSelectCustomer(id, contactId); }
 
 async function openCheckoutSendModal(inv) {
   if (!preventaCanAccess()) {
@@ -2722,212 +1774,6 @@ async function posSubmitCheckoutOrder() {
 
 // ══════════════════════════════════════════════
 // MODAL DE COBRO
-// ══════════════════════════════════════════════
-// Impresoras instaladas en ESTA terminal. Se cachean para poder ofrecer, al
-// cobrar, un selector de impresora + plantilla (solo cuando hay más de una).
-let _posPrintersCache = null;
-function _posFilterDocumentPrinters(list) {
-  return (Array.isArray(list) ? list : []).filter(p => {
-    if (!p?.name) return false;
-    if (p.name === DB?.settings?.barcode_printer) return false;
-    if (typeof detectLabelPrinter !== 'function') return true;
-    const confidence = detectLabelPrinter(p, DB?.settings || {}).confidence;
-    return !['high', 'medium'].includes(confidence);
-  });
-}
-async function _posLoadPrinters() {
-  try {
-    const list = typeof printerMonitorRefresh === 'function'
-      ? await printerMonitorRefresh({ reason: 'pos-open' })
-      : await window.api?.print?.getPrinters?.();
-    _posPrintersCache = _posFilterDocumentPrinters(list);
-  } catch { _posPrintersCache = []; }
-  return _posPrintersCache;
-}
-function _posSaleTemplates() {
-  return (typeof PLANTILLAS !== 'undefined' ? PLANTILLAS : []).filter(p => p && p.tipo !== 'etiqueta');
-}
-
-// Tipo de impresión: 'carta' | '58mm' | '72mm' | '80mm' | 'label' | 'custom'.
-// · Con impresora específica elegida → se infiere de SU nombre.
-// · Sin impresora específica (global/predeterminada) → lo define la PLANTILLA
-//   configurada en Configuración, para NO contradecir lo que el usuario ya eligió
-//   (si tiene activa una plantilla carta, la salida por defecto es carta).
-function _posPrinterType(printerName) {
-  if (printerName) {
-    try {
-      if (typeof inferPrinterProfileId === 'function' && typeof PRINTER_PROFILES !== 'undefined'
-          && typeof printerProfileLegacyType === 'function') {
-        return printerProfileLegacyType(PRINTER_PROFILES[inferPrinterProfileId(printerName, 'ticket')]);
-      }
-    } catch {}
-    return '80mm';
-  }
-  const globalTpl = DB?.settings?.print_template || '';
-  const tpl = (typeof PLANTILLAS !== 'undefined') ? PLANTILLAS.find(p => p.id === globalTpl) : null;
-  if (tpl && tpl.tipo) return tpl.tipo;
-  try {
-    if (typeof resolvePrinterProfile === 'function' && typeof printerProfileLegacyType === 'function') {
-      return printerProfileLegacyType(resolvePrinterProfile('', 'ticket'));
-    }
-  } catch {}
-  return '80mm';
-}
-// Plantillas de factura compatibles con el papel de la impresora
-// (carta ↔ plantillas de hoja; térmica ↔ plantillas de ticket).
-function _posTemplatesForPrinter(printerName) {
-  const all = _posSaleTemplates();
-  const sheet = _posPrinterType(printerName) === 'carta';
-  const compat = all.filter(p => (sheet ? p.tipo === 'carta' : p.tipo !== 'carta'));
-  return compat.length ? compat : all;
-}
-// Mejor plantilla por defecto para una impresora: la global si es compatible;
-// si no, una acorde al tipo/ancho detectado.
-function _posDefaultTemplateForPrinter(printerName) {
-  const compat = _posTemplatesForPrinter(printerName).map(p => p.id);
-  const global = DB?.settings?.print_template || '';
-  if (global && compat.includes(global)) return global;
-  const byType = { carta: 'carta_recibo', '58mm': 'termica_58_basica', '72mm': 'termica_72_clasica', '80mm': 'termica_80_clasica' };
-  const pick = byType[_posPrinterType(printerName)];
-  return (pick && compat.includes(pick)) ? pick : (compat[0] || 'termica_80_clasica');
-}
-function _posTemplateOptions(printerName, selectedId) {
-  const sel = selectedId || _posDefaultTemplateForPrinter(printerName);
-  return _posTemplatesForPrinter(printerName)
-    .map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${posEscHtml(p.nombre)}</option>`).join('');
-}
-// Al cambiar la impresora, la plantilla se re-ajusta al papel correcto.
-function posCbrPrinterChanged() {
-  const printerEl = document.getElementById('cbr-printer');
-  const tplEl = document.getElementById('cbr-template');
-  const profileEl = document.getElementById('cbr-print-profile');
-  if (!tplEl) return;
-  // Una elección manual sale del perfil del canal y vuelve a detección automática.
-  if (profileEl) profileEl.value = '';
-  tplEl.innerHTML = _posTemplateOptions(printerEl ? printerEl.value : '', null);
-  posUpdatePrintSummary();
-}
-
-function posTogglePrintOptions(force) {
-  const panel = document.getElementById('cbr-print-options');
-  const button = document.getElementById('cbr-print-change');
-  if (!panel) return;
-  const open = force !== undefined ? !!force : panel.style.display === 'none';
-  panel.style.display = open ? 'block' : 'none';
-  if (button) button.textContent = open ? 'Listo' : 'Cambiar';
-}
-
-function posUpdatePrintSummary() {
-  const summary = document.getElementById('cbr-print-summary');
-  const action = document.getElementById('cbr-print-action')?.value || 'print';
-  const printer = document.getElementById('cbr-printer')?.value || '';
-  const templateId = document.getElementById('cbr-template')?.value || '';
-  const copies = Math.max(1, parseInt(document.getElementById('cbr-print-copies')?.value, 10) || 1);
-  const template = _posSaleTemplates().find(p => p.id === templateId);
-  const channel = document.getElementById('cbr-print-channel')?.value || '';
-  const channelLabel = typeof PRINT_CHANNELS !== 'undefined' ? PRINT_CHANNELS[channel]?.label : '';
-  if (!summary) return;
-  summary.innerHTML = action === 'none'
-    ? `<strong>Guardar solamente</strong><span style="color:var(--muted2)"> · no abrirá el documento</span>`
-    : `<strong>Mostrar documento</strong><span style="color:var(--muted2)"> · imprimirás únicamente desde el display</span><br>
-       <strong>${posEscHtml(channelLabel || printer || 'Impresora predeterminada')}</strong>
-       ${channelLabel ? `<span style="color:var(--muted2)"> · ${posEscHtml(printer || 'diálogo del sistema')}</span>` : ''}
-       <span style="color:var(--muted2)"> · ${posEscHtml(template?.nombre || 'Plantilla general')}${copies > 1 ? ` · ${copies} copias` : ''}</span>`;
-}
-
-async function posRenderPrintOutput(inv, isQuote) {
-  const host = document.getElementById('cbr-print-output');
-  if (!host) return;
-  window._posPrintOutputContext = { inv, isQuote };
-  const list = await _posLoadPrinters();
-  if (!document.getElementById('cbr-print-output')) return;
-  const category = isQuote ? 'cotizacion' : 'ticket';
-  const routeCfg = typeof _getCategoryConfig === 'function'
-    ? _getCategoryConfig(category) : { printer: '', template: '', copies: 1, autoPrint: false };
-  const configuredPrinter = inv.printPrinterName || routeCfg.printer || DB?.settings?.printer || '';
-  const configuredInfo = list.find(p => p.name === configuredPrinter);
-  const configuredRuntime = configuredInfo && typeof getPrinterRuntimeState === 'function'
-    ? getPrinterRuntimeState(configuredInfo) : null;
-  const printerAvailable = !configuredPrinter || !!configuredInfo;
-  const effectivePrinter = printerAvailable ? configuredPrinter : '';
-  const compatibleIds = _posTemplatesForPrinter(effectivePrinter).map(p => p.id);
-  const preferredTemplate = inv.printTemplateId || routeCfg.template || DB?.settings?.print_template || '';
-  const effectiveTemplate = compatibleIds.includes(preferredTemplate)
-    ? preferredTemplate : _posDefaultTemplateForPrinter(effectivePrinter);
-  const action = inv.printAction || 'print';
-  const copies = Math.max(1, Math.min(9, parseInt(inv.printCopies || routeCfg.copies, 10) || 1));
-  const needsAttention = !!configuredPrinter &&
-    (!printerAvailable || configuredRuntime?.reportedIssue);
-  const effectiveProfile = inv.printProfileId || routeCfg.profileId || '';
-
-  host.innerHTML = `
-    <div class="card" style="margin-top:10px;padding:10px 12px;${needsAttention ? 'border-color:var(--amber)' : ''}">
-      <div style="display:flex;align-items:center;gap:9px">
-        <span style="color:${needsAttention ? 'var(--amber)' : 'var(--green)'}">${svg('print')}</span>
-        <div id="cbr-print-summary" style="min-width:0;flex:1;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
-        <button type="button" class="btn btn-out btn-sm" id="cbr-print-change"
-                onclick="posTogglePrintOptions()">${needsAttention ? 'Resolver' : 'Cambiar'}</button>
-      </div>
-      ${needsAttention ? `<div style="font-size:10.5px;color:var(--amber);margin:7px 0 0 27px">
-        ${!printerAvailable
-          ? `La impresora configurada “${posEscHtml(configuredPrinter)}” no está disponible en esta terminal.`
-          : `La impresora “${posEscHtml(configuredPrinter)}” reporta: ${posEscHtml(configuredRuntime?.stateReason || 'no acepta trabajos')}.`}
-      </div>` : ''}
-      <div id="cbr-print-options" style="display:${needsAttention ? 'block' : 'none'};margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
-        <input type="hidden" id="cbr-print-channel" value="${posEscHtml(routeCfg.channel || '')}"/>
-        <input type="hidden" id="cbr-print-profile" value="${posEscHtml(effectiveProfile)}"/>
-        <div class="g2">
-          <div class="fg" style="margin-bottom:8px"><label class="lbl">Después de confirmar</label>
-            <select class="inp" id="cbr-print-action" onchange="posUpdatePrintSummary()">
-              <option value="print" ${action === 'print' ? 'selected' : ''}>Mostrar documento</option>
-              <option value="none" ${action === 'none' ? 'selected' : ''}>Guardar sin abrir documento</option>
-            </select>
-          </div>
-          <div class="fg" style="margin-bottom:8px"><label class="lbl">Impresora de documentos</label>
-            <select class="inp" id="cbr-printer" onchange="posCbrPrinterChanged()">
-              <option value="">Predeterminada / diálogo del sistema</option>
-              ${list.map(p => `<option value="${posEscHtml(p.name)}" ${p.name === effectivePrinter ? 'selected' : ''}>
-                ${posEscHtml(p.name)}${p.isDefault ? ' (predeterminada)' : ''}${typeof getPrinterRuntimeState === 'function' && getPrinterRuntimeState(p).reportedIssue ? ' · incidencia' : ''}</option>`).join('')}
-            </select>
-          </div>
-          <div class="fg" style="margin-bottom:0"><label class="lbl">Plantilla compatible</label>
-            <select class="inp" id="cbr-template" onchange="posUpdatePrintSummary()">
-              ${_posTemplateOptions(effectivePrinter, effectiveTemplate)}
-            </select>
-          </div>
-          <div class="fg" style="margin-bottom:0"><label class="lbl">Copias</label>
-            <input class="inp" id="cbr-print-copies" type="number" min="1" max="9" step="1"
-                   value="${copies}" oninput="posUpdatePrintSummary()"/>
-          </div>
-        </div>
-        <div style="font-size:10.5px;color:var(--muted2);margin-top:7px">
-          Las impresoras de etiquetas se administran aparte y nunca aparecen en esta lista.
-        </div>
-      </div>
-    </div>`;
-  posUpdatePrintSummary();
-}
-
-function _posCapturePrintOutput(inv) {
-  if (!inv) return;
-  inv.printAction = document.getElementById('cbr-print-action')?.value || inv.printAction || 'print';
-  inv.printPrinterName = document.getElementById('cbr-printer')?.value || '';
-  inv.printTemplateId = document.getElementById('cbr-template')?.value || inv.printTemplateId;
-  inv.printCopies = Math.max(1,
-    parseInt(document.getElementById('cbr-print-copies')?.value, 10) || inv.printCopies || 1);
-  inv.printProfileId = document.getElementById('cbr-print-profile')?.value || '';
-}
-
-if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  document.addEventListener('velo:printers-changed', event => {
-    _posPrintersCache = _posFilterDocumentPrinters(event.detail?.printers || []);
-    const context = window._posPrintOutputContext;
-    if (!context?.inv || !document.getElementById('cbr-print-output')) return;
-    _posCapturePrintOutput(context.inv);
-    posRenderPrintOutput(context.inv, context.isQuote).catch(() => {});
-  });
-}
-
 function _posTradeInAmount(inv, total = calcTotals(inv).total) {
   return Math.min(Number(total) || 0, Math.max(0, Number(inv?.tradeIn?.allowance) || 0));
 }
@@ -3068,472 +1914,7 @@ function posTieneQueCobrar(inv) {
   return !!inv && (((inv.cart || []).length > 0) || ((inv.charges || []).length > 0));
 }
 
-function openCobroModal(inv) {
-  if (!posTieneQueCobrar(inv)) return;
-  const { subtotal, itbis, total, discAmt, disc, grossSubtotal } = calcTotals(inv);
-  const isQuote = inv.itype === 'cotizacion';
-  const tradeInAmount = isQuote ? 0 : _posTradeInAmount(inv, total);
-  const amountDue = isQuote ? total : _posAmountDue(inv, total);
-  const canSellCredit = _posUserCanSellCredit();
-  if (!canSellCredit && inv.pmeth === 'credito') inv.pmeth = inv.lastCashPaymentMethod || 'efectivo';
-  const billingType = inv.pmeth === 'credito' ? 'credito' : 'contado';
-  const userCreditLimit = _posUserCreditLimit();
-  const cashierAutoCreditLimit = _posCashierAutoCreditLimit();
-  window._cbrBaseTotals = { subtotal, itbis, total, amountDue, tradeInAmount, discAmt, grossSubtotal, chargesTotal: calcTotals(inv).chargesTotal };
-
-  openModal(`
-    <div class="modal-title">${isQuote
-      ? (inv.editQuoteId ? `Modificar cotización ${posEscHtml(inv.editQuoteNumber || '')}` : 'Crear cotización')
-      : (inv.checkoutOrderId ? `Cobrar ${posEscHtml(inv.checkoutOrderNumber || 'orden de despacho')}` : 'Cobrar venta')}</div>
-    <div class="modal-sub">${isQuote ? 'Valor cotizado' : 'Total de la venta'}:
-      <strong id="cbr-header-total">${fmt(total)}</strong>${!isQuote && tradeInAmount ? ` · A cobrar: <strong>${fmt(amountDue)}</strong>` : ''}${inv.checkoutOrderId ? ' · preparada en despacho' : ''}
-    </div>
-
-    <div class="card" style="background:var(--surface2);margin-bottom:14px">
-      <div style="font-weight:700;font-size:12px;margin-bottom:10px">Datos del cliente</div>
-      <div class="fg">
-        <label class="lbl">Nombre en factura
-          <span style="font-weight:400;color:var(--muted);font-size:10px;margin-left:6px">
-            — escribe libremente o busca un cliente registrado
-          </span>
-        </label>
-        <div style="position:relative">
-          <div class="inp-ic">
-            <div class="ic">${svg('user')}</div>
-            <input class="inp" id="cbr-name" type="text"
-                   placeholder="Consumidor Final o nombre nuevo..."
-                   autocomplete="off"
-                   value="${inv.cliName || ''}"
-                   ${inv.checkoutOrderId ? 'readonly' : ''}
-                   oninput="cbrFilterCli(this.value)"
-                   onblur="setTimeout(()=>{document.getElementById('cbr-cli-dd')?.classList.remove('show')},180)"/>
-          </div>
-          <div id="cbr-cli-dd" class="cli-dropdown"></div>
-        </div>
-      </div>
-      <div class="fg" style="margin-bottom:0">
-        <label class="lbl">Cédula / RNC</label>
-        <div style="display:flex;gap:6px">
-          <input class="inp" id="cbr-cedula" type="text"
-                 placeholder="RNC 9 díg. · Cédula 11 díg."
-                 value="${inv.cliCedula || ''}"
-                 ${inv.checkoutOrderId ? 'readonly' : ''}
-                 oninput="cbrDocHint()" style="flex:1;min-width:0"/>
-          <button class="btn btn-out" type="button" onclick="cbrValidarDGII()"
-                  title="Verificar en la DGII (requiere internet)" style="flex-shrink:0">DGII</button>
-        </div>
-        <div id="cbr-cedula-hint" style="font-size:10.5px;margin-top:4px;color:var(--muted2)"></div>
-      </div>
-      <div class="g2" style="margin-top:9px">
-        <div class="fg" style="margin-bottom:0">
-          <label class="lbl">Tipo de número</label>
-          <select class="inp" id="cbr-phone-type" ${inv.checkoutOrderId ? 'disabled' : ''}>
-            <option value="telefono" ${inv.cliPhoneType==='telefono'?'selected':''}>Teléfono</option>
-            <option value="celular" ${inv.cliPhoneType==='celular'?'selected':''}>Celular</option>
-            <option value="flota" ${inv.cliPhoneType==='flota'?'selected':''}>Flota</option>
-          </select>
-        </div>
-        <div class="fg" style="margin-bottom:0">
-          <label class="lbl">Número para esta factura</label>
-          <input class="inp" id="cbr-phone" type="tel" maxlength="40"
-                 placeholder="809-555-0000" value="${posEscHtml(inv.cliPhone || '')}"
-                 ${inv.checkoutOrderId ? 'readonly' : ''}/>
-        </div>
-      </div>
-      <div id="cbr-contact-selected" style="${inv.cliContactName ? '' : 'display:none;'}margin-top:9px;padding:8px 10px;border-radius:8px;background:var(--blue-bg);font-size:11px;color:var(--blue)">
-        ${inv.cliContactName ? `Solicitado por <strong>${posEscHtml(inv.cliContactName)}</strong>${inv.cliContactRole ? ` · ${posEscHtml(inv.cliContactRole)}` : ''}` : ''}
-      </div>
-    </div>
-
-    ${CFG.module_vendedores === '1' && (DB.salespeople||[]).length ? `
-    <div class="fg">
-      <label class="lbl">Vendedor asignado <span style="font-weight:400;color:var(--muted)">(opcional)</span></label>
-      <select class="inp" id="cbr-salesperson" ${inv.checkoutOrderId ? 'disabled' : ''}>
-        <option value="">— Venta de mostrador / asignación automática —</option>
-        ${(DB.salespeople||[]).filter(s=>s.status==='activo').map(s=>`<option value="${s.id}" ${Number(inv.salespersonId)===Number(s.id)?'selected':''}>${posEscHtml(s.code)} · ${posEscHtml(s.name)} (${s.seller_type})</option>`).join('')}
-      </select>
-      <div style="font-size:10.5px;color:var(--muted2);margin-top:4px">Se utilizará para comisión y rendimiento; no cambia el cajero que factura.</div>
-    </div>` : ''}
-
-    ${isQuote ? `
-    <div class="alrt b" style="margin-bottom:12px">
-      <div class="alrt-dot b"></div>
-      <div>
-        <div class="alrt-title">Documento comercial sin cobro</div>
-        <div class="alrt-sub">No mueve inventario, caja, crédito ni contabilidad. Podrás convertirlo en factura posteriormente.</div>
-      </div>
-    </div>` : ''}
-
-    ${!isQuote && window._vertical?.modules?.trade_in ? `
-    <div class="card" style="background:var(--blue-bg);border-color:var(--blue-line);margin-bottom:12px">
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
-        <div><div style="font-weight:700;font-size:12px;color:var(--blue)">Equipo usado como parte de pago</div>
-          <div style="font-size:11px;color:var(--muted2)">${inv.tradeIn ? `${posEscHtml(inv.tradeIn.productName || 'Equipo usado')} · ${posEscHtml(inv.tradeIn.imei || inv.tradeIn.serial || '')}${inv.tradeIn.sellerName ? ` · Entrega: ${posEscHtml(inv.tradeIn.sellerName)} (ocasional)` : ''}` : 'Recibe un usado y aplica su valor sin tratarlo como descuento.'}</div></div>
-        <button class="btn btn-out btn-sm" onclick="cbrOpenTradeIn()">${inv.tradeIn ? 'Editar' : '+ Recibir usado'}</button>
-      </div>
-      ${inv.tradeIn ? `<div style="display:flex;justify-content:space-between;margin-top:9px;padding-top:8px;border-top:1px solid var(--blue-line);font-size:12px"><span>Valor reconocido</span><strong>−${fmt(tradeInAmount)}</strong></div>` : ''}
-    </div>` : ''}
-
-    ${!isQuote && inv.cart.some(i => i.product_unit_id) ? `<div class="fg"><label class="lbl">Garantía para los equipos vendidos</label><select class="inp" id="cbr-warranty-days"><option value="0">Sin garantía</option>${[30,60,90,180,365].map(d=>`<option value="${d}" ${Number(inv.warrantyDays||30)===d?'selected':''}>${d} días</option>`).join('')}</select></div>` : ''}
-
-    ${!isQuote && CFG.fiscalEnabled ? `
-    <div class="g2">
-      <div class="fg" style="margin-bottom:0">
-        <label class="lbl">Fecha del documento</label>
-        <input class="inp" id="cbr-sale-date" type="date"
-               value="${posEscHtml(inv.saleDate || new Date().toISOString().slice(0,10))}"/>
-      </div>
-      <div class="fg" id="cbr-ncf-wrap" style="margin-bottom:0">
-        <label class="lbl">Tipo de comprobante fiscal</label>
-        <select class="inp" id="cbr-ncf-type" onchange="cbrNcfTypeChanged(this.value)">
-          ${inv.reuseNcfType
-            ? `<option value="${posEscHtml(inv.reuseNcfType)}" selected>${posEscHtml(NCF_TYPE_LABELS[inv.reuseNcfType] || inv.reuseNcfType)} · ${posEscHtml(inv.reuseNcf)}</option>`
-            : `<option value="" ${inv.ncfType ? '' : 'selected'}>Sin comprobante</option>`}
-        </select>
-      </div>
-    </div>
-    <div style="font-size:10.5px;color:var(--muted2);margin-top:5px">
-      Fecha usada en historial y reportes · puedes cambiar el comprobante antes de confirmar la venta.
-    </div>` : `
-    <div class="fg">
-      <label class="lbl">Fecha del documento</label>
-      <input class="inp" id="cbr-sale-date" type="date"
-             value="${posEscHtml(inv.saleDate || new Date().toISOString().slice(0,10))}"/>
-      <div style="font-size:10.5px;color:var(--muted2);margin-top:4px">La factura aparecerá en el historial y los reportes de esta fecha.</div>
-    </div>`}
-
-    <div class="g2" style="${isQuote ? 'display:none' : ''}">
-      <div class="fg">
-        <label class="lbl">Tipo de facturación</label>
-        <select class="inp" id="cbr-billing-type" onchange="cbrToggleBillingType(this.value)">
-          <option value="contado" ${billingType === 'contado' ? 'selected' : ''}>Al contado</option>
-          <option value="credito" ${billingType === 'credito' ? 'selected' : ''} ${canSellCredit ? '' : 'disabled'}>
-            ${canSellCredit ? 'A crédito' : 'A crédito · sin permiso'}
-          </option>
-        </select>
-      </div>
-      <div class="fg" id="cbr-payment-method-wrap" style="display:${billingType === 'contado' ? 'block' : 'none'}">
-        <label class="lbl">Método de pago</label>
-        <select class="inp" id="cbr-pmeth" onchange="cbrTogglePago(this.value)">
-          <option value="efectivo"      ${inv.pmeth==='efectivo'?'selected':''}>Efectivo</option>
-          <option value="tarjeta"       ${inv.pmeth==='tarjeta'?'selected':''}>Tarjeta</option>
-          <option value="transferencia" ${inv.pmeth==='transferencia'?'selected':''}>Transferencia</option>
-          <option value="cheque"        ${inv.pmeth==='cheque'?'selected':''}>Cheque</option>
-          <option value="mixto"         ${inv.pmeth==='mixto'?'selected':''}>Pago mixto</option>
-          <option value="credito" hidden ${inv.pmeth==='credito'?'selected':''}>Crédito</option>
-        </select>
-      </div>
-    </div>
-
-    <!-- Transferencia: cuenta bancaria receptora + conversión según moneda -->
-    ${_cbrBankAccounts().length ? `
-    <div class="fg" id="cbr-acct-wrap" style="display:${!isQuote && _cbrNeedsAccount(inv.pmeth) ? 'block' : 'none'}">
-      <label class="lbl">Cuenta que recibe el pago</label>
-      <select class="inp" id="cbr-account" onchange="cbrUpdatePaymentCurrency()">
-        <option value="">— Selecciona la cuenta —</option>
-        ${_cbrBankAccounts().map(a =>
-          `<option value="${a.id}" ${Number(inv.financialAccountId)===Number(a.id)?'selected':''}>${posEscHtml(a.name)}${a.bank_name?` · ${posEscHtml(a.bank_name)}`:''}${a.currency&&a.currency!=='DOP'?` (${a.currency})`:''}</option>`
-        ).join('')}
-      </select>
-      <div style="font-size:10.5px;color:var(--muted2);margin-top:4px">
-        El dinero entra a esta cuenta en Bancos y Cuentas, y saldrá en la factura.
-      </div>
-      <div id="cbr-fx-wrap" class="card" style="display:none;background:var(--blue-bg);border-color:var(--blue-line);margin-top:9px;padding:10px 12px">
-        <div class="g2" style="align-items:end">
-          <div class="fg" style="margin-bottom:0">
-            <label class="lbl">Tasa USD utilizada</label>
-            <input class="inp" id="cbr-exchange-rate" type="number" min="20" max="500" step="0.01"
-                   value="${Number(inv.exchangeRate || 0) || ''}" placeholder="Consultando..."
-                   oninput="cbrUpdatePaymentCurrency()"/>
-          </div>
-          <div id="cbr-fx-detail" style="font-size:11px;color:var(--blue);padding-bottom:8px"></div>
-        </div>
-      </div>
-      <div id="cbr-transfer-ref-wrap" style="display:${['transferencia','cheque'].includes(inv.pmeth) ? 'block' : 'none'};margin-top:9px">
-        <label class="lbl">Referencia del pago <span style="font-weight:400;color:var(--muted)">(opcional)</span></label>
-        <input class="inp" id="cbr-transfer-ref" maxlength="80" value="${posEscHtml(inv.paymentReference || '')}"
-               placeholder="Número o referencia bancaria"/>
-      </div>
-    </div>` : ''}
-
-    <!-- Tarjeta: instrumento del cliente, no cuenta bancaria -->
-    <div class="card" id="cbr-card-wrap" style="display:${!isQuote && inv.pmeth === 'tarjeta' ? 'block' : 'none'};background:var(--surface2);margin-bottom:12px">
-      <div style="font-weight:700;font-size:12px;margin-bottom:10px">Datos de la tarjeta del cliente</div>
-      <div class="g2">
-        <div class="fg" style="margin-bottom:0">
-          <label class="lbl">Tipo / marca *</label>
-          <select class="inp" id="cbr-card-brand">
-            <option value="">— Selecciona —</option>
-            ${['Visa','Mastercard','American Express','Discover','Diners Club','UnionPay','ATH','Otra'].map(brand =>
-              `<option value="${brand}" ${inv.cardBrand===brand?'selected':''}>${brand}</option>`
-            ).join('')}
-          </select>
-        </div>
-        <div class="fg" style="margin-bottom:0">
-          <label class="lbl">Últimos 4 dígitos <span style="font-weight:400;color:var(--muted)">(opcional)</span></label>
-          <input class="inp" id="cbr-card-last4" inputmode="numeric" maxlength="4"
-                 value="${posEscHtml(inv.cardLast4 || '')}" placeholder="1234"
-                 oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)"/>
-        </div>
-      </div>
-      <div class="fg" style="margin:10px 0 0">
-        <label class="lbl">Código de autorización <span style="font-weight:400;color:var(--muted)">(opcional)</span></label>
-        <input class="inp" id="cbr-card-ref" maxlength="80" value="${posEscHtml(inv.paymentReference || '')}"
-               placeholder="Referencia del voucher o autorización"/>
-      </div>
-      <div style="font-size:10.5px;color:var(--muted2);margin-top:5px">
-        Por seguridad nunca se almacena el número completo de la tarjeta.
-      </div>
-    </div>
-
-    <!-- Efectivo simple -->
-    <div id="cbr-efec" style="display:${!isQuote && (!inv.pmeth || inv.pmeth==='efectivo') ? 'block' : 'none'}">
-      <div class="fg">
-        <label class="lbl">Monto recibido</label>
-        <div class="inp-ic">
-          <div class="ic">${svg('dollar')}</div>
-          <input class="inp" id="cbr-received" type="number"
-                 placeholder="${fmt(amountDue)}"
-                 value="${amountDue.toFixed(2)}"
-                 oninput="cbrCalcCambio()"
-                 onfocus="this.select()"/>
-        </div>
-        <div id="cbr-cambio"
-             style="font-size:13px;font-weight:700;margin-top:5px;color:var(--muted)"></div>
-      </div>
-    </div>
-
-    <!-- Pago mixto -->
-    <div id="cbr-mixto" style="display:${!isQuote && inv.pmeth==='mixto' ? 'block' : 'none'}">
-      <div class="card" style="background:var(--blue-bg);border-color:var(--blue-line);margin-bottom:10px">
-        <div style="font-weight:700;font-size:12px;margin-bottom:10px;color:var(--blue)">
-          Pago Mixto — A cobrar: ${fmt(amountDue)}
-        </div>
-        <div class="g2">
-          <div class="fg" style="margin-bottom:0">
-            <label class="lbl">Efectivo</label>
-            <div class="inp-ic">
-              <div class="ic">${svg('cash')}</div>
-              <input class="inp" id="cbr-mix-efec" type="number" min="0"
-                     placeholder="0.00" value="0"
-                     oninput="cbrCalcMixto()"/>
-            </div>
-          </div>
-          <div class="fg" style="margin-bottom:0">
-            <label class="lbl">Tarjeta / Transferencia</label>
-            <div class="inp-ic">
-              <div class="ic">${svg('card')}</div>
-              <input class="inp" id="cbr-mix-card" type="number" min="0"
-                     placeholder="0.00" value="0"
-                     oninput="cbrCalcMixto()"/>
-            </div>
-          </div>
-        </div>
-        <div id="cbr-mix-status" style="margin-top:10px;font-size:12px;font-weight:700;
-             padding:7px 10px;border-radius:6px;background:var(--surface);text-align:center">
-          Ingresa los montos arriba
-        </div>
-      </div>
-    </div>
-
-    <!-- Crédito -->
-    <div id="cbr-cred" style="display:${!isQuote && inv.pmeth==='credito' ? 'block' : 'none'}">
-      ${!(inv.cliId && inv.cliId !== 1) && !inv.checkoutOrderId && !inv.substitutesSaleId && !inv.reuseNcfOfSaleId ? `
-      <label class="lbl" style="margin:10px 0"><input type="checkbox" id="cbr-walk-in"
-        ${inv.walkInCredit ? 'checked' : ''} onchange="currentInv().walkInCredit=this.checked"/>
-        Saldo pendiente de esta compra (comprador de paso)</label>
-      <div class="ts">Escribe el nombre del comprador arriba. El teléfono es opcional. No se agrega al directorio de clientes habituales.</div>
-      <label class="lbl" style="margin-top:8px">Fecha acordada de pago (opcional)</label>
-      <input class="inp" id="cbr-walk-in-due" type="date" value="${posEscHtml(inv.walkInDueDate || '')}"
-        onchange="currentInv().walkInDueDate=this.value"/>
-      ` : ''}
-      <div class="alrt a" style="margin-bottom:10px">
-        <div class="alrt-dot a"></div>
-        <div>
-          <div class="alrt-title">Venta a crédito</div>
-          <div class="alrt-sub">Selecciona un cliente habitual o activa el saldo de compra de paso. El pago inicial entra a Caja como un abono de esta factura.
-            ${userCreditLimit > 0 ? `<br><strong>Tope de este usuario: ${fmt(userCreditLimit)} por factura.</strong>` : ''}
-            ${user?.role === 'cajero' ? `<br>Si el cliente no tiene límite, puedes asignarle hasta <strong>${fmt(cashierAutoCreditLimit)}</strong> sin autorización.` : '<br>Si el cliente no tiene límite, se asignará automáticamente el saldo de esta venta.'}
-          </div>
-        </div>
-      </div>
-      <div class="fg">
-        <label class="lbl">Pago inicial recibido (RD$) <span style="font-weight:400;color:var(--muted)">(opcional)</span></label>
-        <div class="inp-ic">
-          <div class="ic">${svg('dollar')}</div>
-          <input class="inp" id="cbr-initial-payment" type="number" min="0" step="0.01"
-                 value="${Number(inv.initialPaymentAmount || 0).toFixed(2)}"
-                 oninput="cbrCalcInitial()"/>
-        </div>
-        <div id="cbr-credit-balance" style="font-size:12px;color:var(--muted);margin-top:5px"></div>
-      </div>
-      <div class="g2">
-        <div class="fg">
-          <label class="lbl">Método del pago inicial</label>
-          <select class="inp" id="cbr-initial-method" onchange="cbrInitialMethodChanged()">
-            <option value="efectivo" ${(inv.initialPaymentMethod || 'efectivo') === 'efectivo' ? 'selected' : ''}>Efectivo</option>
-            <option value="transferencia" ${inv.initialPaymentMethod === 'transferencia' ? 'selected' : ''}>Transferencia</option>
-            <option value="tarjeta" ${inv.initialPaymentMethod === 'tarjeta' ? 'selected' : ''}>Tarjeta</option>
-            <option value="cheque" ${inv.initialPaymentMethod === 'cheque' ? 'selected' : ''}>Cheque</option>
-            <option value="mixto" ${inv.initialPaymentMethod === 'mixto' ? 'selected' : ''}>Mixto</option>
-          </select>
-        </div>
-        <div class="fg" id="cbr-initial-account-wrap" style="display:none">
-          <label class="lbl">Cuenta que recibe *</label>
-          <select class="inp" id="cbr-initial-account" onchange="cbrInitialMethodChanged()">
-            <option value="">— Selecciona —</option>
-            ${_cbrBankAccounts().map(account => `<option value="${account.id}" data-currency="${posEscHtml(account.currency || 'DOP')}"
-              ${Number(inv.initialPaymentFinancialAccountId) === Number(account.id) ? 'selected' : ''}>
-              ${posEscHtml(account.name)}${account.bank_name ? ` · ${posEscHtml(account.bank_name)}` : ''}${account.currency === 'USD' ? ' · USD' : ''}
-            </option>`).join('')}
-          </select>
-        </div>
-      </div>
-      <div class="card" id="cbr-initial-mixed-wrap" style="display:${inv.initialPaymentMethod === 'mixto' ? 'block' : 'none'};background:var(--blue-bg);border-color:var(--blue-line);margin-bottom:10px">
-        <div style="font-weight:700;font-size:12px;color:var(--blue);margin-bottom:9px">Distribución del pago inicial mixto</div>
-        <div class="g2">
-          <div class="fg" style="margin-bottom:0">
-            <label class="lbl">Efectivo</label>
-            <input class="inp" id="cbr-initial-mix-cash" type="number" min="0" step="0.01"
-                   value="${Number(inv.initialPaymentMixCash || 0).toFixed(2)}" oninput="cbrCalcInitialMix()"/>
-          </div>
-          <div class="fg" style="margin-bottom:0">
-            <label class="lbl">Transferencia / tarjeta</label>
-            <input class="inp" id="cbr-initial-mix-noncash" type="number" min="0" step="0.01"
-                   value="${Number(inv.initialPaymentMixNoncash || 0).toFixed(2)}" oninput="cbrCalcInitialMix()"/>
-          </div>
-        </div>
-        <div class="fg" style="margin:9px 0 0">
-          <label class="lbl">Método de la parte no efectiva</label>
-          <select class="inp" id="cbr-initial-noncash-method" onchange="cbrInitialMethodChanged()">
-            <option value="transferencia" ${(inv.initialPaymentNoncashMethod || 'transferencia') === 'transferencia' ? 'selected' : ''}>Transferencia</option>
-            <option value="tarjeta" ${inv.initialPaymentNoncashMethod === 'tarjeta' ? 'selected' : ''}>Tarjeta</option>
-          </select>
-        </div>
-      </div>
-      <div class="g2" id="cbr-initial-bank-detail" style="display:none">
-        <div class="fg">
-          <label class="lbl">Referencia</label>
-          <input class="inp" id="cbr-initial-reference" maxlength="120"
-                 value="${posEscHtml(inv.initialPaymentReference || '')}" placeholder="Transferencia, cheque o autorización"/>
-        </div>
-        <div class="fg" id="cbr-initial-exchange-wrap" style="display:none">
-          <label class="lbl">Tasa USD *</label>
-          <input class="inp" id="cbr-initial-exchange-rate" type="number" min="20" max="500" step="0.01"
-                 value="${Number(inv.initialPaymentExchangeRate || 0) || ''}" placeholder="RD$ por US$"/>
-        </div>
-      </div>
-    </div>
-
-    <div class="fg" style="margin-top:10px">
-      <label class="lbl">Notas de la venta <span style="font-weight:400;color:var(--muted)">(opcional)</span></label>
-      <textarea class="inp" id="cbr-notes" rows="2" maxlength="1000"
-                placeholder="Observaciones que deben quedar guardadas e imprimirse en la factura">${posEscHtml(inv.notes || '')}</textarea>
-    </div>
-
-    <div class="card" style="background:var(--surface2);margin-top:10px">
-      ${disc > 0
-        ? `<div class="tr"><span>Subtotal (ITBIS incl.)</span><span id="cbr-summary-gross">${fmt(grossSubtotal)}</span></div>
-           <div class="tr"><span>Descuento (${Math.round(disc*100)/100}%)</span>
-           <span id="cbr-summary-discount">−${fmt(discAmt)}</span></div>` : ''}
-        <div class="tr"><span>Subtotal sin ITBIS</span><span id="cbr-summary-subtotal">${fmt(subtotal)}</span></div>
-      ${inv.itype === 'factura' && (itbis > 0 || posInvoiceTaxDisabled(inv))
-        ? `<div class="tr"><span>${posInvoiceTaxDisabled(inv) ? 'ITBIS apagado' : `ITBIS (${CFG.itbis}%)`}</span><span id="cbr-summary-itbis">${fmt(itbis)}</span></div>` : ''}
-      ${tradeInAmount > 0 ? `<div class="tr" style="color:var(--blue)"><span>Parte de pago: ${posEscHtml(inv.tradeIn?.productName || 'equipo usado')}</span><span>−${fmt(tradeInAmount)}</span></div>` : ''}
-      <div class="tr grand"><span id="cbr-total-label">TOTAL</span><span id="cbr-summary-total">${fmt(total)}</span></div>
-      ${Number(calcTotals(inv).chargesTotal) > 0
-        ? `<div style="font-size:10.5px;color:var(--muted);text-align:right;padding-top:3px">Incluye cargos adicionales por ${fmt(calcTotals(inv).chargesTotal)}</div>` : ''}
-      ${tradeInAmount > 0 ? `<div class="tr grand" style="color:var(--green)"><span>RESTANTE A PAGAR</span><span>${fmt(amountDue)}</span></div><div style="font-size:10.5px;color:var(--muted2);padding-top:7px;text-align:right">Motivo: se restaron ${fmt(tradeInAmount)} por ${posEscHtml(inv.tradeIn?.productName || 'el equipo usado')} · ${posEscHtml(inv.tradeIn?.imei || inv.tradeIn?.serial || '')}</div>` : ''}
-      <div id="cbr-summary-base" style="display:none;text-align:right;font-size:10.5px;color:var(--muted);padding-top:5px"></div>
-    </div>
-
-    <div id="cbr-print-output"></div>
-
-    ${inv.itype === 'factura' ? `
-    <label style="display:flex;align-items:center;gap:9px;margin-top:12px;padding:10px 12px;
-                  background:var(--surface2);border-radius:8px;cursor:pointer;font-size:13px">
-      <input type="checkbox" id="cbr-conduce" style="width:16px;height:16px;cursor:pointer;flex-shrink:0"/>
-      <span>
-        <strong>Generar también un conduce</strong>
-        <span style="color:var(--muted);font-size:11px;display:block">
-          Se guarda en Conduces y se imprime después de la factura, <strong>sin precios</strong>.
-        </span>
-      </span>
-    </label>` : ''}
-
-    <div class="modal-foot">
-      <button class="btn btn-out" onclick="closeModal()">Cancelar</button>
-      <button class="btn btn-green" id="btn-confirmar-venta"
-              onclick="finalizarVenta()">
-        ${svg('check')} ${isQuote ? posQuoteActionLabel(inv) : 'Confirmar y cobrar'}
-      </button>
-    </div>
-  `, 'modal-lg pos-cobro');
-
-  // Inicializar cambio inmediatamente si método es efectivo
-  setTimeout(() => {
-    const pmeth = document.getElementById('cbr-pmeth')?.value;
-    if (!pmeth || pmeth === 'efectivo') cbrCalcCambio(amountDue);
-    if (pmeth === 'credito') cbrCalcInitial(amountDue);
-    if (pmeth === 'credito') cbrInitialMethodChanged();
-    cbrUpdatePaymentCurrency();
-  }, 50);
-
-  // Reutilizar de inmediato la tasa ya visible en el topbar y refrescarla en
-  // segundo plano. La tasa queda editable para confirmar el valor real acordado.
-  const cachedUsd = Number(
-    (typeof _ratesData !== 'undefined' && _ratesData?.usd?.venta?.value) || 0
-  );
-  if (cachedUsd > 0) {
-    window._cbrUsdRate = cachedUsd;
-    const rateInput = document.getElementById('cbr-exchange-rate');
-    if (rateInput && !Number(rateInput.value)) rateInput.value = cachedUsd.toFixed(2);
-  }
-  window.api?.banner?.getRates?.().then(res => {
-    const rate = Number(res?.data?.usd?.venta?.value || 0);
-    if (rate > 0) {
-      window._cbrUsdRate = rate;
-      const rateInput = document.getElementById('cbr-exchange-rate');
-      if (rateInput && !Number(rateInput.value)) rateInput.value = rate.toFixed(2);
-      cbrUpdatePaymentCurrency();
-    }
-  }).catch(() => {});
-
-  // VELO: resolver la ruta sin interrumpir el cobro. Las opciones permanecen
-  // plegadas cuando la configuración es válida y solo se abren ante una incidencia.
-  posRenderPrintOutput(inv, isQuote).catch(() => {});
-
-  // Cargar los tipos de comprobante con secuencia disponible (para el preview
-  // del NCF que se emitirá). Se cachea en window._ncfAvail; si falla, se asume
-  // "desconocido" y el preview no advierte de secuencias faltantes.
-  window._ncfAvail = null;
-  // Número que se emitirá: el cajero lo pedía para anotarlo antes de cobrar.
-  window._ncfProximo = {};
-  window._proximaFactura = '';
-  if (inv.itype === 'factura' && CFG.fiscalEnabled && window.api?.ncf?.getSequences) {
-    Promise.all([
-      window.api.ncf.getSequences(),
-      Promise.resolve(window.api.ecf?.available?.()).catch(() => null),
-    ]).then(([seqs, electronic]) => {
-      const avail = new Set(electronic?.data || []);
-      const proximo = {};
-      (seqs?.data || []).forEach(s => {
-        if (posNcfSequenceAvailable(s)) avail.add(s.type);
-        if (posNcfSequenceAvailable(s) && s.next_issue_ncf && !proximo[s.type]) proximo[s.type] = s.next_issue_ncf;
-      });
-      window._ncfAvail = avail;
-      window._ncfProximo = proximo;
-      cbrPopulateNcfTypes(avail);
-      cbrDocHint();
-    }).catch(() => { window._ncfAvail = new Set(); cbrDocHint(); });
-  }
-  if (inv.itype === 'factura' && window.api?.documents?.peekNextInvoice) {
-    window.api.documents.peekNextInvoice().then(res => {
-      if (res?.ok && res.formatted) { window._proximaFactura = res.formatted; cbrDocHint(); }
-    }).catch(() => {});
-  }
-  setTimeout(cbrDocHint, 40);
-}
+function openCobroModal(inv) { return posRuntime.payment.open(inv); }
 
 // Solo cuentas bancarias: una tarjeta identifica el instrumento del cliente y
 // no debe obligarlo a escoger la cuenta interna donde el adquirente liquidará.
@@ -3555,7 +1936,7 @@ function _cbrMoney(amount, currency = 'DOP') {
 }
 
 function cbrUpdatePaymentCurrency() {
-  const totals = window._cbrBaseTotals;
+  const totals = posRuntime.getBaseTotals();
   if (!totals) return;
   const method = document.getElementById('cbr-pmeth')?.value || 'efectivo';
   const accountId = Number(document.getElementById('cbr-account')?.value || 0);
@@ -3651,9 +2032,6 @@ function cbrTogglePago(val) {
   }
   cbrUpdatePaymentCurrency();
 }
-
-// Mantener compatibilidad con llamadas existentes
-function cbrToggleCredito(val) { cbrTogglePago(val); }
 
 function cbrCalcMixto(total = _posAmountDue(currentInv())) {
   const efec = _posEntryNumber(document.getElementById('cbr-mix-efec'));
@@ -3837,11 +2215,11 @@ function cbrInitialMethodChanged() {
 function cbrRefreshTotals(oldTotal = null) {
   const totals = calcTotals(currentInv());
   const amountDue = _posAmountDue(currentInv(), totals.total);
-  window._cbrBaseTotals = {
+  posRuntime.setBaseTotals({
     subtotal: totals.subtotal, itbis: totals.itbis, total: totals.total,
     amountDue, tradeInAmount:_posTradeInAmount(currentInv(), totals.total),
     discAmt: totals.discAmt, chargesTotal: totals.chargesTotal, grossSubtotal: totals.grossSubtotal,
-  };
+  });
   const setText = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
   setText('cbr-header-total', fmt(totals.total));
   setText('cbr-summary-subtotal', fmt(totals.subtotal));
@@ -4065,95 +2443,9 @@ function cbrOpenTradeIn() {
   };
 }
 
-function cbrFilterCli(q) {
-  const dd = document.getElementById('cbr-cli-dd');
-  if (!dd) return;
-  const inv = currentInv();
-  const selected = (DB.customers || []).find(c => Number(c.id) === Number(inv.cliId));
-  if (selected && searchNorm(selected.name) !== searchNorm(q)) {
-    const oldTotal = calcTotals(inv).total;
-    inv.cliId = 1;
-    inv.cliContactId = null;
-    inv.cliContactName = '';
-    inv.cliContactRole = '';
-    inv.cliContactPhone = '';
-    const contactEl = document.getElementById('cbr-contact-selected');
-    if (contactEl) contactEl.style.display = 'none';
-    _setPosPmode('retail');
-    cbrRefreshTotals(oldTotal);
-  }
-  if (!q.trim() || q.trim().toLowerCase() === 'consumidor final') {
-    dd.classList.remove('show'); return;
-  }
-  const matches = pvCustomerOptions(q, false).slice(0, 8);
+function cbrFilterCli(q) { return posRuntime.customers.cbrFilterCli(q); }
 
-  if (!matches.length) {
-    dd.innerHTML = `
-      <div class="cli-opt" style="cursor:default" onclick="document.getElementById('cbr-cli-dd').classList.remove('show');document.getElementById('cbr-cedula')?.focus()">
-        <div class="cli-opt-name" style="color:var(--muted);font-style:italic">
-          "${q}" — cliente no registrado
-        </div>
-        <div class="cli-opt-meta" style="color:var(--muted2)">Toca aquí o continúa — se usará como cliente ocasional</div>
-      </div>`;
-    dd.classList.add('show');
-    return;
-  }
-
-  dd.innerHTML = matches.map(({ customer: c, contact }) => `
-    <div class="cli-opt" onclick="cbrSelectCli(${c.id},${contact ? contact.id : 'null'})">
-      <div class="cli-opt-name">${contact ? `${posEscHtml(contact.name)} <span class="badge b">Representante</span>` : posEscHtml(c.name)}
-        ${c.balance > 0
-          ? `<span style="font-size:10px;color:var(--amber);margin-left:6px">
-             Bal: ${fmt(c.balance)}</span>`
-          : ''}
-      </div>
-      <div class="cli-opt-meta">
-        ${contact
-          ? `${posEscHtml(contact.role || 'Sin cargo')} · ${posEscHtml(c.name)} · ${posEscHtml(contact.phone || 'Sin teléfono')}`
-          : `${posEscHtml(c.customer_type === 'company' ? 'Empresa' : 'Persona')} · ${posEscHtml(c.rnc || 'Sin RNC')} · ${posEscHtml(c.phone || 'Sin teléfono')}`}
-      </div>
-    </div>`).join('');
-  dd.classList.add('show');
-}
-
-function cbrSelectCli(id, contactId = null) {
-  const c = DB.customers.find(c => c.id === id);
-  if (!c) return;
-  const inv     = currentInv();
-  const oldTotal = calcTotals(inv).total;
-  inv.cliId     = c.id;
-  inv.cliName   = c.name;
-  inv.cliCedula = c.rnc || '';
-  const primaryPhone = (c.phones || []).find(p => p.is_primary) || (c.phones || [])[0] || null;
-  inv.cliPhone = primaryPhone?.phone || c.phone || '';
-  inv.cliPhoneType = primaryPhone?.phone_type || 'telefono';
-  inv.cliPhoneId = primaryPhone?.id || null;
-  const contact = (c.contacts || []).find(item => Number(item.id) === Number(contactId));
-  inv.cliContactId = contact?.id || null;
-  inv.cliContactName = contact?.name || '';
-  inv.cliContactRole = contact?.role || '';
-  inv.cliContactPhone = contact?.phone || '';
-  _setPosPmode(c.preferred_price_mode === 'wholesale' ? 'wholesale' : 'retail');
-  const sn = document.getElementById('cbr-name');
-  const sc = document.getElementById('cbr-cedula');
-  if (sn) sn.value = c.name;
-  if (sc) sc.value = c.rnc || '';
-  const phoneEl = document.getElementById('cbr-phone');
-  const phoneTypeEl = document.getElementById('cbr-phone-type');
-  if (phoneEl) phoneEl.value = inv.cliPhone;
-  if (phoneTypeEl) phoneTypeEl.value = inv.cliPhoneType;
-  const contactEl = document.getElementById('cbr-contact-selected');
-  if (contactEl) {
-    contactEl.style.display = contact ? 'block' : 'none';
-    contactEl.innerHTML = contact
-      ? `Solicitado por <strong>${posEscHtml(contact.name)}</strong>${contact.role ? ` · ${posEscHtml(contact.role)}` : ''}`
-      : '';
-  }
-  document.getElementById('cbr-cli-dd')?.classList.remove('show');
-  cbrRefreshTotals(oldTotal);
-  renderPOSCustomerSelection();
-  cbrDocHint();
-}
+function cbrSelectCli(id, contactId = null) { return posRuntime.customers.cbrSelectCli(id, contactId); }
 
 // Etiquetas de los tipos de comprobante DGII usados por el selector del cobro.
 const NCF_TYPE_LABELS = {
@@ -4390,7 +2682,7 @@ async function finalizarVenta() {
   const cliCedula = document.getElementById('cbr-cedula')?.value?.trim() || '';
   const cliPhone = document.getElementById('cbr-phone')?.value?.trim() || '';
   const cliPhoneType = document.getElementById('cbr-phone-type')?.value || 'telefono';
-  const saleDate = document.getElementById('cbr-sale-date')?.value || new Date().toISOString().slice(0,10);
+  const saleDate = document.getElementById('cbr-sale-date')?.value || today();
   // La elección visible en el cobro prevalece sobre la preferencia del negocio.
   const ncfType = isQuote ? '' : (inv.reuseNcfType || document.getElementById('cbr-ncf-type')?.value || '');
   const checkoutPrintRoute = typeof _getCategoryConfig === 'function'
@@ -5142,207 +3434,4 @@ function _posSendWhatsAppPDF(sale) {
       sale.type === 'cotizacion' ? 'Cotizacion' : 'Factura'),
     { message, phone, clientName: sale.clientName || 'cliente' }
   );
-}
-
-function _posSendWhatsApp(sale) {
-  const items = (sale.items || []).map(i =>
-    '  - ' + i.name + ' x' + i.qty + ' - ' + fmt(i.price * i.qty)
-  ).join('\n');
-
-  const tipo = sale.type === 'cotizacion' ? 'COTIZACION' : 'FACTURA';
-  const msg = [
-    tipo + ' ' + facturaLabel(sale) + ' - ' + CFG.biz,
-    'Fecha: ' + sale.date,
-    'Cliente: ' + (sale.clientName || 'Consumidor Final'),
-    '',
-    'Detalle:',
-    items,
-    '',
-    sale.itbis > 0 ? 'ITBIS (' + CFG.itbis + '%): ' + fmt(sale.itbis) : '',
-    'TOTAL: ' + fmt(sale.total),
-    sale.ncf ? 'NCF: ' + sale.ncf : '',
-    '',
-    CFG.biz,
-    CFG.phone ? 'Tel: ' + CFG.phone : '',
-    'Gracias por su preferencia',
-  ].filter(l => l !== null && l !== undefined).join('\n');
-
-  const client   = DB.customers.find(c => c.name === sale.clientName);
-  const defPhone = client?.phone
-    ? client.phone.replace(/\D/g,'')
-    : (CFG.phone || '').replace(/\D/g,'');
-
-  openWhatsAppModal(msg, defPhone, sale.clientName || 'cliente');
-}
-
-
-// ══════════════════════════════════════════════
-// PREVISUALIZACIÓN DE FACTURA
-// ══════════════════════════════════════════════
-function previsualizarFactura(sale) {
-  const isFactura    = sale.type === 'factura';
-  const isCotizacion = sale.type === 'cotizacion';
-
-  const itemsRows = sale.items.map((it, i) => `
-    <tr>
-      <td style="color:#9CA3AF">${i + 1}</td>
-      <td style="font-weight:500">${_esc(it.name)}</td>
-      <td style="text-align:center">${it.qty}</td>
-      <td style="text-align:right">${fmt(it.price)}</td>
-      <td style="text-align:right;font-weight:600">${fmt(it.price * it.qty)}</td>
-    </tr>`).join('');
-
-  const pdfName = `${isFactura ? 'Factura' : 'Cotizacion'}-${facturaLabel(sale).replace(/^#/, '')}`;
-
-  // Script embebido como string concatenado (evita conflicto con template literal)
-  const embeddedScript = [
-    '<scr' + 'ipt>',
-    'function savePDF(){',
-    `  var suggestedName=${JSON.stringify(pdfName)};`,
-    '  var clone=document.documentElement.cloneNode(true);',
-    '  Array.prototype.slice.call(clone.querySelectorAll(".no-print,script")).forEach(function(el){el.remove();});',
-    '  var html="<!DOCTYPE html>"+clone.outerHTML;',
-    '  if(window.opener&&window.opener.api&&window.opener.api.print&&window.opener.api.print.toPDF){',
-    '    window.opener.api.print.toPDF({html:html,suggestedName:suggestedName,open:true}).then(function(r){',
-    '      if(!r||(!r.ok&&!r.canceled)) alert((r&&r.error)||"No se pudo guardar el PDF");',
-    '    });',
-    '    return;',
-    '  }',
-    '  var s=document.createElement("style");',
-    '  s.textContent=".no-print{display:none!important}";',
-    '  document.head.appendChild(s);',
-    '  setTimeout(function(){window.print();setTimeout(function(){s.remove();},1000);},100);',
-    '}',
-    'function sendWhatsApp(){',
-    '  if(window.opener&&window.opener._waFromPreview){',
-    '    window.opener._waFromPreview(document);',
-    '  }',
-    '}',
-    '</' + 'script>',
-  ].join('\n');
-
-  const html = `<!DOCTYPE html>
-<html><head>
-<meta charset="UTF-8"/>
-<title>${isFactura ? 'Factura' : 'Cotizaci&oacute;n'} #${sale.id}</title>
-<style>
-  *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:Arial,sans-serif;font-size:13px;color:#0D0F12}
-  .inv{max-width:720px;margin:0 auto;padding:32px}
-  .no-print{margin-bottom:16px;display:flex;gap:8px;justify-content:flex-end}
-  .btn-p{background:#0D0F12;color:#fff;border:none;padding:9px 20px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer}
-  .btn-pdf{background:#2563EB;color:#fff;border:none;padding:9px 20px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer}
-  .btn-wa{background:#25D366;color:#fff;border:none;padding:9px 20px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-  .btn-c{background:#F3F4F6;color:#374151;border:none;padding:9px 20px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer}
-  .hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #E5E7EB;padding-bottom:18px;margin-bottom:20px}
-  .biz{font-size:20px;font-weight:800;color:#16A34A}
-  .biz-info{font-size:11px;color:#6B7280;margin-top:5px;line-height:1.8}
-  .doc-type{font-size:22px;font-weight:800;text-align:right}
-  .doc-meta{font-size:11px;color:#6B7280;text-align:right;margin-top:4px;line-height:1.8}
-  .cbox{background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:14px;margin-bottom:18px}
-  .cg{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-  .cl{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#9CA3AF;margin-bottom:3px}
-  .cv{font-size:13px;font-weight:600}
-  table{width:100%;border-collapse:collapse;margin-bottom:18px}
-  th{text-align:left;padding:8px 11px;background:#F9FAFB;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#9CA3AF;border-bottom:2px solid #E5E7EB}
-  td{padding:10px 11px;border-bottom:1px solid #F3F4F6;font-size:12px;color:#374151}
-  .tots{margin-left:auto;width:260px}
-  .tr-tot{display:flex;justify-content:space-between;padding:6px 0;font-size:12px;border-bottom:1px solid #F3F4F6}
-  .tr-grand{font-size:18px;font-weight:800;color:#16A34A;border-top:2px solid #E5E7EB;border-bottom:none;padding-top:10px}
-  .footer{margin-top:28px;padding-top:16px;border-top:1px solid #E5E7EB;text-align:center;font-size:10px;color:#9CA3AF;line-height:1.9}
-  @media print{.no-print{display:none!important}.inv{padding:16px}}
-</style>
-</head>
-<body>
-<div class="inv">
-  <div class="no-print">
-    <button class="btn-c" onclick="window.close()">Cerrar</button>
-    <button class="btn-wa" onclick="sendWhatsApp()">
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
-        <path d="M12 0C5.373 0 0 5.373 0 12c0 2.124.557 4.118 1.529 5.847L0 24l6.335-1.501A11.934 11.934 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.801 9.801 0 01-5.002-1.367l-.359-.214-3.72.881.896-3.614-.234-.371A9.818 9.818 0 012.182 12C2.182 6.575 6.575 2.182 12 2.182S21.818 6.575 21.818 12 17.425 21.818 12 21.818z"/>
-      </svg>
-      WhatsApp
-    </button>
-    <button class="btn-pdf" onclick="savePDF()">Guardar PDF</button>
-    <button class="btn-p" onclick="window.print()">Imprimir</button>
-  </div>
-  <div class="hdr">
-    <div>
-      <div class="biz">${_esc(CFG.biz)}</div>
-      <div class="biz-info">
-        RNC: ${_esc(CFG.rnc)}<br>${_esc(CFG.addr)}<br>Tel: ${_esc(CFG.phone)}
-      </div>
-    </div>
-    <div>
-      <div class="doc-type">${isFactura ? 'FACTURA' : 'COTIZACI&Oacute;N'}</div>
-      <div class="doc-meta">
-        ${facturaLabel(sale)}<br>
-        ${sale.date} ${sale.time}<br>
-        Cajero: ${_esc(sale.cajero)}
-      </div>
-    </div>
-  </div>
-  <div class="cbox">
-    <div class="cg">
-      <div>
-        <div class="cl">Cliente</div>
-        <div class="cv">${_esc(sale.clientName)||'Consumidor Final'}</div>
-      </div>
-      ${sale.clientCedula
-        ? `<div><div class="cl">RNC / C&eacute;dula</div>
-           <div class="cv">${_esc(sale.clientCedula)}</div></div>` : ''}
-      <div>
-        <div class="cl">Método de pago</div>
-        <div class="cv" style="text-transform:capitalize">${_esc(sale.pay)}</div>
-      </div>
-    </div>
-    ${sale.customer_contact_name ? `<div style="margin-top:10px;padding-top:9px;border-top:1px solid #E5E7EB;font-size:11px;color:#2563EB">
-      Solicitado por: <strong>${_esc(sale.customer_contact_name)}</strong>${sale.customer_contact_role ? ` · ${_esc(sale.customer_contact_role)}` : ''}${sale.customer_contact_document ? ` · Documento: ${_esc(sale.customer_contact_document)}` : ''}
-    </div>` : ''}
-  </div>
-  <table>
-    <thead>
-      <tr>
-        <th>#</th><th>Producto</th>
-        <th style="text-align:center">Cant.</th>
-        <th style="text-align:right">Precio</th>
-        <th style="text-align:right">Subtotal</th>
-      </tr>
-    </thead>
-    <tbody>${itemsRows}</tbody>
-  </table>
-  <div class="tots">
-    <div class="tr-tot"><span>Subtotal sin ITBIS</span><span>${fmt(sale.subtotal)}</span></div>
-    ${(sale.disc || 0) > 0
-      ? `<div class="tr-tot"><span>Descuento (${Math.round((sale.disc||0)*100)/100}%)</span>
-         <span style="color:#DC2626">-${fmt(sale.discAmt || 0)}</span></div>` : ''}
-    ${isFactura && sale.itbis > 0
-      ? `<div class="tr-tot"><span>ITBIS (${sale.tax_pct || CFG.itbis}%)</span>
-         <span>${fmt(sale.itbis)}</span></div>` : ''}
-    <div class="tr-tot tr-grand">
-      <span>TOTAL</span><span>${fmt(sale.total)}</span>
-    </div>
-  </div>
-  ${isFactura && sale.ncf
-    ? `<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:6px;
-                   padding:8px 12px;font-size:11px;color:#16A34A;font-weight:600;margin-top:12px">
-         NCF: ${_esc(sale.ncf)}
-       </div>` : ''}
-  <div class="footer">
-    ${_esc(CFG.biz)} · RNC: ${_esc(CFG.rnc)} · Tel: ${_esc(CFG.phone)}<br>
-    ${_esc(CFG.addr)}<br>
-    <strong>Gracias por su preferencia</strong>
-  </div>
-</div>
-${embeddedScript}
-</body></html>`;
-
-  const win = window.open('', '_blank',
-    'width=860,height=720,scrollbars=yes,resizable=yes');
-  if (!win) { toast('Activa las ventanas emergentes para previsualizar', 'w'); return; }
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
-  win.focus();
 }

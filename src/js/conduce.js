@@ -7,12 +7,8 @@
 //     (+ anulado / devuelto). La UI solo muestra acciones válidas por estado.
 // ══════════════════════════════════════════════
 
-function _cndUser() {
-  if (window._currentUser) return window._currentUser;
-  try { return JSON.parse(sessionStorage.getItem('vp_user')); } catch { return null; }
-}
 function _cndIsAdmin() {
-  const u = _cndUser();
+  const u = sessionUser();
   return u && ['admin', 'superadmin'].includes(u.role);
 }
 
@@ -267,7 +263,7 @@ function _cndRenderActions(dn) {
 
 // ── Acciones de estado ────────────────────────
 async function _cndTransition(id, status, data = {}) {
-  const u = _cndUser();
+  const u = sessionUser();
   const r = await window.api.conduce.setStatus({ id, status, data, requestUserId: u?.id });
   if (!r.ok) { toast(r.error || 'No se pudo cambiar el estado', 'err'); return; }
   toast(`✓ Conduce ${_cndStLabel(status)}`);
@@ -332,7 +328,7 @@ function _cndCancel(id) {
 async function _cndDoCancel(id) {
   const reason = document.getElementById('cnd-cancel-reason')?.value?.trim() || '';
   if (!reason) { toast('Indica el motivo de anulación', 'err'); return; }
-  const u = _cndUser();
+  const u = sessionUser();
   const r = await window.api.conduce.cancel({ id, reason, requestUserId: u?.id });
   if (!r.ok) { toast(r.error || 'No se pudo anular', 'err'); return; }
   toast('✓ Conduce anulado');
@@ -426,7 +422,7 @@ async function _cndDoInvoice(id) {
       source_conduce_charge_id: Number(row.id) || null,
     })),
     notes: dn.notes || '',
-    saleDate: new Date().toISOString().slice(0, 10),
+    saleDate: today(),
     customer: {
       id: customer?.id || dn.customer_id || 1,
       name: customer?.name || dn.customer_name || 'Consumidor Final',
@@ -771,7 +767,7 @@ async function _cndSave(id) {
     header.customer_branch_address = branch.address || '';
     header.customer_branch_phone = branch.phone || '';
   }
-  const u = _cndUser();
+  const u = sessionUser();
   const charges = _cndFormCharges.filter(row => row.description && Number(row.amount) > 0)
     .map(row => ({ description: row.description, amount: Number(row.amount) }));
   let r;

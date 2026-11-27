@@ -3,11 +3,6 @@
 // VeloPOS v1.5.5
 // ══════════════════════════════════════════════
 
-function _sUser() {
-  if (window._currentUser) return window._currentUser;
-  try { return JSON.parse(sessionStorage.getItem('vp_user')); } catch { return null; }
-}
-
 const _sFmt  = n => 'RD$' + (n||0).toLocaleString('es-DO', { minimumFractionDigits: 0 });
 const _sDate = d => d ? new Date(d+'T00:00:00').toLocaleDateString('es-DO',{day:'2-digit',month:'short',year:'numeric'}) : '—';
 const _sEsc  = v => String(v == null ? '' : v)
@@ -47,7 +42,7 @@ function _sNcf(type, sequence) {
 // ══════════════════════════════════════════════
 async function renderSucursales(el) {
   el.innerHTML = window.experienceLoading?.('Preparando sucursales…') || '<div class="empty"><p>Cargando sucursales…</p></div>';
-  const user = _sUser();
+  const user = sessionUser();
   if (!user || !['admin','superadmin'].includes(user.role)) {
     el.innerHTML = '<div style="padding:32px;text-align:center;color:var(--muted2)">Sin acceso.</div>';
     return;
@@ -105,7 +100,7 @@ async function renderSucursales(el) {
 }
 
 function modalSucursal(parentEl, suc = null) {
-  const user = _sUser();
+  const user = sessionUser();
   const s = suc || {};
   const html = `
     <div class="fg"><label class="lbl">Nombre de la sucursal *</label>
@@ -155,7 +150,7 @@ window.editarSucursal = async (id) => {
 
 window.eliminarSucursal = async (id) => {
   if (!confirm('¿Eliminar esta sucursal?')) return;
-  const user = _sUser();
+  const user = sessionUser();
   const res = await window.api.branches.delete({ id, requestUserId: user.id });
   if (!res.ok) return alert(res.error);
   _sToast('✓ Sucursal eliminada');
@@ -168,7 +163,7 @@ window.eliminarSucursal = async (id) => {
 // ══════════════════════════════════════════════
 async function renderNCFAvanzado(el) {
   el.innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted2)">Cargando comprobantes...</div>';
-  const user = _sUser();
+  const user = sessionUser();
   if (!['admin','superadmin'].includes(user?.role)) {
     el.innerHTML = '<div style="padding:16px;color:var(--muted2)">Sin acceso.</div>';
     return;
@@ -354,7 +349,7 @@ async function renderNCFAvanzado(el) {
 }
 
 async function modalNCFPredeterminado(el) {
-  const user = _sUser();
+  const user = sessionUser();
   if (!['admin', 'superadmin'].includes(user?.role)) return;
   const [seqRes, settings] = await Promise.all([
     window.api.ncf.getSequences(), window.api.settings.getAll(),
@@ -390,7 +385,7 @@ window.administrarSecuenciaNcf = async (id) => {
   const response = await window.api.ncf.getSequences();
   const sequence = (response?.data || []).find(item => Number(item.id) === Number(id));
   if (!sequence) return _sToast('La secuencia ya no está disponible');
-  const user = _sUser();
+  const user = sessionUser();
   const recoveryResponse = user?.role === 'superadmin'
     ? await window.api.ncf.previewMalformedRecovery({ id: sequence.id, requestUserId: user.id })
     : null;
@@ -500,7 +495,7 @@ window.administrarSecuenciaNcf = async (id) => {
 };
 
 async function abrirRecuperacionNcfMalformado(sequenceId, container) {
-  const user = _sUser();
+  const user = sessionUser();
   const response = await window.api.ncf.previewMalformedRecovery({
     id: sequenceId,
     requestUserId: user?.id,
@@ -580,7 +575,7 @@ async function abrirRecuperacionNcfMalformado(sequenceId, container) {
 }
 
 async function guardarSecuenciaFacturaContado(parentEl, button) {
-  const user = _sUser();
+  const user = sessionUser();
   // La secuencia editada es la que consumen las facturas nuevas (contado o, si
   // hay facturas históricas importadas, la histórica compartida).
   const kind = button?.dataset?.kind || 'factura_contado';
@@ -614,7 +609,7 @@ async function guardarSecuenciaFacturaContado(parentEl, button) {
 }
 
 function modalNuevaSecuencia(parentEl) {
-  const user = _sUser();
+  const user = sessionUser();
   const tipos = [
     { code:'B01', label:'B01 — Crédito Fiscal' },
     { code:'B02', label:'B02 — Consumidor Final' },

@@ -1103,8 +1103,7 @@ function ventasPaymentInRange(payment) {
     if (hasta && date > hasta) return false;
     return true;
   }
-  const now = new Date();
-  const todayText = now.toISOString().slice(0, 10);
+  const todayText = today();
   if (ventasRange === 'today') return date === todayText;
   const paymentDate = new Date(`${date}T12:00:00`);
   if (ventasRange === 'week') {

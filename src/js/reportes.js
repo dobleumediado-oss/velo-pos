@@ -988,7 +988,7 @@ function renderAbonosContenido(el, d) {
           const last = new Date(`${m.month}-01T12:00:00`);
           last.setMonth(last.getMonth() + 1);
           last.setDate(0);
-          repDateTo = last.toISOString().split('T')[0];
+          repDateTo = localDateStr(last);
           await veloRepaint(() => renderReportes(document.getElementById('page')));
         }
       },
