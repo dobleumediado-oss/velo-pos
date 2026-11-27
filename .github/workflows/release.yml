@@ -22,6 +22,8 @@ jobs:
 
       - name: Instalar dependencias
         run: npm ci
+      - name: Preparar runtime Electron antes de pruebas offline
+        run: npm run prepare:electron
 
       # npm ci instala better-sqlite3 para el ABI de Node del runner. Las pruebas
       # y la aplicación usan el ABI de Electron, por lo que debe reconstruirse

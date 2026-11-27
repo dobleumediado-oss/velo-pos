@@ -1,0 +1,60 @@
+name: Perfiles de refactorización
+on:
+  push:
+    branches: ['refactor/**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Perfil de campaña (full incluye quick primero)'
+        required: true
+        default: quick
+        type: choice
+        options: [quick, full]
+permissions:
+  contents: read
+concurrency:
+  group: refactor-profiles-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+jobs:
+  profiles:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Preparar runtime Electron antes de pruebas offline
+        run: npm run prepare:electron
+      - run: npm run rebuild
+      - id: quick
+        run: npm run verify:quick
+      - name: Preparar recursos públicos de electron-builder
+        if: github.event_name == 'workflow_dispatch' && inputs.profile == 'full'
+        run: node scripts/test-runner-package.cjs --prepare-cache
+      - id: full
+        run: npm run verify:full
+        if: github.event_name == 'workflow_dispatch' && inputs.profile == 'full'
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.quick.outputs.report != ''
+        with:
+          name: runner-quick-${{ github.run_id }}
+          path: |
+            ${{ steps.quick.outputs.report }}/results.json
+            ${{ steps.quick.outputs.report }}/coverage-summary.json
+            ${{ steps.quick.outputs.report }}/vitest-summary.json
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.full.outputs.report != ''
+        with:
+          name: runner-full-${{ github.run_id }}
+          path: |
+            ${{ steps.full.outputs.report }}/results.json
+            ${{ steps.full.outputs.report }}/coverage-summary.json
+            ${{ steps.full.outputs.report }}/vitest-summary.json
+          if-no-files-found: warn
+          retention-days: 7

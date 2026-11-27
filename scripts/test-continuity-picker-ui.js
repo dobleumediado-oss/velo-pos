@@ -29,6 +29,7 @@ const context = vm.createContext({
       createEncrypted: data => backupCall(data),
     } },
   },
+  sessionUser: () => ({ id: 7 }),
   document: { getElementById: id => elements.get(id) || null },
   openModal(html) { modalHTML = html; resetElements(); },
   closeModal() { closed++; },

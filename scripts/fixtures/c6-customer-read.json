@@ -1,0 +1,181 @@
+{
+  "all": [
+    {
+      "id": 1,
+      "name": "CONSUMIDOR FINAL",
+      "customer_type": "person",
+      "trade_name": "",
+      "rnc": "",
+      "phone": "",
+      "address": "",
+      "email": "",
+      "billing_email": "",
+      "preferred_price_mode": "retail",
+      "notes": "",
+      "credit_limit": 0,
+      "credit_days": 30,
+      "balance": 0,
+      "credit_due": null,
+      "status": "activo",
+      "active": 1,
+      "old_id_cliente": null,
+      "import_source": null,
+      "is_walk_in": 0,
+      "contacts": [],
+      "branches": [],
+      "phones": []
+    },
+    {
+      "id": 2,
+      "name": "EMPRESA SINTÉTICA C6",
+      "customer_type": "company",
+      "trade_name": "",
+      "rnc": "",
+      "phone": "18095550123",
+      "address": "",
+      "email": "",
+      "billing_email": "",
+      "preferred_price_mode": "retail",
+      "notes": "",
+      "credit_limit": 0,
+      "credit_days": 30,
+      "balance": 0,
+      "credit_due": null,
+      "status": "activo",
+      "active": 1,
+      "old_id_cliente": null,
+      "import_source": null,
+      "is_walk_in": 0,
+      "contacts": [
+        {
+          "id": 1,
+          "customer_id": 2,
+          "name": "CONTACTO SINTÉTICO C6",
+          "document": "",
+          "role": "",
+          "phone": "18095550124",
+          "email": "",
+          "is_primary": 1,
+          "can_order": 1,
+          "can_receive": 1,
+          "can_receive_invoices": 1,
+          "active": 1
+        }
+      ],
+      "branches": [
+        {
+          "id": 1,
+          "customer_id": 2,
+          "name": "SUCURSAL SINTÉTICA C6",
+          "code": "",
+          "address": "DIRECCIÓN FICTICIA",
+          "phone": "",
+          "manager": "",
+          "is_primary": 1,
+          "active": 1
+        }
+      ],
+      "phones": [
+        {
+          "id": 1,
+          "customer_id": 2,
+          "phone_type": "celular",
+          "phone": "18095550123",
+          "is_primary": 1,
+          "active": 1
+        }
+      ]
+    }
+  ],
+  "one": {
+    "id": 2,
+    "name": "EMPRESA SINTÉTICA C6",
+    "customer_type": "company",
+    "trade_name": "",
+    "rnc": "",
+    "phone": "18095550123",
+    "address": "",
+    "email": "",
+    "billing_email": "",
+    "preferred_price_mode": "retail",
+    "notes": "",
+    "credit_limit": 0,
+    "credit_days": 30,
+    "balance": 0,
+    "credit_due": null,
+    "status": "activo",
+    "active": 1,
+    "old_id_cliente": null,
+    "import_source": null,
+    "is_walk_in": 0,
+    "contacts": [
+      {
+        "id": 1,
+        "customer_id": 2,
+        "name": "CONTACTO SINTÉTICO C6",
+        "document": "",
+        "role": "",
+        "phone": "18095550124",
+        "email": "",
+        "is_primary": 1,
+        "can_order": 1,
+        "can_receive": 1,
+        "can_receive_invoices": 1,
+        "active": 1
+      }
+    ],
+    "branches": [
+      {
+        "id": 1,
+        "customer_id": 2,
+        "name": "SUCURSAL SINTÉTICA C6",
+        "code": "",
+        "address": "DIRECCIÓN FICTICIA",
+        "phone": "",
+        "manager": "",
+        "is_primary": 1,
+        "active": 1
+      }
+    ],
+    "phones": [
+      {
+        "id": 1,
+        "customer_id": 2,
+        "phone_type": "celular",
+        "phone": "18095550123",
+        "is_primary": 1,
+        "active": 1
+      }
+    ]
+  },
+  "missing": null,
+  "contacts": [
+    {
+      "id": 1,
+      "customer_id": 2,
+      "name": "CONTACTO SINTÉTICO C6",
+      "document": "",
+      "role": "",
+      "phone": "18095550124",
+      "email": "",
+      "is_primary": 1,
+      "can_order": 1,
+      "can_receive": 1,
+      "can_receive_invoices": 1,
+      "active": 1
+    }
+  ],
+  "branches": [
+    {
+      "id": 1,
+      "customer_id": 2,
+      "name": "SUCURSAL SINTÉTICA C6",
+      "code": "",
+      "address": "DIRECCIÓN FICTICIA",
+      "phone": "",
+      "manager": "",
+      "is_primary": 1,
+      "active": 1
+    }
+  ]
+}

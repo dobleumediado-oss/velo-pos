@@ -160,7 +160,7 @@ try {
 
   console.log('\n== El carrito muestra lo mismo que se guarda ==');
   const vm = require('vm');
-  const posSource = fs.readFileSync(path.join(__dirname, '../src/js/pos.js'), 'utf8');
+  const posSource = require('./helpers/pos-sources').readPosSource();
   const totalsFrom = posSource.indexOf('function _posRound2(');
   const totalsTo = posSource.indexOf('function invTotal(');
   ok(totalsFrom > 0 && totalsTo > totalsFrom, 'el cálculo del carrito sigue en pos.js');
@@ -249,7 +249,7 @@ try {
   ok(main.includes("Array.isArray(saleData?.payment?.charges) ? saleData.payment.charges") &&
     main.includes('La venta debe tener al menos un producto o un cargo adicional'),
     'el backend acepta una venta de solo cargos y rechaza la que no trae nada');
-  const pos = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'pos.js'), 'utf8');
+  const pos = require('./helpers/pos-sources').readPosSource();
   ok(pos.includes('function posTieneQueCobrar(') && !pos.includes('if (!inv || !inv.cart.length) return;'),
     'el botón Cobrar y la confirmación miran artículos y cargos');
 

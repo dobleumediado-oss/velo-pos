@@ -1,0 +1,118 @@
+[
+  {
+    "label": "scan:",
+    "sha256": "c75a5771c3c11f034cc6344a9f59fbc7a4ecb4678dcb0591653bdfa9b7abb560"
+  },
+  {
+    "label": "scan:null",
+    "sha256": "47f5c0ed72cb2b9086009c9dca13f8788e01b27a9a73c27f3953c64c14dc7f29"
+  },
+  {
+    "label": "scan: ABC ",
+    "sha256": "8aaccf6ae0ac3ca667b4185ecd7689519b3abfdf1f4ec7fb36140be0f4ce10c8"
+  },
+  {
+    "label": "scan:000123",
+    "sha256": "0f7e47dbef64d9c3a2416f2843d607014864ee917dfa9ccc5e9e2acd171ebbf6"
+  },
+  {
+    "label": "scan:aceite",
+    "sha256": "9f13f76ce8d4dbce37fff241027b93dcf97fae961fbbccee0947aa655b6c6fd1"
+  },
+  {
+    "label": "scan:Filtro",
+    "sha256": "45a37ad238c4e5af9a36364fc26da84ef68d4b5ac1c6d03a47748b1a920d56b8"
+  },
+  {
+    "label": "scan:MarcaUnica",
+    "sha256": "1eecf92d6d0269bee647eefac6a44c2ab5cb6d183c53f4709c40efbb25ee468c"
+  },
+  {
+    "label": "scan:INACTIVO",
+    "sha256": "e623b9d71f4dc9fe4a614b41645deaf9fd0ea02d0fa347dc5e7f7e870a86ecf3"
+  },
+  {
+    "label": "scan:ModeloA",
+    "sha256": "e5359b745979c1519459381e4a18f94158a145ba363f8833c5e759b1522dd75f"
+  },
+  {
+    "label": "scan:desconocido",
+    "sha256": "d49c97293f3047fe30dae7ec08f5b86754eeacb4147b4ce46ab5fb414278a215"
+  },
+  {
+    "label": "scan foco",
+    "sha256": "cb1a97205c99f280f5848c5820ec2e2ce04738c214ce3a651cd52705877b4f9f"
+  },
+  {
+    "label": "ráfaga en cantidad",
+    "sha256": "cadb4f39cee55d123549e14dd5fdabafaa5c7b9542406c3f0d5e057df268dc93"
+  },
+  {
+    "label": "pausa/tecla especial/modificador",
+    "sha256": "4300bfdb72794d2205b95c740e1450abef918028a4befa720e497441f2fe95bd"
+  },
+  {
+    "label": "manual:pos-discount-input",
+    "sha256": "bce8e0b9f45a5ccdcffb1d302537bb57b94a6cfffd399b01d95198badac4c647"
+  },
+  {
+    "label": "manual:price",
+    "sha256": "d38df6764f2cd36b7b32dfe027069556da6cbfd6f65b5381fa281ac3b468d964"
+  },
+  {
+    "label": "desmontado",
+    "sha256": "d00974192d54932af2b283603133e79a946381443a08aeb2f21afcc29af952eb"
+  },
+  {
+    "label": "guardar vacío",
+    "sha256": "d4278fb4771640cf7521b46e82c8007f72cc137c41a62686e73e8b999ed3174f"
+  },
+  {
+    "label": "guardar y actualizar",
+    "sha256": "5336c397f39a53068b98d306a3f5cc80a3cf4a684a436934b3e02a7c14795051"
+  },
+  {
+    "label": "guardar cerrar preserva borrador",
+    "sha256": "27952589be4edf63f57928d0a1eb412c652b0282e11830225ef103622d9bbd0e"
+  },
+  {
+    "label": "restaurar sobre vacío",
+    "sha256": "6a8502131fc6f2f519ecda011d629f9431a362762204a4b7383ed310b8daac64"
+  },
+  {
+    "label": "restaurar abierto",
+    "sha256": "d93acafef38390c6b092e4da0431761ff6989af7aefc0e6c43ca8b9ca4e3fd9c"
+  },
+  {
+    "label": "restaurar añade pestaña",
+    "sha256": "f8af747e85ddc15fb72ec59d3615f0d261294fe073b4dceaeb163335120ccf9f"
+  },
+  {
+    "label": "límite20",
+    "sha256": "dcbe8f48a6b68feadd30d884ae3520c8d69604647aa1c9252c3330b0844cacaa"
+  },
+  {
+    "label": "falta borrador",
+    "sha256": "8b682cc6643e06eec529267c5c78b7502670f47bf36380948d04fb474e1b34ca"
+  },
+  {
+    "label": "eliminar guardado",
+    "sha256": "8ed03fafd96ce3c1dbac68dfa2517fe800304610c82f94d043f10102a5ff7509"
+  },
+  {
+    "label": "descartar vínculo",
+    "sha256": "4a05e23cfa6cca5e3df277a7ddb4177ee947b1cbece9f2db084d11eacc2a672c"
+  },
+  {
+    "label": "conduce no disponible",
+    "sha256": "f8ab1dc755729f843eadb586a3240dada1417b11443bc271f4e551f15312638c"
+  },
+  {
+    "label": "preguntar cierre / eliminar",
+    "sha256": "568c5bf5c1d8f4aedae6c430e581947ff9d85ff827eb0523445014c1c76dd06d"
+  },
+  {
+    "label": "borradores por usuario",
+    "sha256": "0e66109dcdda07908a0995b71a9683e1e6b169f4c3c41fee5b9e24c36edd8990"
+  }
+]

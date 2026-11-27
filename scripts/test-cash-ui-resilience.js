@@ -12,7 +12,7 @@ const dataSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'data
 const importerSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'importar.js'), 'utf8');
 const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
 const preloadSource = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
-const posSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'pos.js'), 'utf8');
+const posSource = require('./helpers/pos-sources').readPosSource();
 const configSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'config.js'), 'utf8');
 const context = {
   console, Promise, setTimeout, clearTimeout,

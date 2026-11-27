@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'data.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../src/js/pos/document-state.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'data.js'), 'utf8');
 const context = {
   console, Date, Math, Promise, setTimeout, clearTimeout,
   window: {},
@@ -29,6 +29,12 @@ context.window.api = {
   app: { getTerminalInfo: async () => ({ terminalId: 'test' }) },
 };
 vm.createContext(context);
+// La app carga business-dates.js antes que data.js (ver src/index.html).
+vm.runInContext(
+  fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'business-dates.js'), 'utf8'),
+  context,
+  { filename: 'business-dates.js' }
+);
 vm.runInContext(`${source}\nthis.__loader={loadAppData,snapshot:()=>({
   products:DB.products,customers:DB.customers,payments:DB.payments
 })};`, context, { filename: 'data.js' });

@@ -286,7 +286,10 @@ function createHarness(addPayment, options = {}) {
     },
   };
   vm.createContext(saleContext);
-  const posSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'pos.js'), 'utf8');
+  const posSource = require('./helpers/pos-sources').readPosSource();
+  // Este arnés aislado omite data.js; utiliza el dueño real del documento.
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js/pos/document-state.js'), 'utf8'), saleContext);
+  saleContext.posDocumentState = saleContext.window.VeloPOSModules.documentState.createWorkspace({ createInvoice: id => ({ id, cart: [] }) });
   vm.runInContext(posSource, saleContext, { filename: 'pos.js' });
   const recoveredSale = await saleContext.posConfirmSaleWithRecovery(
     {},

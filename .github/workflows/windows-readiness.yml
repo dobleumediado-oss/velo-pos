@@ -5,6 +5,7 @@ name: Validación Windows de VELO Desktop
 on:
   push:
     branches:
+      - 'refactor/**'
       - 'codex/**'
       - 'claude/**'
       - 'fix/**'
@@ -43,6 +44,8 @@ jobs:
           cache: npm
       - name: Instalar dependencias
         run: npm ci
+      - name: Preparar runtime Electron antes de pruebas offline
+        run: npm run prepare:electron
       - name: Preparar dependencias nativas para Electron
         run: npm run rebuild
       - name: Validar release

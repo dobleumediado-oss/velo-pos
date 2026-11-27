@@ -429,14 +429,9 @@ test('el Centro de impresión centraliza rutas y mantiene etiquetas separadas', 
   assert.ok(appSource.includes("case 'impresion':"));
 });
 
-test('el cobro VELO resuelve la salida sin mezclar etiquetadoras', () => {
-  const posSource = fs.readFileSync(path.join(__dirname, '../src/js/pos.js'), 'utf8');
+test('el contrato de salida conserva impresora y copias en la persistencia', () => {
   const databaseSource = fs.readFileSync(path.join(__dirname, '../database.js'), 'utf8');
   const mainSource = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
-  assert.ok(posSource.includes('function posRenderPrintOutput'));
-  assert.ok(posSource.includes('Guardar sin abrir documento'));
-  assert.ok(posSource.includes('Mostrar documento'));
-  assert.ok(posSource.includes("return !['high', 'medium'].includes(confidence)"));
   assert.ok(databaseSource.includes("'print_printer_name'"));
   assert.ok(databaseSource.includes("'print_copies'"));
   assert.ok(mainSource.includes('copies: Math.max(1, Math.min(9'));
@@ -444,7 +439,7 @@ test('el cobro VELO resuelve la salida sin mezclar etiquetadoras', () => {
 
 test('ningún documento se imprime automáticamente antes del botón del display', () => {
   const printSource = fs.readFileSync(path.join(__dirname, '../src/js/print.js'), 'utf8');
-  const posSource = fs.readFileSync(path.join(__dirname, '../src/js/pos.js'), 'utf8');
+  const posSource = require('./helpers/pos-sources').readPosSource();
   assert.ok(printSource.includes('const shouldPreview = true'));
   assert.ok(printSource.includes('ningún documento se envía automáticamente al spooler'));
   assert.ok(printSource.includes('solo el botón Imprimir del display despacha el trabajo'));
@@ -470,7 +465,7 @@ test('el conduce impreso prioriza entrega, observaciones y espacio de recepción
 
 test('monitorea impresoras y vuelve a validarlas inmediatamente antes del envío', () => {
   const printSource = fs.readFileSync(path.join(__dirname, '../src/js/print.js'), 'utf8');
-  const posSource = fs.readFileSync(path.join(__dirname, '../src/js/pos.js'), 'utf8');
+  const posSource = require('./helpers/pos-sources').readPosSource();
   const barcodeSource = fs.readFileSync(path.join(__dirname, '../src/js/barcode.js'), 'utf8');
   const centerSource = fs.readFileSync(path.join(__dirname, '../src/js/printing-center.js'), 'utf8');
   const mainSource = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');

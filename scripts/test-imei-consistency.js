@@ -43,7 +43,9 @@ try {
     ['src/js/inventario.js','function invProductStock(','function invProductCost('],
     ['src/js/pos.js','function _posAvailableStock(','function renderPOSGrid('],
   ]) {
-    const source = fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+    const source = file === 'src/js/pos.js'
+      ? require('./helpers/pos-sources').readPosSource()
+      : fs.readFileSync(path.join(__dirname,'..',file),'utf8');
     vm.runInContext(source.slice(source.indexOf(start),source.indexOf(end)),context);
   }
   assert.equal(context.invProductStock(product),context._posAvailableStock(product));

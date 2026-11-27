@@ -15,6 +15,9 @@ const { searchNorm, digitsOf } = require('../lib/text-normalize');
 // Probar el código real del renderer para evitar que vuelva a exigir el orden
 // exacto de las palabras del nombre.
 const rendererSearch = vm.createContext({ window: {}, console });
+// La app carga business-dates.js antes que data.js (ver src/index.html).
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js/business-dates.js'), 'utf8'), rendererSearch);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js/pos/document-state.js'), 'utf8'), rendererSearch);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js/data.js'), 'utf8'), rendererSearch);
 assert.equal(vm.runInContext("matchText('Filtro de aceite Toyota', 'Toyota filtro')", rendererSearch), true);
 assert.equal(vm.runInContext("matchText('Peña Núñez', 'nunez pena')", rendererSearch), true);

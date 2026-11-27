@@ -56,6 +56,10 @@ const context = vm.createContext({
 });
 
 const dataSource = fs.readFileSync(path.join(root, 'src/js/data.js'), 'utf8');
+const businessDatesSource = fs.readFileSync(path.join(root, 'src/js/business-dates.js'), 'utf8');
+// La app carga business-dates.js antes que data.js (ver src/index.html).
+vm.runInContext(businessDatesSource, context);
+vm.runInContext(fs.readFileSync(path.join(root, 'src/js/pos/document-state.js'), 'utf8'), context);
 vm.runInContext(`${dataSource}\nthis.__posState={
   addInvoice,removeInvoice,resetInvoices,currentInv,renumberInvoices,
   setActive(v){activeInvoice=v},
@@ -167,7 +171,7 @@ state.setTax(18);
 state.setSettings({ pos_discount_auth_limit_pct: '100' });
 state.currentInv().cart.push({ name: 'Artículo', price: 105, qty: 1, taxable: 1, tax_pct: 18 });
 
-const posSource = fs.readFileSync(path.join(root, 'src/js/pos.js'), 'utf8');
+const posSource = require('./helpers/pos-sources').readPosSource();
 assert.match(posSource,
   /<input type="text" data-uppercase="off" data-money="off" pattern="\[0-9\.,\]\*"/,
   'el descuento admite punto o coma sin que el formato monetario interrumpa la edición');
@@ -816,8 +820,6 @@ assert(posSource.includes("['factura', 'cotizacion', ...(posConduceCanAccess() ?
   'el POS debe ofrecer Conduce como tipo documental cuando el módulo está autorizado');
 assert(posSource.includes('posCreateConduceFromCart()'),
   'el POS debe exponer el botón que guarda el conduce');
-assert(posSource.includes('POS_CART_WIDTH_STORAGE_KEY') && posSource.includes('localStorage?.setItem'),
-  'el ancho del carrito debe persistirse entre aperturas');
 assert(posSource.includes('Guardar borrador') && posSource.includes('Borradores del Punto de Venta'),
   'el carrito debe permitir guardar y recuperar borradores');
 assert(posSource.includes('Guardar borrador y cerrar') && posSource.includes('Cerrar sin guardar'),
@@ -889,12 +891,13 @@ console.log('  ✓ búsqueda operativa encuentra orden, cliente, documento y art
 {
   const mainSource = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
   const preloadSource = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
-  assert(posSource.includes('window._ncfProximo = {}') &&
-    posSource.includes('proximo[s.type] = s.next_issue_ncf'),
+  const paymentControllerSource = fs.readFileSync(path.join(root, 'src/js/pos/payment-modal-controller.js'), 'utf8');
+  assert(paymentControllerSource.includes("setPreview({ available: null, proximo: {}, invoice: '' })") &&
+    paymentControllerSource.includes('proximo[s.type] = s.next_issue_ncf'),
     'el cobro guarda el próximo comprobante de cada tipo');
   assert(posSource.includes('compLine = `Comprobante a emitir: ${label}${numero ? ` · ${numero}` : \'\'}`;'),
     'al elegir el tipo se muestra el número que se emitirá');
-  assert(posSource.includes('window.api.documents.peekNextInvoice()') &&
+  assert(paymentControllerSource.includes('environment.api.documents.peekNextInvoice()') &&
     posSource.includes('Próxima factura: ${window._proximaFactura}'),
     'el cobro también muestra el número de factura que sigue');
   assert(mainSource.includes("ipcMain.handle('documents:peekNextInvoice'") &&

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+require('./runner-electron-profile.cjs')();
 
 const fs = require('fs');
 const path = require('path');

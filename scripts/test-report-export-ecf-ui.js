@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+require('./runner-electron-profile.cjs')();
 
 // Regresión de dos fallos vistos en Desktop 1.66.3:
 //  1. Excel/PDF del reporte financiero solo llevaban las 1,000 facturas más
@@ -35,6 +36,7 @@ app.whenReady().then(async () => {
       window.CFG = { biz: 'Empresa Demo', rnc: '000000000', phone: '', addr: '', itbis: 18 };
       window.DB = { products: [], settings: {} };
       window.user = { id: 1, role: 'admin' };
+      window.sessionUser = () => ({ id: 1, role: 'admin' });
       window.today = () => '2026-11-16';
       window.nowt = () => '04:46 p. m.';
       window.fdate = value => String(value || '');

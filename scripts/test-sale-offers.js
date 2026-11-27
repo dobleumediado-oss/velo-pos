@@ -119,7 +119,7 @@ try {
     reportedCase.items[1].offer_absorbed_amount === 1050 &&
     reportedCase.adjustedTotal === 2950,
     'caso reportado: RD$1,050 queda en cero y RD$2,950 no cambia');
-  const posSource = fs.readFileSync(path.join(__dirname, '../src/js/pos.js'), 'utf8');
+  const posSource = require('./helpers/pos-sources').readPosSource();
   ok(posSource.includes('Se mostrará en RD$0 y los demás conservarán su precio.') &&
     posSource.includes('<strong style="color:var(--green)">${fmt(0)}</strong>') &&
     posSource.includes('fmt(isGift ? 0 : (item.price * item.qty))'),

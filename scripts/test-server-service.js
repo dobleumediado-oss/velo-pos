@@ -14,6 +14,7 @@ const { rpcCall } = require('../src/main/net-client');
 const { rpcTimeoutFor } = require('../src/main/ipc-bridge');
 const { loadServiceConfig, saveServiceConfig } = require('../src/main/service-config');
 const { listLocalAddresses } = require('../lib/network-addresses');
+const { signConsoleRequest } = require('../src/main/console-authority');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'velo-service-test-'));
 const terminalId = 'terminal_test_12345678';
@@ -180,15 +181,24 @@ function launchFakeWorker({ business, port }) {
   });
   assert.strictEqual(secondary.data.data.businessId, bizId);
 
+  const signedAdmin = (channel, args = {}) => ({ ...auth, businessId:'principal',
+    consoleProof:signConsoleRequest({ channel,args,terminalId,actor:{id:99,name:'Admin sintético',role:'superadmin'},secret:loadServiceConfig(tmp).consoleAuthorityKey }) });
+  const unsigned = await request(port, '/rpc', {
+    body:{v:1,channel:'serverAdmin:lockForHandoff',args:{requestUserId:99},auth},
+  });
+  assert.strictEqual(unsigned.status,403,'loopback + clave de terminal + ID declarado no conceden administración');
+  const adminAuth = signedAdmin('serverAdmin:getInfo');
   const remoteAdmin = await request(port, '/rpc', {
-    body: { v: 1, channel: 'serverAdmin:getInfo', args: {}, auth },
+    body: { v: 1, channel: 'serverAdmin:getInfo', args: {}, auth:adminAuth },
   });
   // La llamada sí viene de loopback en esta prueba y se enruta siempre al principal.
   assert.strictEqual(remoteAdmin.data.data.businessId, 'principal');
+  const replay = await request(port,'/rpc',{body:{v:1,channel:'serverAdmin:getInfo',args:{},auth:adminAuth}});
+  assert.strictEqual(replay.status,403,'una capacidad de consola no se reutiliza');
   // Pasar a VELO Cloud desde la consola corre en el servicio, con la base del principal,
   // aunque la consola tenga otro negocio activo.
   const cloudDirect = await request(port, '/rpc', {
-    body: { v: 1, channel: 'serverAdmin:cloudDirect:status', args: {}, auth: { ...auth, businessId: bizId } },
+    body: { v: 1, channel: 'serverAdmin:cloudDirect:status', args: {}, auth:signedAdmin('serverAdmin:cloudDirect:status') },
   });
   assert.strictEqual(cloudDirect.data.data.businessId, 'principal');
   assert.strictEqual(require('../src/main/ipc-bridge').rpcTimeoutFor('serverAdmin:cloudDirect:cutover'), 45 * 60 * 1000);
@@ -199,7 +209,7 @@ function launchFakeWorker({ business, port }) {
   await new Promise(resolve => setTimeout(resolve, 30));
   const lockStarted = Date.now();
   const lock = request(port, '/rpc', {
-    body:{ v:1, channel:'serverAdmin:lockForHandoff', args:{}, auth },
+    body:{ v:1, channel:'serverAdmin:lockForHandoff', args:{}, auth:signedAdmin('serverAdmin:lockForHandoff') },
   });
   await new Promise(resolve => setTimeout(resolve, 30));
   const duringLock = await request(port, '/rpc', {

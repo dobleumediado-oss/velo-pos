@@ -104,6 +104,13 @@ const dataContext = vm.createContext({
   console,
   setTimeout: () => 0,
 });
+// En un navegador globalThis es la ventana; en el sandbox debe apuntar al contexto.
+dataContext.globalThis = dataContext;
+vm.runInContext(
+  fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'business-dates.js'), 'utf8'),
+  dataContext
+);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js/pos/document-state.js'), 'utf8'), dataContext);
 vm.runInContext(dataSource, dataContext);
 
 assert.strictEqual(

@@ -61,7 +61,7 @@ async function test() {
   const justSaved = salesRepo.getById(e32.saleId);
   assert.equal(justSaved.ecf_environment, 'test');
   assert.equal(justSaved.ecf_status, 'Reservado');
-  const posScript = fs.readFileSync(path.join(__dirname, '..', 'src/js/pos.js'), 'utf8');
+  const posScript = require('./helpers/pos-sources').readPosSource();
   const ticketData = posScript.slice(posScript.indexOf('const saleForPrint = {'), posScript.indexOf('_conduceForPrint = null'));
   assert.match(ticketData, /ecf_environment:\s*savedSale\?\.ecf_environment/);
   assert.match(ticketData, /ecf_status:\s*savedSale\?\.ecf_status/);

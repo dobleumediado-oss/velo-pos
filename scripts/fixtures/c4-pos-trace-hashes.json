@@ -1,0 +1,98 @@
+[
+  {
+    "label": "options:",
+    "sha256": "0089a6332a3ecd10b095406a0286f8b53739fb5a93df73940c261f36bc53eb3b"
+  },
+  {
+    "label": "options:pena",
+    "sha256": "a6cd19a484668a0406b358a9a93561ae9d7d9d35ac6e255c8bb0507bd4cfbe52"
+  },
+  {
+    "label": "options:80955503",
+    "sha256": "0e79f2ad0d4bdefeda40a03d2eaaed89cecdc5489ecb28bb86b5a642e7c40f24"
+  },
+  {
+    "label": "options:ana perez",
+    "sha256": "db409e1bcb2bfc3f318e7a3f58623200545780d9ddedcbc604882062fd0a7499"
+  },
+  {
+    "label": "options:inactivo",
+    "sha256": "dbbf1f0872c8f4b917a3e942150135355b40a104a174e7acdeb4d1ae7ec21df6"
+  },
+  {
+    "label": "options:bloqueado",
+    "sha256": "c1588e616d2148f08128e2d07ba147dbba8ece615456e1d00c129cfc290b6121"
+  },
+  {
+    "label": "showAll l\u00edmite",
+    "sha256": "47ae506ead737e0429d9d423fd6fbc538325898d266526e45514745a8bd43773"
+  },
+  {
+    "label": "posFilterCustomers:Empresa C4",
+    "sha256": "1adeb9be93c7676d6706f69b10cc5212114b9d1d0a4760a7be8bf206e5ca5d1c"
+  },
+  {
+    "label": "posFilterCustomers:Nuevo <&>",
+    "sha256": "e6ae2a172a9c4f7e1fa48b12302cdc742107a1ad101921201bb0cfe721abd6c0"
+  },
+  {
+    "label": "pvFilterCustomers:Empresa C4",
+    "sha256": "f35de49a38a995392ec2bab3284581b35247563253c9755d0c26d37119e52816"
+  },
+  {
+    "label": "pvFilterCustomers:Nuevo <&>",
+    "sha256": "376517cb5d3f75f0a8db168fee06c41f55a9ba4dc856a73ab3bf62d9ec5a90be"
+  },
+  {
+    "label": "cbrFilterCli:Empresa C4",
+    "sha256": "a7fafb12ee0c701d7a22d8cc40f5525b181e91fed8834a640daa22debe97ba00"
+  },
+  {
+    "label": "cbrFilterCli:Nuevo <&>",
+    "sha256": "23b5c6a6f0daaa17cf3943162408d4ff6617bdb7a77179af307658decd060d5d"
+  },
+  {
+    "label": "posSelectCustomer",
+    "sha256": "3e7a88b3be66ce5f44a5d60fa176d54084249f97383e3d561e1547fecab79ff1"
+  },
+  {
+    "label": "pvSelectCustomer",
+    "sha256": "76be21ce9e260b2e25e140d2dbb6504f85e89d6ecaaa2e1e43d93f85cac87675"
+  },
+  {
+    "label": "cbrSelectCli",
+    "sha256": "43e62121d3dd1bfaa84e5faab7a8cf80213f59f586eb778e72ae3c7807f1669d"
+  },
+  {
+    "label": "cliente/sucursal/limpiar",
+    "sha256": "ecf95c6b8cb5d79aa3b4218c67bed40a9b219e54fe58fea105df25b446dd56dc"
+  },
+  {
+    "label": "orden bloqueada",
+    "sha256": "21f17a6b0c1b3c82f152d75451f2ae4fffa6642a73f6aad31f7fd74ad019fd99"
+  },
+  {
+    "label": "modal:{}",
+    "sha256": "d5f6870d066787cc33f75a5682b348093f1c31828e2a56e35cd675da6e4d42f4"
+  },
+  {
+    "label": "modal:{\"itype\":\"cotizacion\"}",
+    "sha256": "67083422949a7e7c13ebe3f61d7e4e236dfe47ae9c8715c6630d69ad315e6d41"
+  },
+  {
+    "label": "modal:{\"pmeth\":\"credito\",\"charges\":[{\"description\":\"Cargo\",\"amount\":118}]}",
+    "sha256": "3748a5d170fcebea4da25b1adcb8cadc20619621a3c27dd9948a122f7d0f4d1f"
+  },
+  {
+    "label": "modal:{\"pmeth\":\"transferencia\"}",
+    "sha256": "f973174710826f70d767923cbd6d351bd67b94a2484e1eba9d37440c3d8fc74a"
+  },
+  {
+    "label": "modal:{\"taxDisabled\":true}",
+    "sha256": "5fcaab6e849b307649c7604a6212826c3c7246f093933a5e93d25cb7db115afa"
+  },
+  {
+    "label": "modal:{\"checkoutOrderId\":7,\"checkoutOrderNumber\":\"ORD-C4\"}",
+    "sha256": "53eb5ed8f51f6878608832f77b885a8cd11407bda70c18c5f42aad6612be7275"
+  }
+]

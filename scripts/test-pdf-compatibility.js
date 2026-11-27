@@ -1,4 +1,5 @@
 'use strict';
+require('./runner-electron-profile.cjs')();
 
 const assert = require('assert');
 const fs = require('fs');
@@ -315,12 +316,16 @@ async function run() {
   console.log(`PDF QA: ${results.length} documentos compatibles generados en ${outputDir}`);
 }
 
-app.whenReady().then(run).then(() => app.quit()).catch(error => {
-  console.error(error.stack || error.message || error);
-  process.exitCode = 1;
-  app.quit();
-}).finally(() => {
+function cleanupGeneratedHtml() {
   for (const tempFile of generatedTempFiles) {
     try { if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile); } catch {}
   }
+}
+app.whenReady().then(run).then(() => {
+  cleanupGeneratedHtml();
+  app.quit();
+}).catch(error => {
+  console.error(error.stack || error.message || error);
+  cleanupGeneratedHtml();
+  app.exit(1);
 });
