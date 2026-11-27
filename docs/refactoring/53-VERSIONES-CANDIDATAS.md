@@ -14,16 +14,21 @@ idéntico (estado, diff y contenido de archivos nuevos) entre la validación y e
 | --- | --- | --- |
 | Desktop `refactor/arquitectura-1.66.6` | `ecbd3e1` código · `c7f7293` pruebas · `b269ef4` documentación · `b873a66` AGENTS.md (descripción) | exit 0 · 106/106 PASS · 174 s |
 | Cloud `refactor/arquitectura-cloud` | `b23e5a4` código · `a62ad54` pruebas · `decae3d` documentación | exit 0 · 16/16 pasos · Vitest 994/994, 0 fallidas, 0 omitidas · PostgreSQL temporal, build y sandbox API PASS · 626 s |
+| Cloud tras integrar producción (aprobado por Wilfer) | `19492a6` merge de `7be4aea` (`codex/cloud-continuidad-migracion`) | exit 0 · 16/16 pasos · **Vitest 1027/1027**, 0 fallidas, 0 omitidas · 738 s |
+| Sandbox VELO con contrato Desktop (sobre `19492a6`) | Desktop `a2e7e61` (1.66.6 publicado) y Desktop candidata (`refactor/arquitectura-1.66.6`) | Ambos en verde: 6/6 recorridos de humo + contrato «Pasar a VELO Cloud», sin 5xx |
 
-No ejecutado: Windows, CI remoto, instaladores, actualización instalada, hardware, E2E comercial y
-contrato Desktop↔Cloud del sandbox (`DESKTOP_DIR` sin configurar).
+El contrato Desktop no corre dentro de `verify:full`: el ejecutor no hereda `SANDBOX_DESKTOP_DIR`.
+Se corrió aparte con `scripts/sandbox/run.sh <carpeta Desktop>` sobre PostgreSQL temporal (rol sin
+privilegios, entorno limpio, guarda de red), igual que el ejecutor.
+
+No ejecutado: Windows, CI remoto completo, instaladores, actualización instalada, hardware y E2E comercial.
 
 ## 1. Versiones reales hoy
 
 | Producto | Publicado / en producción | Base del refactor | Diferencia |
 | --- | --- | --- | --- |
 | Desktop (Velo POS / VELO TECH POS, Terminal y Servidor) | `v1.66.6`, 22 nov 2026, `velo-pos-releases` | `a2e7e61` = `v1.66.6` | Ninguna: no hay commits remotos posteriores a 1.66.6 |
-| Cloud web (`@velo/web`) | 0.2.8 en `codex/cloud-continuidad-migracion` (rama de `.do/app.yaml`) | `ec1ae9d` (web 0.2.8) | **La rama de producción tiene 8 commits que el refactor no tiene** (e-CF: ITBIS por renglón, fecha del e-CF aceptado en notas, venta ficticia, nota aceptada imprimible, visitas del sitio). Tocan `apps/api/src/app.ts`, `AI_HANDOFF.md` y `LESSONS.md`, que el refactor también toca |
+| Cloud web (`@velo/web`) | 0.2.8 en `codex/cloud-continuidad-migracion` (rama de `.do/app.yaml`) | `ec1ae9d` (web 0.2.8) | Los 8 commits de producción (e-CF: ITBIS por renglón, fecha del e-CF aceptado en notas, venta ficticia, nota aceptada imprimible, visitas del sitio) **ya están integrados** en `19492a6`. Si producción recibe commits nuevos, hay que volver a integrarlos antes de desplegar |
 | Cloud API (`@velo/api`) | 0.1.0 (sin número propio por despliegue; se identifica por SHA) | 0.1.0 | — |
 | VELO Bridge (`@velo/bridge`) | 0.6.1 | 0.6.1 con Electron 43.8.13 y updater 6.8.11 en el árbol | Cambio de runtime sin publicar |
 
@@ -114,7 +119,7 @@ No usar `release.yml` con `workflow_dispatch`: también publica.
 | Terminal 1.67 ↔ Servidor 1.66.x | **Rechazado**: el servidor viejo no emite token; no hay modo inseguro de compatibilidad | Informe 35, servidor HTTP antiguo sintético |
 | Base 1.66.6 → 1.67 (migraciones) | Aplica migraciones; si una falla, se detiene sin avanzar `app_version` | Upgrade sintético en `verify:full`; nunca con bases reales |
 | Copia de continuidad 1.66.x → 1.67 | Se acepta (versión menor o igual) | `compareVersions` en `lib/desktop-business-import.js` |
-| Paquete de migración Desktop 1.66.x → Cloud refactor | **Sin probar**: el decoder de manifiesto ahora tiene límites | Sandbox sin `DESKTOP_DIR` |
+| «Pasar a VELO Cloud» Desktop 1.66.6 / candidata → Cloud refactor | Funciona: entrar, solicitar, aprobación y retiro desde el Center | Sandbox con contrato Desktop sobre `19492a6`. El contrato no sube un paquete real, así que el decoder de manifiesto con límites sigue cubierto solo por las pruebas de Vitest |
 | Bridge 0.6.1 ↔ Desktop/Cloud | Sin cambios de protocolo | — |
 | Soporte con contraseña universal | **Ya no funciona** | Informe 34/35 |
 | macOS 12 | Configurado (`minimumSystemVersion`), no ejecutado | Solo macOS 15.7.5 x64 |
@@ -138,9 +143,9 @@ Terminal con instrucciones). Es una decisión de Wilfer en C7.
 
 ## 8. Compuertas antes de cualquier publicación (C7, no iniciada)
 
-1. Integrar los 8 commits de producción de Cloud en la candidata y repetir `verify:full` Cloud.
+1. ~~Integrar los 8 commits de producción de Cloud y repetir `verify:full`~~ — hecho en `19492a6` (1027/1027).
 2. Validación Windows de VELO Desktop en verde para el SHA candidato.
-3. Sandbox VELO en verde **con** el contrato Desktop (`DESKTOP_DIR`).
+3. Sandbox VELO en verde **con** el contrato Desktop: hecho en local sobre `19492a6` (1.66.6 y candidata). Falta el Sandbox VELO de GitHub para el SHA que se despliegue.
 4. Instaladores piloto probados: instalación limpia, actualización desde 1.66.6, Servidor + 2 terminales, impresión térmica/A4, escáner.
 5. Decisión de Wilfer sobre la coordinación Servidor/Terminal y sobre el retiro de la contraseña universal de soporte.
 6. Aprobación explícita del número y del tag (`docs/release-process.md`).
