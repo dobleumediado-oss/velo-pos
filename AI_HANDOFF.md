@@ -1,3 +1,18 @@
+# Relevo vigente — trabajo preservado en commits y candidatas propuestas — 27 noviembre 2026
+
+Agente: Claude Code (traspaso desde Codex/OpenCode/DeepSeek). Wilfer autorizó commits locales en las ramas de refactor; **no** push, merge, tags `v*`, despliegue, migraciones productivas ni C7.
+
+- Desktop `refactor/arquitectura-1.66.6` (base `a2e7e61` = v1.66.6): `ecbd3e1` código, `c7f7293` pruebas, `b269ef4` documentación, `b873a66` AGENTS.md (solo descripción de Electron, reglas intactas), más el commit de este relevo y del informe 53. `verify:full` exit 0, 106/106 PASS, 174 s.
+- Cloud `refactor/arquitectura-cloud` (base `ec1ae9d`, web 0.2.8): `b23e5a4` código, `a62ad54` pruebas, `decae3d` documentación, más el commit de este relevo y del informe 53. `verify:full` exit 0, 16/16 pasos, Vitest 994/994 (0 fallidas, 0 omitidas), 626 s.
+- Respaldo completo previo a los commits: `~/.local/share/opencode/backups/pre-commit-20261127` (bundle, diff binario, tar de archivos nuevos, SHA256SUMS). Restauración probada: 0 diferencias.
+- Candidatas propuestas en `docs/refactoring/53-VERSIONES-CANDIDATAS.md`: Desktop 1.67.0-rc.1, Cloud web 0.2.9-rc.1, bridge 0.6.2-rc.1. Ningún número escrito en `package.json`; etiquetas locales `rc/*` (nunca `v*`: `release.yml` publica con cualquier `v*`).
+- Bloqueos: la rama de producción de Cloud (`codex/cloud-continuidad-migracion`) tiene 8 commits e-CF que este refactor no tiene; terminal y servidor 1.67 no interoperan con 1.66.x; el repo `velo-pos` es **público** y la documentación C5 describe una falla de autoridad presente en 1.66.6.
+- Worktrees de Velo Experience: `feature/velo-experience-desktop` y `feature/velo-experience-cloud`, creados desde los commits de arriba, sin implementación visual.
+
+Siguiente decisión de Wilfer: destino del respaldo remoto (ver informe 53 y entrega) y alcance de C7.
+
+---
+
 # Relevo vigente — C6 completada localmente — 27 noviembre 2026
 
 Rama refactor/arquitectura-1.66.6; HEAD a2e7e61babb4ec47922766cae2198c371ac6194d, sin commits nuevos. Estado previo preservado debajo. C5 formalmente aceptada: COMPLETADA LOCALMENTE — DEP-01 MITIGADO CON RIESGO RESIDUAL DOCUMENTADO;50/52. No listo para producción.
