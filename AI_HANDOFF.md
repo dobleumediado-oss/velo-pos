@@ -9,7 +9,9 @@ Agente: Claude Code (traspaso desde Codex/OpenCode/DeepSeek). Wilfer autorizó c
 - Bloqueos: la rama de producción de Cloud (`codex/cloud-continuidad-migracion`) tiene 8 commits e-CF que este refactor no tiene; terminal y servidor 1.67 no interoperan con 1.66.x; el repo `velo-pos` es **público** y la documentación C5 describe una falla de autoridad presente en 1.66.6.
 - Worktrees de Velo Experience: `feature/velo-experience-desktop` y `feature/velo-experience-cloud`, creados desde los commits de arriba, sin implementación visual.
 
-Siguiente decisión de Wilfer: destino del respaldo remoto (ver informe 53 y entrega) y alcance de C7.
+Respaldo remoto (aprobado por Wilfer: «Cloud + Desktop privado»): Desktop en el repo **privado** nuevo `dobleumediado-oss/velo-pos-privado`, rama `refactor/arquitectura-1.66.6`; Cloud en `dobleumediado-oss/velo-cloud` (privado), rama `refactor/arquitectura-cloud`. Ramas nuevas, sin force. **Nada** en `velo-pos` público; no subir esta rama allí hasta que el arreglo de autoridad llegue a los clientes. Etiquetas `rc/*` y ramas `feature/velo-experience-*` siguen solo locales.
+
+Siguiente decisión de Wilfer: alcance de C7.
 
 ---
 
