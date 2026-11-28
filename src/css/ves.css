@@ -1,0 +1,194 @@
+/* Velo Experience System (VES) — capa compartida Desktop + Cloud.
+   Fuente única: este archivo. Cloud lo recibe tal cual con
+   `node scripts/sync-desktop-ui.mjs <worktree de Desktop> --ves-only`
+   (apps/web/src/desktop-ui/ves.css). No editar la copia de Cloud.
+   Se carga después de styles.css. Ver docs/experience/ en el repo de Cloud.
+
+   F1: tokens. F2: navegación por grupos. Los tokens son alias de las variables
+   existentes: no cambian colores ni marca. Se declaran en `:root, body`
+   porque el tema oscuro y el alto contraste redefinen las variables en
+   <body> (.ui-dark, .ui-high-contrast); un alias declarado solo en :root
+   no seguiría ese cambio. */
+
+:root, body {
+  /* Superficies y texto */
+  --ves-bg: var(--bg);
+  --ves-surface-1: var(--surface);
+  --ves-surface-2: var(--surface2);
+  --ves-surface-3: var(--surface3);
+  --ves-text: var(--ink);
+  --ves-text-2: var(--ink2);
+  --ves-text-muted: var(--muted);
+  --ves-line: var(--line);
+  --ves-line-2: var(--line2);
+
+  /* Marca y estado. VELO TECH POS redefine --green como azul, así que el
+     acento sigue a la vertical sin reglas adicionales. */
+  --ves-accent: var(--green);
+  --ves-accent-bg: var(--green-bg);
+  --ves-accent-line: var(--green-line);
+  --ves-success: var(--green);
+  --ves-warning: var(--amber);
+  --ves-danger: var(--red);
+  --ves-info: var(--blue);
+
+  /* Espaciado (px): 4 · 8 · 12 · 16 · 20 · 24 · 32 · 40 */
+  --ves-space-1: 4px;
+  --ves-space-2: 8px;
+  --ves-space-3: 12px;
+  --ves-space-4: 16px;
+  --ves-space-5: 20px;
+  --ves-space-6: 24px;
+  --ves-space-7: 32px;
+  --ves-space-8: 40px;
+
+  /* Radios y elevación (alias de los existentes) */
+  --ves-radius-sm: var(--r-sm);
+  --ves-radius-md: var(--r);
+  --ves-radius-lg: var(--r-lg);
+  --ves-radius-xl: 20px;
+  --ves-elev-0: none;
+  --ves-elev-1: var(--sh);
+  --ves-elev-2: var(--sh-md);
+  --ves-elev-3: var(--sh-lg);
+  --ves-elev-4: 0 24px 60px rgba(15, 23, 42, .22);
+
+  /* Capas */
+  --ves-z-nav: 50;
+  --ves-z-sticky: 80;
+  --ves-z-drawer: 900;
+  --ves-z-modal: 1000;
+  --ves-z-toast: 1100;
+
+  /* Movimiento. Valores de referencia: hover 100–160 ms, botones 120–180,
+     menús 120–200, modales 180–260, drawers 220–320. */
+  --ves-dur-instant: 90ms;
+  --ves-dur-fast: 140ms;
+  --ves-dur-base: 200ms;
+  --ves-dur-modal: 240ms;
+  --ves-dur-drawer: 280ms;
+  --ves-ease-standard: cubic-bezier(.2, .8, .2, 1);
+  --ves-ease-exit: cubic-bezier(.4, 0, 1, 1);
+  --ves-ease-spring: cubic-bezier(.34, 1.2, .52, 1);
+}
+
+body.ui-compact {
+  --ves-space-4: 12px;
+  --ves-space-5: 16px;
+  --ves-space-6: 20px;
+}
+
+body.ui-reduced-motion {
+  --ves-dur-instant: 0ms;
+  --ves-dur-fast: 0ms;
+  --ves-dur-base: 0ms;
+  --ves-dur-modal: 0ms;
+  --ves-dur-drawer: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root, body {
+    --ves-dur-instant: 0ms;
+    --ves-dur-fast: 0ms;
+    --ves-dur-base: 0ms;
+    --ves-dur-modal: 0ms;
+    --ves-dur-drawer: 0ms;
+  }
+}
+
+/* ── F2 · Velo Navigation System ─────────────────────────────────────────
+   Clases que genera el sidebar por grupos (Cloud desde F2; Desktop en F9).
+   Mientras Desktop no las genere, estas reglas no le aplican. */
+
+/* Acciones que antes eran <div onClick> ahora son <button>: heredan la tipografía
+   y el ancho; :where() no compite con los estilos existentes de .nav-item/.pill. */
+:where(button.nav-item, button.pill, button.nav-group-head) {
+  appearance: none;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+:where(button.nav-item, button.nav-group-head) {
+  width: 100%;
+  border: 0;
+  background: none;
+}
+
+/* Encabezado de grupo plegable: mismo aspecto que .nav-lbl, con chevron. */
+.nav-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ves-space-2);
+  border-radius: var(--ves-radius-sm);
+  transition: color var(--ves-dur-fast) var(--ves-ease-standard);
+}
+.nav-group-head:hover { color: rgba(255, 255, 255, .62); }
+.nav-chevron {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translate(-1px, -1px);
+  transition: transform var(--ves-dur-base) var(--ves-ease-standard);
+}
+.nav-group[data-open="false"] .nav-chevron { transform: rotate(-45deg); }
+
+/* Acordeón: la fila del grid pasa de 1fr a 0fr. Es la única animación de
+   tamaño de VES (pocas filas, solo el menú); el contenido se desvanece a la vez. */
+.nav-group-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--ves-dur-base) var(--ves-ease-standard);
+}
+.nav-group[data-open="false"] .nav-group-body { grid-template-rows: 0fr; }
+.nav-group-inner {
+  min-height: 0;
+  overflow: hidden;
+  transition: opacity var(--ves-dur-base) var(--ves-ease-standard);
+}
+.nav-group[data-open="false"] .nav-group-inner { opacity: 0; }
+/* El acordeón recorta lo que sobresale: el anillo de foco va por dentro. */
+.nav-group-inner :is(.nav-item, .nav-sub-item):focus-visible { outline-offset: -3px; }
+
+/* Submódulo (p. ej. Clientes → Cuentas por cobrar). */
+.nav-sub-item { margin-left: 22px; min-height: 34px; padding-top: 7px; padding-bottom: 7px; font-size: 12px; }
+.sidebar.sm .nav-sub-item { margin-left: 0; }
+
+/* Menú compacto: sin encabezados de grupo, una línea fina entre grupos. */
+.sidebar.sm .nav-group-head { display: none; }
+.sidebar.sm .nav-group + .nav-group { border-top: 1px solid rgba(255, 255, 255, .08); margin-top: 6px; padding-top: 6px; }
+
+/* Ruta (breadcrumbs) encima del título de la barra superior. */
+.tb-heading { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.15; }
+.ves-crumbs { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 10.5px; font-weight: 600; color: var(--ves-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ves-crumbs a { color: inherit; text-decoration: none; }
+.ves-crumbs a:hover { color: var(--ves-text); text-decoration: underline; }
+.ves-crumbs-sep { opacity: .6; }
+
+/* Saltar al contenido: invisible hasta que llega el foco con el teclado. */
+.ves-skip-link {
+  position: fixed;
+  top: var(--ves-space-2);
+  left: var(--ves-space-2);
+  z-index: var(--ves-z-toast);
+  padding: var(--ves-space-2) var(--ves-space-4);
+  border-radius: var(--ves-radius-md);
+  background: var(--ves-text);
+  color: var(--ves-surface-1);
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-160%);
+  transition: transform var(--ves-dur-fast) var(--ves-ease-standard);
+}
+.ves-skip-link:focus { transform: none; }
+/* Destino del salto: recibe el foco (tabindex="-1") sin dibujar un anillo
+   alrededor de toda la página. Necesita !important por la regla global. */
+.page[tabindex="-1"]:focus-visible { outline: none !important; }
+
+/* Foco visible: no se define aquí. styles.css ya tiene la regla global
+   :where(button,a,input,select,textarea,[tabindex]):focus-visible (anillo
+   de 3 px del color de la vertical) y algunos focos diseñados aparte. VES
+   la reutiliza en lugar de duplicarla. */
