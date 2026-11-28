@@ -4,7 +4,7 @@
    (apps/web/src/desktop-ui/ves.css). No editar la copia de Cloud.
    Se carga después de styles.css. Ver docs/experience/ en el repo de Cloud.
 
-   F1: tokens. F2: navegación por grupos. F3: toast y drawer. F4: cifras. F5: POS. F6: módulos.
+   F1: tokens. F2: navegación por grupos. F3: toast y drawer. F4: cifras. F5: POS. F6: módulos. F7: movimiento y contraste.
    Los tokens son alias de las variables
    existentes: no cambian colores ni marca. Se declaran en `:root, body`
    porque el tema oscuro y el alto contraste redefinen las variables en
@@ -124,7 +124,7 @@ body.ui-reduced-motion {
   border-radius: var(--ves-radius-sm);
   transition: color var(--ves-dur-fast) var(--ves-ease-standard);
 }
-.nav-group-head:hover { color: rgba(255, 255, 255, .62); }
+.nav-group-head:hover { color: rgba(255, 255, 255, .8); }
 .nav-chevron {
   flex: 0 0 auto;
   width: 6px;
@@ -273,6 +273,26 @@ body.ui-reduced-motion {
 .ves-skeleton-note { display: inline-block; max-width: 100%; vertical-align: middle; }
 .ves-skeleton-value { width: 110px; height: 24px; border-radius: 7px; }
 .ves-skeleton-note { width: 80px; height: 10px; border-radius: 5px; }
+
+/* ── F7 · Optimización: movimiento reducido y contraste ─────────────────── */
+
+/* El brillo del esqueleto (uxShimmer, infinito) no usa los tokens VES: con
+   «reducir movimiento» del sistema se detiene. Cloud solo lo cubría dentro de
+   .platform-root (Control Center quedaba fuera); «Reducido» en Apariencia ya
+   lo cortaba con la regla global .ui-reduced-motion. */
+@media (prefers-reduced-motion: reduce) {
+  .ux-skeleton::after { animation: none; }
+}
+
+/* Alto contraste en tema oscuro: .ui-high-contrast fija --muted en un gris
+   oscuro pensado para fondo claro (2,6:1 sobre oscuro). El texto secundario de
+   VES (ruta, cargas, vacíos) usa el texto claro del tema. */
+body.ui-dark.ui-high-contrast { --ves-text-muted: var(--ink2); }
+.ux-loading { color: var(--ves-text-muted); }
+
+/* Encabezados de grupo del menú: desde F2 son botones; el blanco al 30 % de
+   las etiquetas daba 2,7:1 sobre el menú oscuro. */
+.nav-group-head { color: rgba(255, 255, 255, .58); }
 
 /* Foco visible: no se define aquí. styles.css ya tiene la regla global
    :where(button,a,input,select,textarea,[tabindex]):focus-visible (anillo
