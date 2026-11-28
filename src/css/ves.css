@@ -4,7 +4,7 @@
    (apps/web/src/desktop-ui/ves.css). No editar la copia de Cloud.
    Se carga después de styles.css. Ver docs/experience/ en el repo de Cloud.
 
-   F1: tokens. F2: navegación por grupos. Los tokens son alias de las variables
+   F1: tokens. F2: navegación por grupos. F3: toast y drawer. Los tokens son alias de las variables
    existentes: no cambian colores ni marca. Se declaran en `:root, body`
    porque el tema oscuro y el alto contraste redefinen las variables en
    <body> (.ui-dark, .ui-high-contrast); un alias declarado solo en :root
@@ -187,6 +187,21 @@ body.ui-reduced-motion {
 /* Destino del salto: recibe el foco (tabindex="-1") sin dibujar un anillo
    alrededor de toda la página. Necesita !important por la regla global. */
 .page[tabindex="-1"]:focus-visible { outline: none !important; }
+
+/* ── F3 · Componentes ───────────────────────────────────────────────────── */
+
+/* Toast: entra con la animación existente (fi) y ahora también sale.
+   Con movimiento reducido las duraciones VES valen 0: desaparece al instante. */
+.toast[data-leaving="true"] {
+  animation: ves-toast-leave var(--ves-dur-base) var(--ves-ease-exit) forwards;
+  pointer-events: none;
+}
+@keyframes ves-toast-leave {
+  to { opacity: 0; transform: translateY(6px); }
+}
+
+/* Drawer: desplazarse dentro no arrastra la página de fondo. */
+.ux-drawer-body { overscroll-behavior: contain; }
 
 /* Foco visible: no se define aquí. styles.css ya tiene la regla global
    :where(button,a,input,select,textarea,[tabindex]):focus-visible (anillo
