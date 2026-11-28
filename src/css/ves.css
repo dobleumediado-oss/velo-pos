@@ -266,6 +266,14 @@ body.ui-reduced-motion {
    con el mismo leve desplazamiento que «Venta completada». */
 .ves-feedback { animation: ves-rise var(--ves-dur-modal) var(--ves-ease-standard) both; }
 
+/* Tarjeta de cifras mientras llega la primera respuesta: en lugar de un «0»
+   que parece dato real, el gris con brillo de .ux-skeleton (styles.css) en el
+   lugar de la cifra y de su nota. Los textos fijos de la tarjeta se quedan. */
+.ves-skeleton-value,
+.ves-skeleton-note { display: inline-block; max-width: 100%; vertical-align: middle; }
+.ves-skeleton-value { width: 110px; height: 24px; border-radius: 7px; }
+.ves-skeleton-note { width: 80px; height: 10px; border-radius: 5px; }
+
 /* Foco visible: no se define aquí. styles.css ya tiene la regla global
    :where(button,a,input,select,textarea,[tabindex]):focus-visible (anillo
    de 3 px del color de la vertical) y algunos focos diseñados aparte. VES
