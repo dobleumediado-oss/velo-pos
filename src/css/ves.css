@@ -203,6 +203,12 @@ body.ui-reduced-motion {
 /* Drawer: desplazarse dentro no arrastra la página de fondo. */
 .ux-drawer-body { overscroll-behavior: contain; }
 
+/* ── F4 · Dashboard ─────────────────────────────────────────────────────── */
+
+/* Cifra que transiciona (AnimatedAmount): dígitos de ancho fijo para que el
+   número no cambie de ancho mientras pasa del valor anterior al nuevo. */
+.ves-amount { font-variant-numeric: tabular-nums; }
+
 /* Foco visible: no se define aquí. styles.css ya tiene la regla global
    :where(button,a,input,select,textarea,[tabindex]):focus-visible (anillo
    de 3 px del color de la vertical) y algunos focos diseñados aparte. VES
