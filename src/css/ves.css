@@ -4,7 +4,8 @@
    (apps/web/src/desktop-ui/ves.css). No editar la copia de Cloud.
    Se carga después de styles.css. Ver docs/experience/ en el repo de Cloud.
 
-   F1: tokens. F2: navegación por grupos. F3: toast y drawer. Los tokens son alias de las variables
+   F1: tokens. F2: navegación por grupos. F3: toast y drawer. F4: cifras. F5: POS. F6: módulos.
+   Los tokens son alias de las variables
    existentes: no cambian colores ni marca. Se declaran en `:root, body`
    porque el tema oscuro y el alto contraste redefinen las variables en
    <body> (.ui-dark, .ui-high-contrast); un alias declarado solo en :root
@@ -208,6 +209,62 @@ body.ui-reduced-motion {
 /* Cifra que transiciona (AnimatedAmount): dígitos de ancho fijo para que el
    número no cambie de ancho mientras pasa del valor anterior al nuevo. */
 .ves-amount { font-variant-numeric: tabular-nums; }
+
+/* ── F5 · Punto de Venta ────────────────────────────────────────────────── */
+/* Solo confirmación visual: las cifras ya se muestran completas y exactas;
+   nada retrasa el cobro. Con movimiento reducido no hay destellos. */
+
+/* Destello detrás del contenido (línea del carrito, TOTAL): el elemento
+   crea su propio contexto para que el destello no tape el texto. Solo donde
+   hay un destello (:has): Desktop, que aún no los genera, no cambia. */
+:is(.cart-item, .tr.grand):has(> .ves-pulse) { position: relative; isolation: isolate; }
+.ves-pulse {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--ves-accent-bg);
+  pointer-events: none;
+  opacity: 0;
+  animation: ves-pulse var(--ves-dur-modal) var(--ves-ease-standard);
+}
+.tr.grand .ves-pulse { inset: 4px -6px -4px; border-radius: var(--ves-radius-sm); }
+@keyframes ves-pulse {
+  0% { opacity: .95; }
+  100% { opacity: 0; }
+}
+
+/* Aro sobre un campo con fondo propio (cliente): no tapa el texto. */
+.ves-pulse-ring {
+  position: absolute;
+  inset: -2px;
+  z-index: 1;
+  border: 2px solid var(--ves-accent);
+  border-radius: calc(var(--ves-radius-sm) + 2px);
+  pointer-events: none;
+  opacity: 0;
+  animation: ves-pulse var(--ves-dur-drawer) var(--ves-ease-standard);
+}
+
+/* «En carrito: N» en la tarjeta del producto. */
+.ves-pop { animation: ves-pop var(--ves-dur-modal) var(--ves-ease-spring); }
+@keyframes ves-pop {
+  0% { transform: scale(.86); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+/* Venta completada: aparece solo tras la respuesta real de la API. */
+.ves-success { animation: ves-rise var(--ves-dur-modal) var(--ves-ease-standard) both; }
+@keyframes ves-rise {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+/* ── F6 · Módulos ───────────────────────────────────────────────────────── */
+
+/* Aviso de error o éxito al tope de un módulo (VesFeedback en Cloud): entra
+   con el mismo leve desplazamiento que «Venta completada». */
+.ves-feedback { animation: ves-rise var(--ves-dur-modal) var(--ves-ease-standard) both; }
 
 /* Foco visible: no se define aquí. styles.css ya tiene la regla global
    :where(button,a,input,select,textarea,[tabindex]):focus-visible (anillo
