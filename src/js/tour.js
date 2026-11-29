@@ -192,6 +192,9 @@
 
   async function waitForTarget(selector, timeout = 1700) {
     if (!selector) return null;
+    // Menú por grupos (Velo Experience F9): si el módulo está en un grupo plegado, se abre.
+    const navKey = selector.match(/^\.nav-item\[data-key="([^"]+)"\]$/)?.[1];
+    if (navKey) window.veloNavReveal?.(navKey);
     const startAt = Date.now();
     while (Date.now() - startAt < timeout) {
       const target = document.querySelector(selector);

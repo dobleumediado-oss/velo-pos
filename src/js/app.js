@@ -1200,6 +1200,93 @@ function renderApp() {
 // ══════════════════════════════════════════════
 // SIDEBAR
 // ══════════════════════════════════════════════
+
+// ── Velo Experience (F9): menú por grupos, igual que Cloud ─────────────────
+// adminNavItems / cajeroNavItems (en buildSidebar) siguen decidiendo QUIÉN ve
+// cada módulo. Esta tabla solo dice en qué grupo y en qué orden se muestra: los
+// mismos grupos y el mismo orden que Cloud (docs/experience/02-NAVIGATION.md),
+// más los módulos que solo tiene Desktop.
+const VES_NAV_GROUPS = [
+  { id: 'workspace',  label: 'Espacio de trabajo' },
+  { id: 'commercial', label: 'Comercial' },
+  { id: 'operations', label: 'Operaciones' },
+  { id: 'finance',    label: 'Finanzas' },
+  { id: 'team',       label: 'Equipo y empresa' },
+  { id: 'tools',      label: 'Herramientas' },
+];
+const VES_NAV_GROUP_OF = {
+  dash: 'workspace',
+  pos: 'commercial', preventa: 'commercial', ventas: 'commercial', devoluciones: 'commercial',
+  clientes: 'commercial', crm: 'commercial', servicio: 'commercial',
+  inventario: 'operations', compras: 'operations', conduce: 'operations', envios: 'operations', vehiculos: 'operations',
+  caja: 'finance', gastos: 'finance', nomina: 'finance', comisiones: 'finance', bancos: 'finance', contabilidad: 'finance',
+  vendedores: 'team', sucursales: 'team',
+  reportes: 'tools', impresion: 'tools', configuracion: 'tools', auditoria: 'tools', superadmin: 'tools',
+};
+const VES_NAV_ORDER = Object.keys(VES_NAV_GROUP_OF);
+
+// Agrupa los módulos visibles; un grupo sin módulos no aparece. Un módulo sin
+// grupo (no debería pasar: lo vigila test-ves-desktop) va al final, en Herramientas.
+function vesNavGroups(visibleItems) {
+  const rank = key => { const i = VES_NAV_ORDER.indexOf(key); return i < 0 ? VES_NAV_ORDER.length : i; };
+  return VES_NAV_GROUPS.map(group => ({
+    group,
+    items: visibleItems
+      .filter(it => (VES_NAV_GROUP_OF[it.key] || 'tools') === group.id)
+      .sort((a, b) => rank(a.key) - rank(b.key)),
+  })).filter(entry => entry.items.length);
+}
+
+function vesNavGroupLabel(key) {
+  return VES_NAV_GROUPS.find(group => group.id === VES_NAV_GROUP_OF[key])?.label || '';
+}
+
+// Grupos abiertos: por negocio y usuario, en esta computadora. Por defecto solo
+// «Espacio de trabajo»; el grupo de la pantalla actual se abre solo (sin guardarlo).
+let _vesNavSession = null;
+function vesNavStorageKey() {
+  const business = (typeof CFG !== 'undefined' && CFG?.activeBusinessId) || 'principal';
+  return `velo.ves.nav-open.${business}.${user?.id || 'terminal'}`;
+}
+function vesNavOpenGroups() {
+  const key = vesNavStorageKey();
+  if (_vesNavSession?.key !== key) {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(key) || 'null'); } catch { saved = null; }
+    const valid = Array.isArray(saved) ? saved.filter(id => VES_NAV_GROUPS.some(group => group.id === id)) : ['workspace'];
+    _vesNavSession = { key, open: new Set(valid) };
+  }
+  const activeGroup = VES_NAV_GROUP_OF[page];
+  if (activeGroup) _vesNavSession.open.add(activeGroup);
+  return _vesNavSession.open;
+}
+
+function vesSetNavGroupOpen(id, open) {
+  const groupEl = document.querySelector(`#sidebar .nav-group[data-group="${id}"]`);
+  if (!groupEl) return;
+  groupEl.dataset.open = String(open);
+  groupEl.querySelector('.nav-group-head')?.setAttribute('aria-expanded', String(open));
+  const inner = groupEl.querySelector('.nav-group-inner');
+  if (inner) inner.inert = !open;
+}
+
+// Se pliega sin reconstruir el menú: el acordeón de ves.css anima la apertura.
+function vesToggleNavGroup(id) {
+  const open = vesNavOpenGroups();
+  if (open.has(id)) open.delete(id); else open.add(id);
+  try { localStorage.setItem(vesNavStorageKey(), JSON.stringify([...open])); } catch { /* se recuerda solo en esta sesión */ }
+  vesSetNavGroupOpen(id, open.has(id));
+}
+
+// Abre el grupo de un módulo (pantalla actual, recorrido guiado). No se guarda.
+function vesNavReveal(key) {
+  const id = VES_NAV_GROUP_OF[key];
+  if (!id) return;
+  vesNavOpenGroups().add(id);
+  vesSetNavGroupOpen(id, true);
+}
+window.veloNavReveal = vesNavReveal;
+
 function buildSidebar() {
   const sb = document.getElementById('sidebar');
   if (!sb) return;
@@ -1316,22 +1403,42 @@ function buildSidebar() {
   const items = ['admin','superadmin'].includes(user?.role) ? adminNavItems : cajeroNavItems;
   buildMobileNav(items);
 
-  items.forEach(it => {
-    if (it.sep) {
-      nav.appendChild(h('span', { class: 'nav-lbl' }, it.sep));
-      return;
-    }
-    if (it.hidden) return;  // nav items condicionalmente ocultos
-    const ni = h('div', {
+  // Velo Experience (F9): los módulos visibles se agrupan como en Cloud. Las
+  // listas de arriba siguen decidiendo quién ve cada uno; aquí solo se acomodan.
+  const visible = items.filter(it => it.key && !it.hidden);
+  const groups = vesNavGroups(visible);
+  // Con pocos módulos (cajero típico) o el menú compacto, los grupos no se pliegan.
+  const collapsible = !sbSm && visible.length > 8;
+  const openGroups = vesNavOpenGroups();
+  groups.forEach(({ group, items: groupItems }) => {
+    const open = !collapsible || openGroups.has(group.id);
+    const bodyId = `nav-group-${group.id}`;
+    const head = collapsible
+      ? h('button', {
+          type: 'button', class: 'nav-lbl nav-group-head', 'data-group-head': group.id,
+          'aria-expanded': String(open), 'aria-controls': bodyId,
+          onclick: () => vesToggleNavGroup(group.id)
+        }, h('span', null, group.label), h('span', { class: 'nav-chevron', 'aria-hidden': 'true' }))
+      : h('span', { class: 'nav-lbl' }, group.label);
+    const inner = h('div', { class: 'nav-group-inner' }, groupItems.map(it => h('button', {
+      type: 'button',
       class: `nav-item ${page === it.key ? 'on' : ''}`,
       'data-key': it.key,
+      'aria-current': page === it.key ? 'page' : null,
+      // Menú compacto: solo se ve el ícono; el nombre queda para el lector y al pasar el mouse.
+      'aria-label': sbSm ? it.label : null,
+      title: sbSm ? it.label : null,
       onclick: () => routeTo(it.key)
     },
       S(it.icon),
       h('span', { class: 'nav-txt' }, it.label),
       ...(it.badge ? [h('span', { class: 'nav-badge' }, it.badge)] : [])
-    );
-    nav.appendChild(ni);
+    )));
+    inner.inert = !open;
+    nav.appendChild(h('div', { class: 'nav-group', 'data-group': group.id, 'data-open': String(open) },
+      head,
+      h('div', { class: 'nav-group-body', id: bodyId }, inner)
+    ));
   });
 
   sb.appendChild(nav);
@@ -1452,10 +1559,18 @@ function buildTopbar() {
   const left = h('div', { class: 'tb-left' });
   left.appendChild(h('button', {
     class: 'tb-toggle',
+    'aria-label': sbSm ? 'Expandir menú lateral' : 'Contraer menú lateral',
+    'aria-expanded': String(!sbSm),
+    'aria-controls': 'sidebar',
     onclick: () => { sbSm = !sbSm; buildSidebar(); buildTopbar(); },
     html: svg('menu')
   }));
-  left.appendChild(h('span', { class: 'tb-title' }, titles[page] || 'Velo POS'));
+  // Velo Experience (F9): el grupo del menú encima del título, como en Cloud.
+  const crumb = vesNavGroupLabel(page);
+  left.appendChild(h('div', { class: 'tb-heading' },
+    crumb ? h('nav', { class: 'ves-crumbs', 'aria-label': 'Ubicación' }, h('span', null, crumb)) : null,
+    h('span', { class: 'tb-title' }, titles[page] || 'Velo POS')
+  ));
 
   // ── Centro: reloj digital + banner de tasas ──
   // El .tb-clock trae flex:1 del CSS (era el centro elástico del topbar);
@@ -1911,8 +2026,11 @@ function routeTo(p) {
   // Actualizar solo el item activo sin reconstruir todo el sidebar
   document.querySelectorAll('.nav-item').forEach(ni => {
     ni.classList.remove('on');
-    if (ni.dataset.key === page) ni.classList.add('on');
+    ni.removeAttribute('aria-current');
+    if (ni.dataset.key === page) { ni.classList.add('on'); ni.setAttribute('aria-current', 'page'); }
   });
+  // El grupo de la pantalla actual se abre solo (p. ej. al llegar por ⌘K).
+  vesNavReveal(page);
   const mobileNav = document.getElementById('mobile-nav');
   mobileNav?.querySelector('#mobile-module-menu:popover-open')?.hidePopover();
   mobileNav?.querySelectorAll('[data-mobile-route]').forEach(button => {
