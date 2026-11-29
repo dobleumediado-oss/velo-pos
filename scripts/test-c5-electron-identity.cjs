@@ -24,7 +24,8 @@ app.whenReady().then(async()=>{
  const users=new Map([[11,{id:11,name:'Caja sintética',role:'cajero',active:1,password:'synthetic'}],[91,{id:91,name:'Admin sintético',role:'admin',active:1,password:'synthetic'}]]);
  const options={show:false,webPreferences:{preload,nodeIntegration:false,contextIsolation:true,sandbox:true}};
  mainWindow=new BrowserWindow(options);
- const trustedEvent=vm.runInNewContext('('+predicate+')',{mainWindow,require,__dirname:fs.realpathSync(appPath),app:{getAppPath:()=>appPath}});
+ const {isAppIndexUrl}=require('../src/main/trusted-url');
+ const trustedEvent=vm.runInNewContext('('+predicate+')',{mainWindow,require,isAppIndexUrl,__dirname:fs.realpathSync(appPath),app:{getAppPath:()=>appPath}});
  const authority=createSessionAuthority({readUser:id=>users.get(id),businessId:()=> 'principal',terminalId:()=> 'synthetic-terminal',localScope:()=>root,trustedEvent});
  bridge.installIpcInterceptor(ipcMain,{security:authority});
  ipcMain.handle('auth:login',async(_e,args)=>args.password==='synthetic-test-only'?{ok:true,user:users.get(args.id)}:{ok:false});

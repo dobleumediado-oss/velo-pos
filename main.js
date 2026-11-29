@@ -4,6 +4,7 @@
 // ══════════════════════════════════════════════
 
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { isAppIndexUrl } = require('./src/main/trusted-url');
 
 // ── Interceptor de IPC (multi-terminal) — DEBE ir ANTES de cualquier handler ──
 // Envuelve ipcMain.handle: cada handler queda disponible para dispatch de red y
@@ -18,13 +19,14 @@ const sessionAuthority = require('./src/main/ipc-security').createSessionAuthori
   localScope: () => JSON.stringify([currentDataDir(), settingsRepo.get('connection_mode'),
     settingsRepo.get('connection_server_ip'),settingsRepo.get('connection_server_port'),settingsRepo.get('connection_business_id')]),
   terminalId: () => settingsRepo.get('terminal_id') || '',
-  // La ruta esperada se arma con la misma base que usa loadFile('src/index.html')
-  // (app.getAppPath()), no con __dirname: Node resuelve __dirname (enlaces simbólicos,
-  // nombres cortos de Windows como RUNNER~1) y la URL de la ventana no, y entonces la
-  // app rechazaba todas sus propias llamadas. En la app instalada ambas son app.asar.
+  // La ventana debe mostrar exactamente <app>/src/index.html. Se compara la ruta de
+  // archivo (src/main/trusted-url.js), no el texto de la URL, y con la misma base que
+  // usa loadFile (app.getAppPath()), no __dirname: con un enlace simbólico o un nombre
+  // corto de Windows (RUNNER~1, que Node escribe %7E y Chromium no) la app rechazaba
+  // todas sus propias llamadas. En la app instalada la base es app.asar.
   trustedEvent: event => !!mainWindow && !mainWindow.isDestroyed() &&
     event?.sender === mainWindow.webContents && event.senderFrame === mainWindow.webContents.mainFrame &&
-    event.senderFrame.url.split(/[?#]/)[0] === require('url').pathToFileURL(require('path').resolve(app.getAppPath(),'src/index.html')).href,
+    isAppIndexUrl(event.senderFrame.url, app.getAppPath()),
   verifyRemote: async token => {
     const cfg = { host:settingsRepo.get('connection_server_ip'),port:Number(settingsRepo.get('connection_server_port')) || 8443,
       accessKey:settingsRepo.get('connection_access_key'),terminalId:settingsRepo.get('terminal_id'),
