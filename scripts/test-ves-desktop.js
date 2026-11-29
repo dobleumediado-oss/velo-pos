@@ -11,7 +11,8 @@ const path = require('path');
 const vm = require('vm');
 
 const root = path.resolve(__dirname, '..');
-const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+// Saltos de línea normalizados: en Windows Git puede bajar los archivos con \r\n.
+const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 const data = read('src/js/data.js');
 const experience = read('src/js/experience.js');
 const app = read('src/js/app.js');
