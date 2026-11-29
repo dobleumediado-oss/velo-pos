@@ -42,7 +42,11 @@ if(!process.versions.electron){
    assert.equal((await evaluate('window.api.auth.session()')).user.id,cashier);
    assert.equal(await evaluate(`window.api.users.create({requestUserId:${admin},data:{name:'Nunca crear'}}).then(()=>false,()=>true)`),true);
    completed=true;console.log('PASS C5 aplicación real aislada: main, preload, renderer, SQLite/migraciones, login, terminal, sesión y suplantación denegada; sin facturas');
-  }catch(error){console.error(error);}finally{clearTimeout(timer);app.exit(completed?0:1);}
+  }catch(error){
+   console.error(error);
+   // Diagnóstico: si la app no reconoce su propia ventana, se ve en qué difieren las rutas.
+   try{const {pathToFileURL}=require('node:url');console.error('C5 diagnóstico de ruta: '+JSON.stringify({ventana:win.webContents.getURL(),esperada:pathToFileURL(path.resolve(app.getAppPath(),'src/index.html')).href,appPath:app.getAppPath(),mainDir:path.dirname(require.resolve(path.join(copy,'main.js'))),copia:copy,plataforma:process.platform}));}catch{}
+  }finally{clearTimeout(timer);app.exit(completed?0:1);}
  });});
  require(path.join(copy,'main.js'));
 }
