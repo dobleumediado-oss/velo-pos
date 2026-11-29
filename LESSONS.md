@@ -160,3 +160,21 @@ Al extraer un dueño o controlador, los arneses aislados deben cargar sus depend
   sesión); los módulos de la base demo se encienden en su tabla `settings` con la app cerrada.
 - Al medir avisos u otros elementos con animación de entrada, usar `offsetHeight` (alto real): el
   rectángulo incluye la escala de la animación y las separaciones salen irregulares.
+
+## 29 noviembre 2026 — Validación Windows: la app rechazaba su propia ventana
+
+- La verificación de ventana de confianza (C5) comparaba la URL de la ventana con
+  `pathToFileURL(...)` **como texto**. Dos causas distintas de la misma falla: en macOS, `__dirname`
+  resuelve enlaces (`/var` → `/private/var`) y Electron carga desde `app.getAppPath()` sin resolver;
+  en Windows, Node escribe la `~` de un nombre corto (`RUNNER~1`) como `%7E` y Chromium la deja.
+  Regla: identidades de archivo se comparan como **rutas** (`fileURLToPath` + misma base que
+  `loadFile`), nunca como texto de URL; en Windows sin distinguir mayúsculas.
+- Una prueba que «arregla» su entorno (`realpathSync` de la carpeta temporal) puede esconder el
+  error que debía encontrar. La prueba de humo ahora usa la ruta tal como la da el sistema.
+- Cuando el CI falla en un sistema que no se tiene a mano, no adivinar dos veces: agregar a la
+  prueba un diagnóstico que imprima los valores comparados. El primer arreglo (solo la base de la
+  ruta) era correcto para macOS e insuficiente para Windows.
+- Las pruebas que buscan texto en archivos fuente deben normalizar `\r\n`: en Windows Git los baja
+  así. Comprobarlo con una copia en formato Windows antes de subir.
+- La Validación Windows nunca había corrido sobre el refactor C1–C6 (repo privado): correrla en
+  cuanto una rama llega a un repo nuevo, antes de cualquier candidata.
