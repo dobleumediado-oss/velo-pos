@@ -143,3 +143,20 @@ El contador cero omitidas de Vitest no incluye saltos opcionales del sandbox: in
 ## 27 noviembre 2026 — C6: composición y respuestas diferidas
 
 Al extraer un dueño o controlador, los arneses aislados deben cargar sus dependencias reales en el orden de index.html. Una comprobación textual puede señalar una ubicación anterior: actualizar el alcance de lectura sin debilitar la condición y sin regenerar golden. Ejecutar suites focalizadas antes del full; comprobar también imports usados por el propio arnés (path). Setters React no son síncronos: mantener snapshot pendiente, leer el dueño en reanudaciones y resolver respuestas remotas por clave estable, nunca por índice/closure anterior. Las corridas interrumpidas o fallidas se conservan y no cuentan como aprobadas.
+
+## 29 noviembre 2026 — Velo Experience F9: Desktop adopta VES
+
+- Lo decorativo (destellos, avisos) nunca debe poder romper una venta: varias pruebas del POS
+  cargan el código con documentos simulados sin `querySelector` ni `closest`. Envolver la
+  decoración en `try` y comprobar cada método antes de usarlo; las pruebas existentes lo detectan.
+- Un rastreador de cambios que recibe datos en llamadas separadas (al cambiar de factura llegan
+  primero el cliente y después el carrito) debe aprender por ámbito y no destellar hasta que el
+  ámbito esté completo; un valor que se actualiza aparte solo destella cuando cambia, nunca al
+  aparecer. Lo encontró la QA en la app real, no las pruebas unitarias.
+- QA de la app real con un arnés Electron: base demo nueva con `--velo-root-data-dir` en el
+  scratchpad y perfil aislado (nunca `data/velo.db`); sin `app.focus({ steal: true })` el `:focus`
+  no aplica y las capturas engañan; `sendInputEvent` con Enter no pulsa un `<button>` (usar Espacio);
+  el usuario semilla debe cambiar su contraseña (marcar `_pwdChangeRequired = false` solo en esa
+  sesión); los módulos de la base demo se encienden en su tabla `settings` con la app cerrada.
+- Al medir avisos u otros elementos con animación de entrada, usar `offsetHeight` (alto real): el
+  rectángulo incluye la escala de la animación y las separaciones salen irregulares.
