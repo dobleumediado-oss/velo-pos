@@ -68,6 +68,9 @@
   --ves-dur-base: 200ms;
   --ves-dur-modal: 240ms;
   --ves-dur-drawer: 280ms;
+  /* Destellos de confirmación (POS): lo bastante largos para notarse de reojo
+     mientras se escanea; no bloquean nada. */
+  --ves-dur-emphasis: 700ms;
   --ves-ease-standard: cubic-bezier(.2, .8, .2, 1);
   --ves-ease-exit: cubic-bezier(.4, 0, 1, 1);
   --ves-ease-spring: cubic-bezier(.34, 1.2, .52, 1);
@@ -85,6 +88,7 @@ body.ui-reduced-motion {
   --ves-dur-base: 0ms;
   --ves-dur-modal: 0ms;
   --ves-dur-drawer: 0ms;
+  --ves-dur-emphasis: 0ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -94,6 +98,7 @@ body.ui-reduced-motion {
     --ves-dur-base: 0ms;
     --ves-dur-modal: 0ms;
     --ves-dur-drawer: 0ms;
+    --ves-dur-emphasis: 0ms;
   }
 }
 
@@ -223,48 +228,53 @@ body.ui-reduced-motion {
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: var(--ves-accent-bg);
+  /* --accent-line (no --accent-bg, casi blanco sobre la línea blanca) y una
+     barra del color de acento a la izquierda: se nota sin leer el texto. */
+  background: var(--ves-accent-line);
+  box-shadow: inset 3px 0 0 var(--ves-accent);
   pointer-events: none;
   opacity: 0;
-  animation: ves-pulse var(--ves-dur-modal) var(--ves-ease-standard);
+  animation: ves-pulse var(--ves-dur-emphasis) var(--ves-ease-standard);
 }
 .tr.grand .ves-pulse { inset: 4px -6px -4px; border-radius: var(--ves-radius-sm); }
+/* Se sostiene un momento y luego se apaga. */
 @keyframes ves-pulse {
-  0% { opacity: .95; }
+  0%, 40% { opacity: 1; }
   100% { opacity: 0; }
 }
 
 /* Aro sobre un campo con fondo propio (cliente): no tapa el texto. */
 .ves-pulse-ring {
   position: absolute;
-  inset: -2px;
+  inset: -3px;
   z-index: 1;
   border: 2px solid var(--ves-accent);
-  border-radius: calc(var(--ves-radius-sm) + 2px);
+  border-radius: calc(var(--ves-radius-sm) + 3px);
+  box-shadow: 0 0 0 3px var(--ves-accent-line);
   pointer-events: none;
   opacity: 0;
-  animation: ves-pulse var(--ves-dur-drawer) var(--ves-ease-standard);
+  animation: ves-pulse var(--ves-dur-emphasis) var(--ves-ease-standard);
 }
 
 /* «En carrito: N» en la tarjeta del producto. */
-.ves-pop { animation: ves-pop var(--ves-dur-modal) var(--ves-ease-spring); }
+.ves-pop { animation: ves-pop var(--ves-dur-drawer) var(--ves-ease-spring); }
 @keyframes ves-pop {
-  0% { transform: scale(.86); }
-  60% { transform: scale(1.06); }
+  0% { transform: scale(.8); }
+  55% { transform: scale(1.18); }
   100% { transform: scale(1); }
 }
 
 /* Venta completada: aparece solo tras la respuesta real de la API. */
-.ves-success { animation: ves-rise var(--ves-dur-modal) var(--ves-ease-standard) both; }
+.ves-success { animation: ves-rise var(--ves-dur-drawer) var(--ves-ease-standard) both; }
 @keyframes ves-rise {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(12px) scale(.98); }
 }
 
 /* ── F6 · Módulos ───────────────────────────────────────────────────────── */
 
 /* Aviso de error o éxito al tope de un módulo (VesFeedback en Cloud): entra
    con el mismo leve desplazamiento que «Venta completada». */
-.ves-feedback { animation: ves-rise var(--ves-dur-modal) var(--ves-ease-standard) both; }
+.ves-feedback { animation: ves-rise var(--ves-dur-drawer) var(--ves-ease-standard) both; }
 
 /* Tarjeta de cifras mientras llega la primera respuesta: en lugar de un «0»
    que parece dato real, el gris con brillo de .ux-skeleton (styles.css) en el
