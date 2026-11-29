@@ -244,4 +244,42 @@ assert.ok(pos.includes("setText('pos-total-value', fmt(total));\n  window.VeloPO
 assert.ok(customerSelection.includes('window.VeloPOSPulse?.customer(inv);'), 'aro al cambiar de cliente');
 assert.ok(html.indexOf('js/pos/pulse.js') > 0 && html.indexOf('js/pos/pulse.js') < html.indexOf('js/pos/cart-view.js'), 'pulse.js se carga antes del carrito');
 
-console.log('✓ Velo Experience Desktop: avisos anunciados, foco del panel lateral, «Saltar al contenido», menú por grupos y destellos del POS');
+// ── F10: contrato compartido con Cloud (src/ves-contract.json) ─────────
+const contract = JSON.parse(read('src/ves-contract.json'));
+assert.deepStrictEqual(VES_NAV_GROUPS, contract.navGroups, 'grupos del menú = contrato');
+const contractGroupOf = Object.fromEntries(contract.navModules.map(m => [m.key, m.group]));
+const contractOrder = contract.navModules.map(m => m.key);
+for (const key of VES_NAV_ORDER) assert.strictEqual(VES_NAV_GROUP_OF[key], contractGroupOf[key], `grupo de ${key} = contrato`);
+const positions = VES_NAV_ORDER.map(key => contractOrder.indexOf(key));
+assert.ok(positions.every(p => p >= 0), 'todo módulo de Desktop está en el contrato');
+assert.deepStrictEqual(positions, [...positions].sort((a, b) => a - b), 'el orden de Desktop sigue el del contrato');
+assert.ok(app.includes(`const collapsible = !sbSm && visible.length > ${contract.navCollapseAbove};`), 'pliega con más de N módulos, como el contrato');
+assert.ok(data.includes(`}, ${contract.toast.visibleMs});`) && data.includes(`setTimeout(remove, ${contract.toast.leaveFallbackMs});`)
+  && data.includes(`offset += el.offsetHeight + ${contract.toast.stackGapPx};`), 'tiempos y separación de avisos = contrato');
+assert.strictEqual(P.ARM_DELAY_MS, contract.pulse.armDelayMs, 'aprendizaje de destellos = contrato');
+assert.strictEqual(P.HOLD_MS, contract.pulse.holdMs, 'duración de destellos = contrato');
+
+// ── F10: una sola regla de Tab en Desktop (panel lateral y recorrido) ───
+const wrapFrom = experience.indexOf('  function wrapTab(');
+const wrapTo = experience.indexOf('  // Tab en el borde del panel da la vuelta.');
+assert.ok(wrapFrom > 0 && wrapTo > wrapFrom, 'se localiza wrapTab');
+const focusDoc = { activeElement: null };
+const wrapCtx = { document: focusDoc };
+vm.runInNewContext(`${experience.slice(wrapFrom, wrapTo)}\nthis.wrapTab = wrapTab;`, wrapCtx);
+const el = name => ({ name, focus() { focusDoc.activeElement = this; } });
+const [b1, b2, b3, outside] = [el('cerrar'), el('tema'), el('densidad'), el('fuera')];
+const box = { contains: node => [b1, b2, b3].includes(node) };
+const key = (shiftKey = false) => { const e = { key: 'Tab', shiftKey, prevented: false, preventDefault() { this.prevented = true; } }; return e; };
+const tab = (shift, opts) => { const e = key(shift); const moved = wrapCtx.wrapTab(e, [b1, b2, b3], box, opts); return [moved, e.prevented, focusDoc.activeElement?.name]; };
+focusDoc.activeElement = b3; assert.deepStrictEqual(tab(false), [true, true, 'cerrar'], 'Tab en el último vuelve al primero');
+focusDoc.activeElement = b1; assert.deepStrictEqual(tab(true), [true, true, 'densidad'], 'Mayús+Tab en el primero va al último');
+focusDoc.activeElement = b2; assert.deepStrictEqual(tab(false), [false, false, 'tema'], 'en medio, Tab sigue normal');
+focusDoc.activeElement = outside; assert.deepStrictEqual(tab(false), [false, false, 'fuera'], 'recorrido: con el foco fuera no actúa');
+focusDoc.activeElement = outside; assert.deepStrictEqual(tab(false, { pullIn: true }), [true, true, 'cerrar'], 'panel: con el foco fuera, lo regresa');
+assert.strictEqual(wrapCtx.wrapTab({ key: 'Enter' }, [b1], box), false, 'solo Tab');
+assert.ok(experience.includes("wrapTab(e, drawerFocusable(layer), layer, { pullIn: true });"), 'el panel usa la regla común');
+assert.ok(experience.includes('openDrawer, closeDrawer, wrapTab,'), 'la regla se expone para el recorrido');
+assert.ok(tour.includes("window.VeloExperience?.wrapTab?.(event,[...(card?.querySelectorAll('button:not([disabled])') || [])],card);"), 'el recorrido usa la regla común');
+assert.ok(!/document\.activeElement===first/.test(tour), 'sin copia vieja de la regla en el recorrido');
+
+console.log('✓ Velo Experience Desktop: avisos anunciados, foco del panel lateral, «Saltar al contenido», menú por grupos, destellos del POS, contrato con Cloud y una sola regla de Tab');

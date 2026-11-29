@@ -317,11 +317,9 @@
   function onKeydown(event) {
     if (!active) return;
     if (event.key === 'Tab') {
-      const focusable=[...active.layer.querySelectorAll('.ux-tour-card button:not([disabled])')];
-      if (!focusable.length) return;
-      const first=focusable[0],last=focusable[focusable.length-1];
-      if (event.shiftKey && document.activeElement===first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement===last) { event.preventDefault(); first.focus(); }
+      // Misma regla que el panel lateral (experience.js, VES F10): solo con el foco en la tarjeta.
+      const card=active.layer.querySelector('.ux-tour-card');
+      window.VeloExperience?.wrapTab?.(event,[...(card?.querySelectorAll('button:not([disabled])') || [])],card);
     }
     else if (event.key === 'Escape') { event.preventDefault(); pause(); }
     else if (event.key === 'ArrowRight' || (event.key === 'Enter' && !event.target.closest?.('button'))) { event.preventDefault(); active.index===active.steps.length-1 ? finish() : next(); }

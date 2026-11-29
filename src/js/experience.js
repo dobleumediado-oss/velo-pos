@@ -482,21 +482,31 @@
     setTimeout(() => layer.remove(), 150);
   }
 
+  // VES F10: una sola regla de «Tab da la vuelta» para Desktop (panel lateral y
+  // recorrido guiado), igual que ves/focus.ts de Cloud. `pullIn`: si el foco está
+  // fuera, lo regresa (panel, como useFocusTrap); si no, solo actúa con el foco
+  // dentro (recorrido, como wrapTabWithin). Devuelve true si movió el foco.
+  function wrapTab(e, focusable, container, { pullIn = false } = {}) {
+    if (e.key !== 'Tab' || !focusable.length) return false;
+    const active = document.activeElement;
+    if (!pullIn && !(active && container?.contains(active))) return false;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const inside = focusable.includes(active);
+    if (e.shiftKey ? (active === first || !inside) : (active === last || !inside)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+      return true;
+    }
+    return false;
+  }
+
   // Tab en el borde del panel da la vuelta. Si hay una ventana (modal) encima,
   // el panel no retiene el foco.
   function trapDrawerTab(e) {
     const layer = openDrawerLayer();
     if (!layer || document.getElementById('modal-ov')) return;
-    const focusable = drawerFocusable(layer);
-    if (!focusable.length) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    const active = document.activeElement;
-    const inside = focusable.includes(active);
-    if (e.shiftKey ? (active === first || !inside) : (active === last || !inside)) {
-      e.preventDefault();
-      (e.shiftKey ? last : first).focus();
-    }
+    wrapTab(e, drawerFocusable(layer), layer, { pullIn: true });
   }
 
   function openDrawer({ title, subtitle = '', content = '', width = '430px', id = '' }) {
@@ -966,7 +976,7 @@
   });
 
   applyPreferences();
-  window.VeloExperience = { mount, enhancePage, openDrawer, closeDrawer, openNotifications, openQuickActions,
+  window.VeloExperience = { mount, enhancePage, openDrawer, closeDrawer, wrapTab, openNotifications, openQuickActions,
     openAppearance, openCommandCenter, notificationCount, loading, applyPreferences, loadPreferences, collectNotifications,
     onRoute, searchHome, bindSearchHome, loadWorkspace, toggleFavorite, openSystemHealth, openRecoveryCenter,
     openAutomations, openActionPermissions, rememberFailure, resolveFailure, refreshShell, can };
