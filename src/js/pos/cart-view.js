@@ -17,6 +17,9 @@ function renderCart() {
     : ['factura', 'cotizacion', ...(posConduceCanAccess() ? ['conduce'] : [])];
   const documentLabel = documentLabels[inv.itype] || 'Factura';
   const draftCount = posListDrafts().length;
+  // Velo Experience (F9): destellos de la línea que cambió y del TOTAL (src/js/pos/pulse.js).
+  const pulse = window.VeloPOSPulse?.forCart(wrap, inv, inv.itype === 'conduce' ? null : fmt(total))
+    || { line: () => '', total: () => '' };
 
   let html = `
     <div class="cart-hdr">
@@ -111,7 +114,7 @@ function renderCart() {
       const offerItem = offerPlan?.ok ? offerPlan.items[idx] : null;
       const isGift = Number(item.offer_is_gift) === 1;
       html += `
-        <div class="cart-item">
+        <div class="cart-item">${pulse.line(idx)}
           <div class="ci-info">
             <div class="ci-name">${posEscHtml(item.name)}${isGift ? ' · <span style="color:var(--green);font-weight:800">OFERTA</span>' : ''}</div>
             ${inv.itype === 'conduce' ? `
@@ -258,7 +261,7 @@ function renderCart() {
       <div class="tr"><span>Subtotal sin ITBIS</span><span id="pos-subtotal-value">${fmt(subtotal)}</span></div>
       ${inv.itype === 'factura' && (itbis > 0 || posInvoiceTaxDisabled(inv))
         ? `<div class="tr"><span>${posInvoiceTaxDisabled(inv) ? 'ITBIS apagado' : `ITBIS (${CFG.itbis}%)`}</span><span id="pos-itbis-value">${fmt(itbis)}</span></div>` : ''}
-      <div class="tr grand"><span>TOTAL</span><span id="pos-total-value">${fmt(total)}</span></div>
+      <div class="tr grand">${pulse.total()}<span>TOTAL</span><span id="pos-total-value">${fmt(total)}</span></div>
       <div style="margin-top:7px">
         <button class="btn btn-ghost btn-sm btn-fw" type="button" onclick="posToggleUsd()">
           ${inv.displayCurrency === 'USD' ? 'Mostrar total en pesos' : 'Convertir total a dólares'}

@@ -61,6 +61,8 @@
     const customer = (getCustomers() || []).find(c => Number(c.id) === Number(inv.cliId));
     const contact = (customer?.contacts || []).find(c => Number(c.id) === Number(inv.cliContactId));
     if (input) input.value = Number(inv.cliId) !== 1 && customer ? customer.name : 'Consumidor Final';
+    // Velo Experience (F9): aro de confirmación al cambiar de cliente (src/js/pos/pulse.js).
+    window.VeloPOSPulse?.customer(inv);
     if (state) {
       if (Number(inv.cliId) !== 1 && customer) {
         state.style.color = 'var(--green)';

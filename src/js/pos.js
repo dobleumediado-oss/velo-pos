@@ -1339,6 +1339,7 @@ function posRefreshCartTotals() {
   setText('pos-discount-value', `−${fmt(discAmt)}`);
   setText('pos-gross-value', fmt(grossSubtotal));
   setText('pos-total-value', fmt(total));
+  window.VeloPOSPulse?.refreshTotal(inv, fmt(total));
   setText('pos-charges-value', fmt(chargesTotal));
 
   const discRow = document.getElementById('pos-discount-row');

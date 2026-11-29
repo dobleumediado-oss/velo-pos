@@ -176,4 +176,72 @@ assert.ok(app.includes("crumb ? h('nav', { class: 'ves-crumbs', 'aria-label': 'U
 assert.ok(app.includes("'aria-label': sbSm ? 'Expandir menú lateral' : 'Contraer menú lateral',"), 'el botón del menú dice qué hace');
 assert.ok(tour.includes("if (navKey) window.veloNavReveal?.(navKey);"), 'el recorrido guiado abre el grupo del módulo que señala');
 
-console.log('✓ Velo Experience Desktop: avisos anunciados, foco del panel lateral, «Saltar al contenido» y menú por grupos');
+// ── Tanda 3: destellos del POS ──────────────────────────────────────────
+const pulseSource = read('src/js/pos/pulse.js');
+const cartView = read('src/js/pos/cart-view.js');
+const pos = read('src/js/pos.js');
+const customerSelection = read('src/js/pos/customer-selection.js');
+const html = read('src/index.html');
+const pulseCtx = { window: {} };
+vm.runInNewContext(pulseSource, pulseCtx);
+const P = pulseCtx.window.VeloPOSPulse;
+assert.strictEqual(P.ARM_DELAY_MS, 700, 'aprende 700 ms, igual que Cloud');
+assert.ok(ves.includes('--ves-dur-emphasis: 700ms;'), 'el destello dura lo mismo que HOLD_MS');
+assert.strictEqual(P.HOLD_MS, 700);
+
+let clock = 1000;
+const t = P.createTracker(() => clock);
+const fired = values => plain(t.update(values, 'inv:1'));
+t.reset();
+assert.deepStrictEqual(fired({ 'line:5:0': '1|100|0', 'keep:total': 'RD$100.00' }), {}, 'al abrir el POS no destella nada');
+clock += 300;
+assert.deepStrictEqual(fired({ 'line:5:0': '2|100|0', 'keep:total': 'RD$200.00' }), {}, 'mientras aprende, un cambio tampoco destella');
+clock += 500;
+assert.deepStrictEqual(fired({ 'line:5:0': '2|100|0', 'keep:total': 'RD$200.00' }), {}, 'sin cambios, sin destello');
+assert.deepStrictEqual(fired({ 'line:5:0': '3|100|0', 'keep:total': 'RD$300.00' }), { 'line:5:0': 0, 'keep:total': 0 }, 'cambio real: destella la línea y el TOTAL');
+clock += 250;
+assert.deepStrictEqual(fired({ 'line:5:0': '3|100|0', 'keep:total': 'RD$300.00' }), { 'line:5:0': 250, 'keep:total': 250 },
+  'si el carrito se redibuja a mitad, el destello sigue donde iba');
+clock += 500;
+assert.deepStrictEqual(fired({ 'line:5:0': '3|100|0', 'keep:total': 'RD$300.00' }), {}, 'terminado, ya no se repone');
+assert.deepStrictEqual(fired({ 'line:5:0': '3|100|0', 'line:9:0': '1|50|0', 'keep:total': 'RD$350.00' }), { 'line:9:0': 0, 'keep:total': 0 },
+  'una línea nueva destella');
+// Cambio de factura: el cliente llega primero (touch) y el carrito después (update);
+// nada destella aunque sean llamadas distintas.
+assert.strictEqual(t.touch('keep:customer', '7||', 'inv:2'), null, 'cliente de la otra factura: se aprende');
+assert.deepStrictEqual(plain(t.update({ 'line:7:0': '1|10|0', 'keep:total': 'RD$10.00' }, 'inv:2')), {}, 'cambiar de factura no destella');
+clock += 800;
+assert.deepStrictEqual(plain(t.update({ 'line:5:0': '3|100|0', 'line:9:0': '1|50|0', 'keep:total': 'RD$350.00' }, 'inv:1')), {},
+  'volver a la otra factura tampoco');
+assert.deepStrictEqual(plain(t.update({ 'line:7:0': '2|10|0', 'keep:total': 'RD$20.00' }, 'inv:2')), { 'line:7:0': 0, 'keep:total': 0 },
+  'en la factura nueva, ya aprendida, un cambio real destella');
+clock += 10;
+assert.strictEqual(t.touch('keep:total', 'RD$9.00', 'inv:1'), 0, 'TOTAL escrito aparte (descuento): destella');
+// Factura nueva: el carrito se dibuja antes que el cliente; el cliente que
+// aparece por primera vez (Consumidor Final) no destella (QA en la app real).
+assert.deepStrictEqual(plain(t.update({ 'keep:total': 'RD$0.00' }, 'inv:3')), {}, 'factura nueva: el carrito se aprende');
+assert.strictEqual(t.touch('keep:customer', '1||', 'inv:3'), null, 'factura nueva: el cliente que aparece no destella');
+assert.strictEqual(t.touch('keep:customer', '1||', 'inv:1'), null, 'el cliente aparece por primera vez en una factura dibujada: no destella');
+assert.strictEqual(t.touch('keep:customer', '2||', 'inv:1'), 0, 'cambiar de cliente: destella');
+assert.strictEqual(t.touch('keep:customer', '2||', 'inv:1'), 0, 'mismo instante: sigue siendo el mismo destello');
+clock += 50;
+assert.strictEqual(t.touch('keep:customer', '2||', 'inv:1'), 50, 'sin cambio no vuelve a empezar');
+t.reset();
+assert.strictEqual(t.touch('keep:customer', '1||', 'inv:1'), null, 'al volver a abrir el POS, se aprende de nuevo');
+assert.deepStrictEqual(plain(P.lineKeys([{ pid: 5 }, { pid: 9 }, { pid: 5 }])), ['line:5:0', 'line:9:0', 'line:5:1'],
+  'dos líneas del mismo producto tienen claves distintas');
+assert.strictEqual(P.span('ves-pulse', null), '', 'sin destello, nada');
+assert.strictEqual(P.span('ves-pulse', 0), '<span class="ves-pulse" aria-hidden="true"></span>');
+assert.strictEqual(P.span('ves-pulse', 250), '<span class="ves-pulse" aria-hidden="true" style="animation-delay:-250ms"></span>');
+assert.deepStrictEqual(plain(P.forCart(null, null, 'x')), {}, 'si algo falla, forCart no rompe el carrito');
+assert.doesNotThrow(() => { P.refreshTotal({ id: 1 }, 'RD$1.00'); P.customer({ id: 1 }); }, 'sin DOM, no rompe nada');
+
+// Integración: la cifra no se anima; el destello va como primer hijo (ves.css usa :has(> .ves-pulse)).
+assert.ok(cartView.includes('<div class="cart-item">${pulse.line(idx)}'), 'destello en la línea');
+assert.ok(cartView.includes('<div class="tr grand">${pulse.total()}<span>TOTAL</span><span id="pos-total-value">${fmt(total)}</span></div>'),
+  'destello detrás del TOTAL; la cifra sigue igual');
+assert.ok(pos.includes("setText('pos-total-value', fmt(total));\n  window.VeloPOSPulse?.refreshTotal(inv, fmt(total));"), 'el TOTAL que cambia sin redibujar también destella');
+assert.ok(customerSelection.includes('window.VeloPOSPulse?.customer(inv);'), 'aro al cambiar de cliente');
+assert.ok(html.indexOf('js/pos/pulse.js') > 0 && html.indexOf('js/pos/pulse.js') < html.indexOf('js/pos/cart-view.js'), 'pulse.js se carga antes del carrito');
+
+console.log('✓ Velo Experience Desktop: avisos anunciados, foco del panel lateral, «Saltar al contenido», menú por grupos y destellos del POS');
