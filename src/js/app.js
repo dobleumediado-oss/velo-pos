@@ -1165,8 +1165,17 @@ function renderApp() {
   const sb     = h('div', { class: `sidebar ${sbSm ? 'sm' : ''}`, id: 'sidebar' });
   const main   = h('div', { class: 'main' });
   const topbar = h('div', { class: 'topbar', id: 'topbar' });
-  const pageEl = h('div', { class: 'page fi', id: 'page' });
+  // tabindex=-1: destino de «Saltar al contenido» (ves.css le quita el anillo).
+  const pageEl = h('div', { class: 'page fi', id: 'page', tabindex: '-1' });
+  // Velo Experience (F9): primer elemento al usar el teclado; invisible hasta
+  // recibir el foco. Lleva el foco al contenido sin pasar por todo el menú.
+  const skipLink = h('a', {
+    class: 'ves-skip-link',
+    href: '#page',
+    onclick: e => { e.preventDefault(); document.getElementById('page')?.focus(); }
+  }, 'Saltar al contenido');
 
+  root.appendChild(skipLink);
   shell.appendChild(sb);
   shell.appendChild(main);
   main.appendChild(topbar);

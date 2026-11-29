@@ -108,7 +108,7 @@
     "test:serialized-sale": "node scripts/run-electron-node.js scripts/test-serialized-sale.js",
     "test:server-service": "node scripts/test-server-service.js",
     "test:terminal-handoff": "node scripts/test-terminal-handoff.js && node scripts/test-terminal-handoff-ui.js",
-    "test:experience": "node scripts/test-experience-system.js",
+    "test:experience": "node scripts/test-experience-system.js && node scripts/test-ves-desktop.js",
     "test:excel": "node scripts/test-excel-report.js",
     "test:excel-ui": "electron --no-sandbox scripts/test-excel-ui.js",
     "test:report-export-ui": "electron --no-sandbox scripts/test-report-export-ecf-ui.js",

@@ -452,15 +452,58 @@
     </div>`;
   }
 
+  // Velo Experience (F9, mismo contrato que Cloud): al abrir, el foco entra al
+  // panel; Tab y Mayús+Tab quedan dentro; al cerrar, vuelve al botón que lo
+  // abrió. Solo se devuelve si el foco seguía en el panel (o en ninguna parte):
+  // si una acción del panel ya llevó el foco a otro lado (p. ej. el buscador
+  // del POS), no se le quita.
+  const DRAWER_FOCUSABLE = 'button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  let drawerReturnFocus = null;
+
+  function openDrawerLayer() {
+    return document.querySelector('.ux-drawer-layer:not(.closing)');
+  }
+
+  function drawerFocusable(layer) {
+    const aside = layer.querySelector('.ux-drawer');
+    return aside ? [...aside.querySelectorAll(DRAWER_FOCUSABLE)].filter(el => el.getClientRects().length > 0) : [];
+  }
+
   function closeDrawer() {
-    const layer = document.getElementById('ux-drawer-layer');
+    const layer = openDrawerLayer();
     if (!layer) return;
     layer.classList.add('closing');
+    const active = document.activeElement;
+    const returnTo = drawerReturnFocus;
+    drawerReturnFocus = null;
+    if (returnTo?.isConnected && (!active || active === document.body || layer.contains(active))) {
+      returnTo.focus({ preventScroll:true });
+    }
     setTimeout(() => layer.remove(), 150);
   }
 
+  // Tab en el borde del panel da la vuelta. Si hay una ventana (modal) encima,
+  // el panel no retiene el foco.
+  function trapDrawerTab(e) {
+    const layer = openDrawerLayer();
+    if (!layer || document.getElementById('modal-ov')) return;
+    const focusable = drawerFocusable(layer);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+    const inside = focusable.includes(active);
+    if (e.shiftKey ? (active === first || !inside) : (active === last || !inside)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  }
+
   function openDrawer({ title, subtitle = '', content = '', width = '430px', id = '' }) {
+    // Cerrar primero devuelve el foco al botón original si se pasa de un panel a otro.
     closeDrawer();
+    const opener = document.activeElement;
+    drawerReturnFocus = opener && opener !== document.body ? opener : null;
     const layer = document.createElement('div');
     layer.className = 'ux-drawer-layer';
     layer.id = 'ux-drawer-layer';
@@ -477,7 +520,15 @@
     else body.innerHTML = content;
     layer.addEventListener('click', e => { if (e.target.closest('[data-ux-close]')) closeDrawer(); });
     document.body.appendChild(layer);
-    requestAnimationFrame(() => layer.classList.add('open'));
+    requestAnimationFrame(() => {
+      layer.classList.add('open');
+      // Si el contenido ya enfocó un campo propio, se respeta.
+      if (!layer.isConnected || layer.classList.contains('closing') || layer.contains(document.activeElement)) return;
+      const aside = layer.querySelector('.ux-drawer');
+      const target = aside.querySelector('[data-initial-focus],[autofocus]') || drawerFocusable(layer)[0] || aside;
+      if (target === aside) aside.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll:true });
+    });
     return body;
   }
 
@@ -911,6 +962,7 @@
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); openQuickActions(); }
     if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); openCommandCenter(); }
     if (e.key === 'Escape' && document.getElementById('ux-drawer-layer')) closeDrawer();
+    if (e.key === 'Tab') trapDrawerTab(e);
   });
 
   applyPreferences();

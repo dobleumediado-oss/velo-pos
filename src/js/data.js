@@ -930,6 +930,43 @@ function h(tag, attr, ...ch) {
 }
 
 // Toast
+// Velo Experience (F9, igual que Cloud): el aviso se inserta en una región
+// persistente que el lector de pantalla anuncia (errores: assertive; los demás:
+// polite) y sale con una animación corta (data-leaving en ves.css). La región
+// no ocupa espacio: el .toast sigue con position:fixed. Si animationend no
+// llega (movimiento reducido, ventana oculta), se retira igual a los 400 ms.
+function _toastRegion(t) {
+  const isErr = t === 'err';
+  const id = isErr ? 'ves-toast-alert' : 'ves-toast-status';
+  let host = document.getElementById(id);
+  if (!host) {
+    host = document.createElement('div');
+    host.id = id;
+    host.setAttribute('role', isErr ? 'alert' : 'status');
+    host.setAttribute('aria-live', isErr ? 'assertive' : 'polite');
+    host.setAttribute('aria-atomic', 'false');
+    document.body.appendChild(host);
+  }
+  return host;
+}
+
+// Avisos seguidos se apilan en vez de taparse: el más nuevo queda junto al
+// borde y cada uno se separa lo que miden los más nuevos, con 8 px entre ellos.
+// Se usa margin (no transform, que usan las animaciones de entrada y salida) y
+// en los dos lados: vale si la hoja de estilos ancla el aviso abajo o arriba
+// (en el celular, arriba cuando hay una ventana abierta).
+let _toastSeq = 0;
+function _toastRestack() {
+  const list = [...document.querySelectorAll('#ves-toast-status > .toast, #ves-toast-alert > .toast')]
+    .sort((a, b) => Number(b.dataset.seq) - Number(a.dataset.seq));
+  let offset = 0;
+  for (const el of list) {
+    el.style.marginBottom = el.style.marginTop = offset ? `${offset}px` : '';
+    // offsetHeight: alto real, sin la escala de la animación de entrada.
+    offset += el.offsetHeight + 8;
+  }
+}
+
 function toast(msg, t = 'ok') {
   const el = document.createElement('div');
   el.className = 'toast';
@@ -937,8 +974,19 @@ function toast(msg, t = 'ok') {
     t === 'err' ? 'var(--red)' :
     t === 'w'   ? 'var(--amber)' : 'var(--ink)';
   el.textContent = msg;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 3500);
+  el.dataset.seq = String(++_toastSeq);
+  _toastRegion(t).appendChild(el);
+  _toastRestack();
+  setTimeout(() => {
+    el.dataset.leaving = 'true';
+    const remove = () => {
+      if (!el.isConnected) return;
+      el.remove();
+      _toastRestack();
+    };
+    el.addEventListener('animationend', remove, { once: true });
+    setTimeout(remove, 400);
+  }, 3500);
 }
 
 // ── Alertas de crédito ────────────────────────
