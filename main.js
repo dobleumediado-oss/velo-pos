@@ -18,9 +18,13 @@ const sessionAuthority = require('./src/main/ipc-security').createSessionAuthori
   localScope: () => JSON.stringify([currentDataDir(), settingsRepo.get('connection_mode'),
     settingsRepo.get('connection_server_ip'),settingsRepo.get('connection_server_port'),settingsRepo.get('connection_business_id')]),
   terminalId: () => settingsRepo.get('terminal_id') || '',
+  // La ruta esperada se arma con la misma base que usa loadFile('src/index.html')
+  // (app.getAppPath()), no con __dirname: Node resuelve __dirname (enlaces simbólicos,
+  // nombres cortos de Windows como RUNNER~1) y la URL de la ventana no, y entonces la
+  // app rechazaba todas sus propias llamadas. En la app instalada ambas son app.asar.
   trustedEvent: event => !!mainWindow && !mainWindow.isDestroyed() &&
     event?.sender === mainWindow.webContents && event.senderFrame === mainWindow.webContents.mainFrame &&
-    event.senderFrame.url.split(/[?#]/)[0] === require('url').pathToFileURL(require('path').join(__dirname,'src/index.html')).href,
+    event.senderFrame.url.split(/[?#]/)[0] === require('url').pathToFileURL(require('path').resolve(app.getAppPath(),'src/index.html')).href,
   verifyRemote: async token => {
     const cfg = { host:settingsRepo.get('connection_server_ip'),port:Number(settingsRepo.get('connection_server_port')) || 8443,
       accessKey:settingsRepo.get('connection_access_key'),terminalId:settingsRepo.get('terminal_id'),

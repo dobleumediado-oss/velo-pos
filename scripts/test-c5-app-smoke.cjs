@@ -3,7 +3,10 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),asse
 const root=path.resolve(__dirname,'..');
 if(!process.versions.electron){
  const {spawnSync}=require('node:child_process');
- const temp=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'velo-app-smoke-'))),copy=path.join(temp,'app');fs.mkdirSync(copy);
+ // Sin realpath a propósito: la carpeta temporal queda como la da el sistema (en macOS /var es un
+ // enlace a /private/var; en Windows suele ser un nombre corto como RUNNER~1). La app debe aceptar
+ // su propia ventana aunque su carpeta llegue así (fix/ipc-ruta-confiable).
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'velo-app-smoke-')),copy=path.join(temp,'app');fs.mkdirSync(copy);
  // Lista positiva: ninguna BD, .env, clave del operador ni archivo de licencia.
  for(const name of ['main.js','preload.js','database.js','versioning.js','logger.js','license.js','package.json','lib','src'])fs.cpSync(path.join(root,name),path.join(copy,name),{recursive:true});
  fs.copyFileSync(__filename,path.join(copy,'c5-smoke-driver.cjs'));fs.copyFileSync(path.join(__dirname,'runner-electron-profile.cjs'),path.join(copy,'runner-electron-profile.cjs'));
@@ -14,7 +17,8 @@ if(!process.versions.electron){
  const result=spawnSync(require('electron'),['--no-sandbox',copy,'--isolated-app='+copy,'--velo-root-data-dir='+path.join(temp,'data'),'--velo-data-dir='+path.join(temp,'data')],{cwd:copy,env,encoding:'utf8',timeout:60000});
  const completed=(result.stdout||'').includes('PASS C5 aplicación real aislada');
  console.log(result.stdout||'');if(result.stderr)console.error(result.stderr);
- try{fs.rmSync(temp,{recursive:true,force:true});}catch(error){console.error('No se pudo retirar el temporal propio: '+error.message);process.exitCode=1;}
+ // Windows suelta los archivos (SQLite, perfil) unos instantes después de cerrar Electron: reintentos.
+ try{fs.rmSync(temp,{recursive:true,force:true,maxRetries:10,retryDelay:300});}catch(error){console.error('No se pudo retirar el temporal propio: '+error.message);process.exitCode=1;}
  if(result.status!==0||!completed||result.error){console.error('Falló smoke: '+(result.error?.code||result.status)+'; completado='+completed);process.exitCode=1;}
 }else{
  const {app,BrowserWindow}=require('electron');app.disableHardwareAcceleration();
