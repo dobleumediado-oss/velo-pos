@@ -2095,7 +2095,10 @@ ipcMain.handle('products:update', async (_, { id, data, requestUserId, source, r
 ipcMain.handle('products:adjustStock', async (_, { id, qty, type, reason, requestUserId }) => {
   try {
     const reqUser = _inventoryAuthorizedUser(requestUserId);
-    const result = productsRepo.adjustStock(id, qty, type, reason, null, requestUserId);
+    const branchSchema = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_branch_opening_state'").get();
+    const branchMode = branchSchema && db.prepare('SELECT 1 FROM inventory_branch_opening_state WHERE id=1').get();
+    const options = branchMode ? { branchId:require('./lib/inventory-terminal-branch').resolveTerminalBranch(db, _reqTerminalId()) } : {};
+    const result = productsRepo.adjustStock(id, qty, type, reason, null, requestUserId, options);
     audit(requestUserId, reqUser.name, 'ajuste_inventario', 'products', id,
           `Tipo: ${type} | Cantidad: ${qty} | Motivo: ${reason}`);
     return { ok: true, ...result };

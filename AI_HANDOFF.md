@@ -326,3 +326,13 @@ C2: Revisión: comentarios acompañan sus módulos e indentación consistente; l
   temporal PASS. Todavía no está invocado por las operaciones existentes ni
   hay migración activa: conectar ventas, compras, reservas, devoluciones,
   correcciones y conteos antes de habilitarlo.
+- `productsRepo.adjustStock` acepta ahora una sucursal explícita interna y
+  usa la operación atómica, sin cambiar el comportamiento de llamadas
+  existentes. Pruebas de apertura, conteos y POS PASS. Ningún handler pasa aún
+  la sucursal; no activar el modelo hasta conectar y probar todos los flujos.
+- Avance: asignación terminal→sucursal con validación de administrador y
+  registro de cambios; ajuste manual resuelve terminal en el servidor cuando
+  existe apertura. No se registra migración ni UI de activación. Prueba de
+  apertura PASS. `test:tech-readiness` abortó Electron con SIGABRT en sandbox;
+  fuera del sandbox superó runtime pero se interrumpió tras varios minutos sin
+  salida en `test:c5-app-smoke`. Compuerta completa pendiente.

@@ -3462,9 +3462,17 @@ const productsRepo = {
       return { historyId };
     })();
   },
-  adjustStock(id, qty, type, reason, saleId = null, userId = null) {
+  adjustStock(id, qty, type, reason, saleId = null, userId = null, options = {}) {
     // VALIDACIÓN: qty=0 no debe crear movimiento ni alterar stock
     if (qty === 0) throw new Error('La cantidad del ajuste no puede ser cero');
+    if (options.branchId != null) {
+      const { applyBranchStockDelta } = require('./lib/inventory-branch-stock');
+      const apply = () => {
+        const result = applyBranchStockDelta(db, { productId:Number(id), branchId:Number(options.branchId), delta:Number(qty), type, reason, saleId, userId });
+        return { before:result.globalBefore, after:result.globalAfter };
+      };
+      return db.inTransaction ? apply() : db.transaction(apply)();
+    }
     const prod = db.prepare('SELECT stock FROM products WHERE id=?').get(id);
     if (!prod) throw new Error('Producto no encontrado');
     const before = prod.stock;

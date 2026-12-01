@@ -2,6 +2,7 @@
 const fs=require('fs'), os=require('os'), path=require('path'), assert=require('assert/strict');
 const DB=require('../database'); const {openBranchStock}=require('../lib/inventory-branch-opening');
 const {applyBranchStockDelta}=require('../lib/inventory-branch-stock');
+const {assignTerminalBranch,resolveTerminalBranch}=require('../lib/inventory-terminal-branch');
 const directory=fs.mkdtempSync(path.join(os.tmpdir(),'velo-branch-schema-')); let db;
 try {
  db=DB.initDB(directory); require('../versioning').initVersioning(db,directory);
@@ -12,6 +13,14 @@ try {
  const item=Number(db.prepare("INSERT INTO checkout_order_items(order_id,product_id,product_name,qty) VALUES(?,?,?,1)").run(order,product,'Producto ficticio').lastInsertRowid);
  assert.throws(()=>openBranchStock(db,branch),/Asigna cada reserva/);
  openBranchStock(db,branch,{[`checkout:${item}`]:branch});
+ const admin=db.prepare("SELECT id FROM users WHERE active=1 AND role IN ('admin','superadmin') LIMIT 1").get().id;
+ const cashier=Number(db.prepare("INSERT INTO users(name,email,password,role,active) VALUES('Prueba','cajero@example.test','test','cajero',1)").run().lastInsertRowid);
+ assert.throws(()=>assignTerminalBranch(db,{terminalId:'terminal-prueba-1',branchId:branch,userId:cashier}),/permiso/);
+ assert.throws(()=>resolveTerminalBranch(db,'terminal-prueba-1'),/no tiene/);
+ assert.equal(assignTerminalBranch(db,{terminalId:'terminal-prueba-1',branchId:branch,userId:admin}).changed,true);
+ assert.equal(assignTerminalBranch(db,{terminalId:'terminal-prueba-1',branchId:branch,userId:admin}).changed,false);
+ assert.equal(resolveTerminalBranch(db,'terminal-prueba-1'),branch);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM inventory_terminal_branch_audit').get().n,1);
  assert.equal(db.prepare('SELECT quantity FROM inventory_branch_opening WHERE product_id=?').get(product).quantity,3);
  assert.equal(db.prepare("SELECT branch_id FROM inventory_branch_reservation WHERE kind='checkout' AND source_id=?").get(item).branch_id,branch);
  assert.throws(()=>applyBranchStockDelta(db,{productId:product,branchId:branch,delta:1,type:'entrada',reason:'Ensayo'}),/transacción/);
@@ -25,5 +34,10 @@ try {
  assert.throws(()=>db.transaction(()=>applyBranchStockDelta(db,{productId:product,branchId:branch,delta:-2,type:'salida',reason:'Ensayo ficticio'}))(),/reservada/);
  assert.throws(()=>db.transaction(()=>applyBranchStockDelta(db,{productId:product,branchId:branch,delta:-3,type:'salida',reason:'Ensayo ficticio'}))(),/Stock insuficiente/);
  assert.equal(db.prepare('SELECT stock FROM products WHERE id=?').get(product).stock,2);
+ const receipt=DB.productsRepo.adjustStock(product,1,'entrada','Entrada de ensayo',null,user,{branchId:branch});
+ assert.deepEqual(receipt,{before:2,after:3});
+ assert.equal(db.prepare('SELECT quantity FROM inventory_branch_opening WHERE product_id=? AND branch_id=?').get(product,branch).quantity,3);
+ assert.throws(()=>DB.productsRepo.adjustStock(product,-3,'salida','Salida de ensayo',null,user,{branchId:branch}),/reservada/);
+ assert.equal(db.prepare('SELECT stock FROM products WHERE id=?').get(product).stock,3);
  assert.equal(db.pragma('integrity_check',{simple:true}),'ok'); console.log('Esquema temporal: apertura e integridad correctas');
 } finally { if(db) db.close(); fs.rmSync(directory,{recursive:true,force:true}); }
