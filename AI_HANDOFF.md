@@ -353,3 +353,12 @@ C2: Revisión: comentarios acompañan sus módulos e indentación consistente; l
   sucursal y orden; rollback y doble consumo probados con SQLite temporal.
   Aún no está conectado al cobro, no cubre reservas de taller y el esquema
   experimental no tiene migración de actualización. No activar.
+
+## 1 diciembre 2026 (tarde) — continuación inventario por sucursal
+
+- Rama `codex/inventario-sucursal-recuperacion`, commit `e33af1b`. Worktree persistente de Cloud: `worktrees/velo-cloud-inventario` (rama `codex/tech-inventory-intelligence-cloud`, 251b3d7); el de /private/tmp ya estaba podado.
+- Conectado en modo sucursal: venta fungible (+ consumo de reserva de preventa), creación de órdenes de cobro (reserva y disponibilidad por sucursal), recepción de compras, eliminar cotización y correcciones de factura. Conteo físico e importación histórica con existencias fallan cerrados.
+- Pruebas PASS (bases temporales): `test:inventory-branch-opening` (incluye la prueba nueva de ventas), `test:inventory-count`, `test:financial` 223, `test:sale-cancellation-payments` 42, `test:checkout` 28, `test:sale-corrections` 189, `test:inventory-intelligence`. NO corridas: `test:tech-readiness`, Validación Windows, Sandbox VELO, pruebas de Cloud.
+- Sigue sin activarse: falta reservas de taller nuevas, serializados, conteo por sucursal, traslados en Desktop, UI/migración de apertura, prueba de correcciones en modo sucursal. Matriz en `docs/tech-inventory-intelligence.md`.
+- No push, tag ni despliegue.
+

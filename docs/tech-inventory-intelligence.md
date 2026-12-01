@@ -20,17 +20,41 @@ esta rama v1.67.0.
 `node scripts/test-inventory-intelligence.js` comprueba conteos, mínimos,
 existencia serializada efectiva y respuestas vacías.
 
-## Matriz inicial por fases — Desktop y Cloud
+## Matriz de auditoría (1 dic 2026, con evidencia)
 
-Esta matriz es un punto de partida de la auditoría; «parcial» no implica que
-todas las reglas y pruebas del prompt estén completas.
+Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **P** parcial · **N** no implementado · **B** bloqueado por dependencia real.
 
-| Área | Estado | Evidencia y trabajo pendiente |
+### Desktop — inventario por sucursal (sin activar; no hay migración ni pantalla de apertura)
+
+| Escritor / flujo | Estado | Evidencia |
 | --- | --- | --- |
-| Fundamentos Desktop | Parcial | `versioning.js` contiene sucursales y unidades serializadas; falta integrar disponibilidad y movimientos por sucursal, terminal y migración segura del stock existente. |
-| Fundamentos Cloud | Parcial | Prisma contiene sucursales, almacenes, niveles y unidades; los traslados nuevos requieren revisión de concurrencia con ventas y reservas antes de darlos por terminados. |
-| Experiencia y tabla | Parcial | Desktop tiene alertas de bajo stock; Cloud tiene selector local de columnas. Faltan vistas, filtros y paginación del alcance solicitado. |
-| Dispositivos | Parcial | Desktop registra y consulta unidades; faltan contrastar atributos, transiciones, ficha y trazabilidad con cada requisito. |
-| Inteligencia | Parcial | Hay alertas deterministas de stock en Desktop; faltan análisis financiero, antigüedad, rotación y recomendaciones completas. |
-| Operaciones avanzadas | Por auditar | Existen flujos de conteo y unidades; se debe contrastar cada operación con los requisitos y permisos antes de considerarla completa. |
-| Validación y publicación | Pendiente | Windows y Sandbox del commit final, compilación estándar Cloud y aprobación específica de publicación. |
+| Apertura (`openBranchStock`) y reconciliación de reservas | P | `test:inventory-branch-opening`. Existe solo como librería; sin UI ni migración registrada. |
+| Ajuste manual | F (en modo sucursal) | `products:adjustStock` resuelve sucursal por terminal en el servidor. |
+| Venta fungible + cobro de orden de preventa | F (en modo sucursal) | `test-inventory-branch-sales.js`: baja saldo de la sucursal de la caja, consume reserva, revierte la venta si la terminal no tiene sucursal. |
+| Orden de cobro (reserva) | F (en modo sucursal) | Reserva registrada por sucursal; disponibilidad por sucursal; misma prueba. |
+| Compras (recepción fungible) | F (en modo sucursal) | Misma prueba. |
+| Devoluciones, anulación de devolución/venta, eliminar cotización | F (en modo sucursal) | `test-inventory-branch-returns.js` + conexión de cotización; las salidas históricas sin sucursal se rechazan, nunca se inventan. |
+| Correcciones de factura | P | Conectado a la sucursal de la salida original (`test:sale-corrections` 189 OK sin modo sucursal). **Sin prueba específica en modo sucursal.** |
+| Conteo físico | B | Bloqueado a propósito en modo sucursal (escribe stock global). Falta conteo por sucursal. |
+| Importación histórica con existencias | B | Bloqueada en modo sucursal; usar recepción de compra. |
+| Reservas de taller (nuevas) | N | Las reservas de servicio no registran sucursal al crearse; el modo sucursal bloquearía salidas de ese producto. Pendiente. |
+| Equipos serializados (venta, compra, devolución, traslado) | N | `applyBranchStockDelta` rechaza serializados; solo existe la apertura por unidad. |
+| Traslados entre sucursales en Desktop | N | Solo en Cloud. |
+| Pantalla/flujo de apertura y asignación terminal→sucursal | N | Existe la función, sin UI. |
+
+### Cloud (rama `codex/tech-inventory-intelligence-cloud`, commit 251b3d7)
+
+| Área | Estado | Evidencia |
+| --- | --- | --- |
+| Almacenes y niveles (`Warehouse`, `InventoryLevel`) | F | `schema.prisma`; reservas de preventa y taller se descuentan por almacén. |
+| Traslados fungibles y serializados | M | `POST /inventory/transfers` con bloqueo de filas, auditoría y permisos; **no probados en esta sesión** (el worktree no tiene dependencias ni Postgres). |
+| Tabla inteligente de catálogo | P | Selector de columnas (251b3d7). Faltan vistas guardadas, filtros, paginación del servidor y datos de inteligencia. |
+| Ficha de dispositivos, inteligencia, reposición | P/N | Sin auditar en detalle; no se tocó. |
+
+### Resto de fases del prompt
+
+El texto completo del prompt de la iniciativa no estaba en el mensaje ni en el repositorio; solo se contó con la lista de requisitos del relevo. Experiencia de inventario, ficha de dispositivos, inteligencia financiera y reposición quedan **sin comenzar** hasta que el modelo por sucursal esté completo, como se acordó.
+
+## Verificación
+
+`npm run test:inventory-branch-opening` (apertura, concurrencia, esquema, devoluciones y ventas/cobro/compras) y `npm run test:inventory-intelligence`.
