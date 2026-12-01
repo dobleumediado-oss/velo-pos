@@ -1,0 +1,17 @@
+'use strict';
+const fs=require('fs'), os=require('os'), path=require('path'), assert=require('assert/strict');
+const DB=require('../database'); const {openBranchStock}=require('../lib/inventory-branch-opening');
+const directory=fs.mkdtempSync(path.join(os.tmpdir(),'velo-branch-schema-')); let db;
+try {
+ db=DB.initDB(directory); require('../versioning').initVersioning(db,directory);
+ const branch=Number(db.prepare("INSERT INTO branches(name,active) VALUES('Principal ficticia',1)").run().lastInsertRowid);
+ const product=Number(db.prepare("INSERT INTO products(code,name,stock,cost,price) VALUES('SBX-BRANCH','Producto ficticio',3,1,2)").run().lastInsertRowid);
+ const user=db.prepare('SELECT id FROM users LIMIT 1').get().id;
+ const order=Number(db.prepare("INSERT INTO checkout_orders(created_by,expires_at) VALUES(?,datetime('now','localtime','+1 day'))").run(user).lastInsertRowid);
+ const item=Number(db.prepare("INSERT INTO checkout_order_items(order_id,product_id,product_name,qty) VALUES(?,?,?,1)").run(order,product,'Producto ficticio').lastInsertRowid);
+ assert.throws(()=>openBranchStock(db,branch),/Asigna cada reserva/);
+ openBranchStock(db,branch,{[`checkout:${item}`]:branch});
+ assert.equal(db.prepare('SELECT quantity FROM inventory_branch_opening WHERE product_id=?').get(product).quantity,3);
+ assert.equal(db.prepare("SELECT branch_id FROM inventory_branch_reservation WHERE kind='checkout' AND source_id=?").get(item).branch_id,branch);
+ assert.equal(db.pragma('integrity_check',{simple:true}),'ok'); console.log('Esquema temporal: apertura e integridad correctas');
+} finally { if(db) db.close(); fs.rmSync(directory,{recursive:true,force:true}); }

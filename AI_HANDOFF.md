@@ -308,3 +308,15 @@ C2: Revisión: comentarios acompañan sus módulos e indentación consistente; l
   migración Desktop en este checkpoint.
 - No hay commit ni publicación de este checkpoint. Antes de publicar se
   requieren Validación Windows y Sandbox VELO en verde para el commit de salida.
+
+## Recuperación — 1 diciembre 2026
+
+- Rama `codex/inventario-sucursal-recuperacion`, base `8b0a03e`; el
+  worktree anterior de /private/tmp desapareció con cambios sin commit.
+- Reconstruidos `lib/inventory-branch-opening.js` y pruebas sintéticas de
+  apertura y concurrencia. Se exige asignación explícita de reservas vigentes;
+  no se atribuye ubicación a facturas históricas. Sin migración registrada ni
+  integración en ventas, compras, devoluciones o conteos.
+- Pruebas de apertura, concurrencia y esquema completo temporal PASS. Falta
+  conectar los escritores de forma transaccional.
+- No push, tag ni despliegue autorizados en esta fase.
