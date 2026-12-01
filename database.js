@@ -3387,6 +3387,12 @@ function buildDateFilter(column, { range = 'month', dateFrom = null, dateTo = nu
 // ── Productos ─────────────────────────────────
 const productCatalogReadRepo = createProductCatalogReadRepo({ getDb: () => db, tableExists });
 
+function inventoryBranchOptionsForSale(saleId, productId) {
+  if (!tableExists('inventory_branch_opening_state') || !db.prepare('SELECT 1 FROM inventory_branch_opening_state WHERE id=1').get()) return {};
+  const { saleStockBranch } = require('./lib/inventory-branch-stock');
+  return { branchId: saleStockBranch(db, Number(saleId), Number(productId)) };
+}
+
 const productsRepo = {
   getAll: productCatalogReadRepo.getAll,
   getById: productCatalogReadRepo.getById,
@@ -3472,6 +3478,9 @@ const productsRepo = {
         return { before:result.globalBefore, after:result.globalAfter };
       };
       return db.inTransaction ? apply() : db.transaction(apply)();
+    }
+    if (tableExists('inventory_branch_opening_state') && db.prepare('SELECT 1 FROM inventory_branch_opening_state WHERE id=1').get()) {
+      throw new Error('La operación requiere una sucursal de inventario asignada');
     }
     const prod = db.prepare('SELECT stock FROM products WHERE id=?').get(id);
     if (!prod) throw new Error('Producto no encontrado');
@@ -8137,7 +8146,7 @@ const salesRepo = {
               .run(item.product_unit_id, id);
           } else if (item.product_id) {
             productsRepo.adjustStock(item.product_id, item.qty, 'devolucion',
-              `Anulación venta #${id}`, id, userId);
+              `Anulación venta #${id}`, id, userId, inventoryBranchOptionsForSale(id,item.product_id));
           }
         }
       }
@@ -8515,7 +8524,8 @@ const returnsRepo = {
         if (!isMonetaryCredit && item.product_id) {
           productsRepo.adjustStock(
             item.product_id, +item.qty, 'devolucion',
-            `Devolución de venta #${originalSaleId}`, returnId, user.id
+            `Devolución de venta #${originalSaleId}`, returnId, user.id,
+            inventoryBranchOptionsForSale(originalSaleId,item.product_id)
           );
         }
       }
@@ -8719,7 +8729,7 @@ const returnsRepo = {
           productsRepo.adjustStock(
             item.product_id, -item.qty, 'salida',
             `Anulación devolución #${returnId} de venta #${ret.original_sale_id}`,
-            returnId, userId
+            returnId, userId, inventoryBranchOptionsForSale(ret.original_sale_id,item.product_id)
           );
         }
       }

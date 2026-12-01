@@ -336,3 +336,16 @@ C2: Revisión: comentarios acompañan sus módulos e indentación consistente; l
   apertura PASS. `test:tech-readiness` abortó Electron con SIGABRT en sandbox;
   fuera del sandbox superó runtime pero se interrumpió tras varios minutos sin
   salida en `test:c5-app-smoke`. Compuerta completa pendiente.
+- Preparada consulta de sucursal de salida original por venta y producto:
+  rechaza movimientos históricos sin ubicación o con sucursales ambiguas.
+  `npm run test:inventory-branch-opening` PASS en SQLite temporal. Aún no
+  se utiliza en anulaciones ni devoluciones; la integración sigue pendiente.
+- Conectadas devoluciones fungibles, anulación de devolución y anulación de
+  venta a la sucursal comprobada de salida cuando exista apertura; la ausencia
+  de trazabilidad revierte la operación. Pruebas de devoluciones por sucursal,
+  `test:financial` y `test:sale-cancellation-payments` PASS en bases
+  temporales. Ventas nuevas, serializados, compras y conteos siguen pendientes.
+- Se añadió protección para rechazar ajustes sin sucursal cuando ya existe una
+  apertura. La suite de apertura/devolución y `test:financial` pasaron después
+  de esa protección. No activar: hay escritores directos y serializados aún sin
+  conexión y no existe un flujo de apertura para usuarios.
