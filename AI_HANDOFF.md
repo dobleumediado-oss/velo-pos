@@ -287,3 +287,24 @@ C2: cart: vista extraída y simplificaciones previstas caracterizadas antes/desp
 C2: Tres suites C2 registradas y aprobadas en ambas cadenas principales; pendiente validación completa.
 
 C2: Revisión: comentarios acompañan sus módulos e indentación consistente; las tres caracterizaciones, IPC y empaquetado PASS.
+
+
+## 30 noviembre 2026 — inventario TECH v1.67.0 (C7 en curso)
+
+- Rama `codex/tech-inventory-intelligence-v167`, base `494afa8` (`v1.67.0`).
+- Aprobación del dueño: trabajar en worktrees limpios y llevar inventario
+  inteligente/paridad TECH a Desktop v1.67.0 y Cloud 0.3.0. No se autorizó
+  push, tag ni despliegue en esta fase.
+- Desktop: agregó alertas deterministas de productos agotados y stock bajo,
+  conteo de referencias/unidades y acceso directo a los filtros. El cálculo no
+  expone costo, precio ni ganancia.
+- Pruebas Desktop: `npm run test:inventory-intelligence`, `npm run
+  release:check`, `node --check` de los dos módulos JS, y `npm run verify:full`
+  pasaron. La prueba nueva se integró a `test` y `test:tech-readiness`.
+- Pendiente antes de cerrar C7: portar el modelo por sucursal, asignación
+  terminal→sucursal, traslado y disponibilidad por ubicación desde la
+  implementación anterior, resolviendo los conflictos contra v1.67.0 sin
+  reemplazar `database.js`/`main.js` ni movimientos existentes. No se añadió
+  migración Desktop en este checkpoint.
+- No hay commit ni publicación de este checkpoint. Antes de publicar se
+  requieren Validación Windows y Sandbox VELO en verde para el commit de salida.

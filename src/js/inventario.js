@@ -209,8 +209,9 @@ function renderInventario(el) {
   el.innerHTML = '';
 
   const prods    = DB.products;
-  const lowStock = prods.filter(p => invProductStock(p) > 0 && invProductStock(p) <= (p.stock_min || 5));
-  const outStock = prods.filter(p => invProductStock(p) === 0);
+  const intelligence = window.VELOInventoryIntelligence?.buildInventoryIntelligence(prods);
+  const lowStock = intelligence?.lowStock || prods.filter(p => invProductStock(p) > 0 && invProductStock(p) <= (p.stock_min || 5));
+  const outStock = intelligence?.outOfStock || prods.filter(p => invProductStock(p) === 0);
   const changedProducts = prods.filter(p => p.last_price_change_id);
   const totalVal = prods.reduce((a, p) => a + invProductValue(p), 0);
 
@@ -297,6 +298,27 @@ function renderInventario(el) {
     metWrap.appendChild(metric);
   });
   el.appendChild(metWrap);
+
+  if (intelligence?.recommendations?.length) {
+    el.appendChild(h('div', { class: 'card', style: { padding: '14px 16px', marginBottom: '16px' } },
+      h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'baseline', marginBottom: '10px' } },
+        h('strong', null, 'Alertas de inventario'),
+        h('span', { class: 'ts' }, `${intelligence.references} referencias · ${intelligence.physicalUnits} unidades registradas`)
+      ),
+      h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '8px' } },
+        ...intelligence.recommendations.map(item => h('button', {
+          class: 'btn btn-out',
+          style: { textAlign: 'left', whiteSpace: 'normal', padding: '10px 12px' },
+          onclick: () => { invTab = item.action; invPage = 1; renderInvTable(); },
+        }, h('div', null,
+          h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '8px', fontWeight: '700' } },
+            h('span', null, item.title), h('span', null, String(item.count))
+          ),
+          h('div', { class: 'ts', style: { whiteSpace: 'normal', marginTop: '4px' } }, item.detail)
+        )))
+      )
+    ));
+  }
 
   // ── Filtros y tabs ───────────────────────────
   el.appendChild(
