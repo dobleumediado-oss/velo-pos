@@ -136,7 +136,7 @@
     "test:c6-modal": "node scripts/test-c6-modal.js",
     "test:c6-ipc": "node scripts/test-c6-ipc.cjs",
     "test:inventory-intelligence": "node scripts/test-inventory-intelligence.js",
-    "test:inventory-branch-opening": "node scripts/run-electron-node.js scripts/test-inventory-branch-opening.js && node scripts/run-electron-node.js scripts/test-inventory-branch-concurrency.js && node scripts/run-electron-node.js scripts/test-inventory-branch-schema.js && node scripts/run-electron-node.js scripts/test-inventory-branch-returns.js && node scripts/run-electron-node.js scripts/test-inventory-branch-sales.js"
+    "test:inventory-branch-opening": "node scripts/run-electron-node.js scripts/test-inventory-branch-opening.js && node scripts/run-electron-node.js scripts/test-inventory-branch-concurrency.js && node scripts/run-electron-node.js scripts/test-inventory-branch-schema.js && node scripts/run-electron-node.js scripts/test-inventory-branch-returns.js && node scripts/run-electron-node.js scripts/test-inventory-branch-sales.js && node scripts/run-electron-node.js scripts/test-inventory-branch-service.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

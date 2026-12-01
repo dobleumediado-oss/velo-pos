@@ -6702,6 +6702,12 @@ const salesRepo = {
             // abierta; nunca de datos del cliente. La reserva de la orden de cobro se
             // consume en la misma transacción antes de descontar.
             const branchOpts = require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, session?.terminal_id);
+            if (branchOpts.branchId && prepaidServiceOrderId) {
+              require('./lib/inventory-branch-stock').consumeServiceReservation(db, {
+                orderId: Number(prepaidServiceOrderId), productId: Number(item.product_id),
+                branchId: branchOpts.branchId, quantity: Number(item.qty),
+              });
+            }
             if (branchOpts.branchId && payment.checkoutOrderId) {
               require('./lib/inventory-branch-stock').consumeCheckoutReservation(db, {
                 orderId: Number(payment.checkoutOrderId), productId: Number(item.product_id),
@@ -12809,8 +12815,9 @@ const serviceOrdersRepo = {
     })();
   },
 
-  _reserveParts(orderId) {
+  _reserveParts(orderId, options = {}) {
     const current = this.getById(orderId);
+    const branchOpts = require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, options.terminalId);
     const shortages = [];
     const requested = new Map();
     for (const item of current.items.filter(i => i.kind === 'parte')) {
@@ -12828,7 +12835,9 @@ const serviceOrdersRepo = {
           AND o.expires_at>datetime('now','localtime')`).get(request.productId).qty || 0) : 0;
       const serviceReserved = db.prepare(`SELECT COALESCE(SUM(qty_reserved),0) qty FROM service_order_items
         WHERE product_id=? AND reservation_status='reserved' AND service_order_id<>?`).get(request.productId, current.id).qty || 0;
-      const available = Number(product.stock) - Number(checkoutReserved) - Number(serviceReserved);
+      const available = branchOpts.branchId
+        ? require('./lib/inventory-branch-stock').branchAvailableQuantity(db, { productId: request.productId, branchId: branchOpts.branchId, excludeServiceOrderId: current.id })
+        : Number(product.stock) - Number(checkoutReserved) - Number(serviceReserved);
       if (available < request.qty) shortages.push(`${product.name}: faltan ${request.qty - Math.max(0, available)}`);
     }
     if (shortages.length) {
@@ -12838,10 +12847,11 @@ const serviceOrdersRepo = {
     }
     db.prepare(`UPDATE service_order_items SET reservation_status='reserved',qty_reserved=qty
       WHERE service_order_id=? AND kind='parte'`).run(current.id);
+    if (branchOpts.branchId) require('./lib/inventory-branch-stock').registerServiceReservations(db, { orderId: Number(current.id), branchId: branchOpts.branchId });
     return { ok:true, shortages:[] };
   },
 
-  decideEstimate(id, decision = {}, user = {}) {
+  decideEstimate(id, decision = {}, user = {}, options = {}) {
     const current = this.getById(id);
     if (!current) throw new Error('Orden de servicio no encontrada');
     if (current.workflow_status !== 'esperando_aprobacion') throw new Error('La orden no está esperando aprobación');
@@ -12864,7 +12874,7 @@ const serviceOrdersRepo = {
           `${method} · ${customerName}`, user, current.workflow_status, 'rechazado');
         return this.getById(current.id);
       }
-      const reservation = this._reserveParts(current.id);
+      const reservation = this._reserveParts(current.id, options);
       const next = reservation.ok ? 'aprobado' : 'esperando_pieza';
       db.prepare(`UPDATE service_orders SET approved_amount=?,approval_method=?,approved_by_name=?,approval_notes=?,
         approved_at=datetime('now','localtime') WHERE id=?`).run(
@@ -12878,11 +12888,11 @@ const serviceOrdersRepo = {
     })();
   },
 
-  retryReservations(id, user = {}) {
+  retryReservations(id, user = {}, options = {}) {
     const current = this.getById(id);
     if (!current || current.workflow_status !== 'esperando_pieza') throw new Error('La orden no está esperando piezas');
     return db.transaction(() => {
-      const result = this._reserveParts(current.id);
+      const result = this._reserveParts(current.id, options);
       if (!result.ok) throw new Error(`Aún falta inventario: ${result.shortages.join('; ')}`);
       this._setWorkflow(current.id, 'aprobado');
       this._event(current.id, 'inventario', 'Piezas reservadas', '', user, current.workflow_status, 'aprobado');
@@ -13012,7 +13022,7 @@ const serviceOrdersRepo = {
     return { identifier:value, unit:unit || null, services, sales, purchases, trade_ins:tradeIns };
   },
 
-  deliver(id, payment = {}, user = {}, session = null) {
+  deliver(id, payment = {}, user = {}, session = null, options = {}) {
     const order = this.getById(id);
     if (!order) throw new Error('Orden de servicio no encontrada');
     if (order.sale_id) return { order, saleResult: salesRepo.getConfirmationById(order.sale_id) };
@@ -13048,7 +13058,9 @@ const serviceOrdersRepo = {
       service_order_id: order.id,
     });
     const saleResult = salesRepo.create({
-      session,
+      // Sin caja abierta (p. ej. entrega a crédito) la terminal del servidor sigue
+      // identificando la sucursal de inventario; nunca viene del cliente.
+      session: session || (options.terminalId ? { id: null, terminal_id: options.terminalId } : null),
       customer: {
         id: Number(order.customer_id) || 1,
         name: order.customer_name || 'Consumidor Final',

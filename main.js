@@ -2335,7 +2335,7 @@ ipcMain.handle('serviceOrders:deliver', async (_, data = {}) => {
     if (reqUser.role === 'cajero' && method !== 'credito' && remainingToCollect > 0.005 && !session) {
       return { ok: false, error: 'Debes abrir la caja antes de entregar y cobrar' };
     }
-    const result = serviceOrdersRepo.deliver(data.id, data.payment || {}, reqUser, session);
+    const result = serviceOrdersRepo.deliver(data.id, data.payment || {}, reqUser, session, { terminalId:_reqTerminalId() });
     const saleId = result.saleResult?.saleId || result.order?.sale_id;
     if (saleId && !result.saleResult?.idempotent) {
       _acctHook(() => accountingRepo.generateSaleEntry({ saleId, userId: reqUser.id }));
@@ -2360,7 +2360,7 @@ ipcMain.handle('serviceOrders:cancel', async (_, data = {}) => {
 ipcMain.handle('serviceOrders:decideEstimate', async (_, data = {}) => {
   try {
     const reqUser = _serviceUser(data.requestUserId);
-    return { ok:true, data:serviceOrdersRepo.decideEstimate(data.id, data.decision || {}, reqUser) };
+    return { ok:true, data:serviceOrdersRepo.decideEstimate(data.id, data.decision || {}, reqUser, { terminalId:_reqTerminalId() }) };
   } catch (e) { return { ok:false, error:e.message }; }
 });
 ipcMain.handle('serviceOrders:reopenEstimate', async (_, data = {}) => {
@@ -2372,7 +2372,7 @@ ipcMain.handle('serviceOrders:reopenEstimate', async (_, data = {}) => {
 ipcMain.handle('serviceOrders:retryReservations', async (_, data = {}) => {
   try {
     const reqUser = _serviceUser(data.requestUserId);
-    return { ok:true, data:serviceOrdersRepo.retryReservations(data.id, reqUser) };
+    return { ok:true, data:serviceOrdersRepo.retryReservations(data.id, reqUser, { terminalId:_reqTerminalId() }) };
   } catch (e) { return { ok:false, error:e.message }; }
 });
 ipcMain.handle('serviceOrders:saveQuality', async (_, data = {}) => {
