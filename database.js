@@ -6698,8 +6698,18 @@ const salesRepo = {
             const warrantyDays = Math.max(0, Math.min(3650, Number.parseInt(payment.warrantyDays, 10) || 0));
             if (warrantyDays > 0) productUnitsRepo.applySaleWarranty(item.product_unit_id, warrantyDays);
           } else {
+            // Con inventario por sucursal, la ubicación sale de la terminal de la caja
+            // abierta; nunca de datos del cliente. La reserva de la orden de cobro se
+            // consume en la misma transacción antes de descontar.
+            const branchOpts = require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, session?.terminal_id);
+            if (branchOpts.branchId && payment.checkoutOrderId) {
+              require('./lib/inventory-branch-stock').consumeCheckoutReservation(db, {
+                orderId: Number(payment.checkoutOrderId), productId: Number(item.product_id),
+                branchId: branchOpts.branchId, quantity: Number(item.qty),
+              });
+            }
             productsRepo.adjustStock(item.product_id, -item.qty, 'salida',
-              `Venta #${saleId}`, saleId, user.id);
+              `Venta #${saleId}`, saleId, user.id, branchOpts);
           }
         }
       }
@@ -7767,7 +7777,7 @@ const salesRepo = {
           productsRepo.adjustStock(
             item.product_id, item.qty, 'devolucion',
             `Corrección al eliminar cotización ${sale.document_number_fmt || '#' + id}`,
-            id, userId
+            id, userId, inventoryBranchOptionsForSale(id, item.product_id)
           );
         }
       }
@@ -8860,7 +8870,7 @@ const purchasesRepo = {
     })();
   },
 
-  receive(id, { items, userId, userName = '', costs = {} }) {
+  receive(id, { items, userId, userName = '', costs = {}, terminalId = null }) {
     return db.transaction(() => {
       const po = db.prepare(`SELECT * FROM purchase_orders WHERE id=?`).get(id);
       if (!po) throw new Error('Orden no encontrada');
@@ -8997,7 +9007,8 @@ const purchasesRepo = {
             productsRepo.adjustStock(
               item.product_id, item.qty_received, 'entrada',
               reason,
-              null, userId
+              null, userId,
+              require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, terminalId)
             );
           }
 

@@ -1394,6 +1394,20 @@ function createSaleCorrectionsRepo({
           const afterQty = Number(newQty.get(productId) || 0);
           const stockDelta = beforeQty - afterQty;
           if (!stockDelta) continue;
+          if (require('../../lib/inventory-terminal-branch').branchModeActive(db())) {
+            // Inventario por sucursal: el ajuste va a la sucursal comprobada de la salida
+            // original; si no hay trazabilidad, toda la corrección se revierte.
+            const stockLib = require('../../lib/inventory-branch-stock');
+            const applied = stockLib.applyBranchStockDelta(db(), {
+              productId, branchId: stockLib.saleStockBranch(db(), Number(lockedRoot.id), productId),
+              delta: stockDelta, type: 'ajuste',
+              reason: `Corrección de factura ${lockedRoot.document_number_fmt || '#' + lockedRoot.id}: ${cleanReason}`,
+              saleId: lockedRoot.id, userId: requester.id,
+            });
+            db().prepare('UPDATE inventory_movements SET operational_sale_date=? WHERE id=?').run(lockedRoot.sale_date, applied.movementId);
+            movementIds.push(applied.movementId);
+            continue;
+          }
           const product = db().prepare('SELECT stock FROM products WHERE id=?').get(productId);
           const stockBefore = Number(product?.stock || 0);
           const stockAfter = stockBefore + stockDelta;

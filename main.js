@@ -6217,6 +6217,9 @@ ipcMain.handle('importar:importarCompra', async (_, {
 }) => {
   try {
     const db = require('./database').getDB();
+    if (!skipStock && require('./lib/inventory-terminal-branch').branchModeActive(db)) {
+      return { ok: false, error: 'La importación con existencias no está disponible con inventario por sucursal; usa recepción de compra' };
+    }
     const tx = db.transaction(() => {
       // Crear o encontrar proveedor
       let supplierId = null;
@@ -7227,7 +7230,7 @@ ipcMain.handle('purchases:create', async (_, data) => {
 ipcMain.handle('purchases:receive', async (_, { id, items, userId, costs }) => {
   try {
     const reqUser = _moduleAuthorizedUser(userId, 'compras');
-    const result = purchasesRepo.receive(id, { items, userId, userName: reqUser.name, costs });
+    const result = purchasesRepo.receive(id, { items, userId, userName: reqUser.name, costs, terminalId: _reqTerminalId() });
     // Contabilidad devengada: valor recibido en ESTA recepción → Déb Inventario
     // (+ITBIS Acreditable proporcional) · Créd Cuentas por Pagar.
     const deltaValue = result.receivedValue || (items || []).reduce((s, it) =>

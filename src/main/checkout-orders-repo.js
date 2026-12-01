@@ -179,6 +179,7 @@ function createCheckoutOrdersRepo({ getDb, salesRepo, audit }) {
       expireStale();
       const rawItems = Array.isArray(data.items) ? data.items : [];
       if (!rawItems.length) throw new Error('La orden debe tener al menos un producto');
+      const branchOpts = require('../../lib/inventory-terminal-branch').branchOptionsForTerminal(db(), data.terminalId);
 
       const items = rawItems.map(raw => {
         const productId = Number(raw.product_id);
@@ -198,7 +199,9 @@ function createCheckoutOrdersRepo({ getDb, salesRepo, audit }) {
           WHERE i.product_id=? AND o.status='pending'
             AND o.expires_at > datetime('now','localtime')
         `).get(productId).qty || 0;
-        const available = Number(product.stock) - Number(reserved);
+        const available = branchOpts.branchId
+          ? require('../../lib/inventory-branch-stock').branchAvailableQuantity(db(), { productId: product.id, branchId: branchOpts.branchId })
+          : Number(product.stock) - Number(reserved);
         if (available < qty) {
           throw new Error(`Disponible insuficiente para "${product.name}": ${available} libre(s)`);
         }
@@ -295,10 +298,15 @@ function createCheckoutOrdersRepo({ getDb, salesRepo, audit }) {
           qty,taxable,tax_pct,line_total
         ) VALUES(?,?,?,?,?,?,?,?,?,?)
       `);
-      items.forEach(item => insertItem.run(
-        id, item.product_id, item.product_code, item.product_name, item.unit_cost,
-        item.unit_price, item.qty, item.taxable, item.tax_pct, item.line_total
-      ));
+      items.forEach(item => {
+        const inserted = insertItem.run(
+          id, item.product_id, item.product_code, item.product_name, item.unit_cost,
+          item.unit_price, item.qty, item.taxable, item.tax_pct, item.line_total
+        );
+        if (branchOpts.branchId) {
+          require('../../lib/inventory-branch-stock').registerCheckoutReservation(db(), { itemId: Number(inserted.lastInsertRowid), branchId: branchOpts.branchId });
+        }
+      });
       audit(data.createdBy, data.createdByName, 'orden_cobro_creada', 'checkout_orders', id,
         `${number} | Total: ${totals.total} | Reserva: ${minutes} min | Items: ${items.length}`);
       return getById(id);
