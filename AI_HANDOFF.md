@@ -349,3 +349,7 @@ C2: Revisión: comentarios acompañan sus módulos e indentación consistente; l
   apertura. La suite de apertura/devolución y `test:financial` pasaron después
   de esa protección. No activar: hay escritores directos y serializados aún sin
   conexión y no existe un flujo de apertura para usuarios.
+- Preparado consumo transaccional de reserva de preventa con límite por línea,
+  sucursal y orden; rollback y doble consumo probados con SQLite temporal.
+  Aún no está conectado al cobro, no cubre reservas de taller y el esquema
+  experimental no tiene migración de actualización. No activar.

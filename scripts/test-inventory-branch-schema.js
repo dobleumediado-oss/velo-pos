@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('fs'), os=require('os'), path=require('path'), assert=require('assert/strict');
 const DB=require('../database'); const {openBranchStock}=require('../lib/inventory-branch-opening');
-const {applyBranchStockDelta,saleStockBranch}=require('../lib/inventory-branch-stock');
+const {applyBranchStockDelta,consumeCheckoutReservation,saleStockBranch}=require('../lib/inventory-branch-stock');
 const {assignTerminalBranch,resolveTerminalBranch}=require('../lib/inventory-terminal-branch');
 const directory=fs.mkdtempSync(path.join(os.tmpdir(),'velo-branch-schema-')); let db;
 try {
@@ -41,10 +41,18 @@ try {
  assert.equal(db.prepare('SELECT quantity FROM inventory_branch_opening WHERE product_id=? AND branch_id=?').get(product,branch).quantity,3);
  assert.throws(()=>DB.productsRepo.adjustStock(product,-3,'salida','Salida de ensayo',null,user,{branchId:branch}),/reservada/);
  assert.equal(db.prepare('SELECT stock FROM products WHERE id=?').get(product).stock,3);
+ assert.throws(()=>db.transaction(()=>{ consumeCheckoutReservation(db,{orderId:order,productId:product,branchId:branch,quantity:2}); })(),/mayor que la reserva/);
+ assert.throws(()=>db.transaction(()=>{ consumeCheckoutReservation(db,{orderId:order,productId:product,branchId:branch,quantity:1}); applyBranchStockDelta(db,{productId:product,branchId:branch,delta:-1,type:'salida',reason:'Cobro ficticio'}); throw new Error('Revertir ensayo'); })(),/Revertir ensayo/);
+ assert.equal(db.prepare("SELECT consumed_quantity FROM inventory_branch_reservation WHERE kind='checkout' AND source_id=?").get(item).consumed_quantity,0);
+ assert.equal(db.prepare('SELECT stock FROM products WHERE id=?').get(product).stock,3);
  const sale=Number(db.prepare('INSERT INTO sales(subtotal,total) VALUES(0,0)').run().lastInsertRowid);
  assert.throws(()=>saleStockBranch(db,sale,product),/no tiene sucursal/);
  DB.productsRepo.adjustStock(product,-1,'salida','Venta ficticia',sale,user,{branchId:branch});
  assert.equal(saleStockBranch(db,sale,product),branch);
+ assert.throws(()=>db.transaction(()=>consumeCheckoutReservation(db,{orderId:order,productId:product,branchId:branch+999,quantity:1}))(),/sucursal válida/);
+ db.transaction(()=>{ consumeCheckoutReservation(db,{orderId:order,productId:product,branchId:branch,quantity:1}); applyBranchStockDelta(db,{productId:product,branchId:branch,delta:-1,type:'salida',reason:'Cobro ficticio'}); })();
+ assert.equal(db.prepare("SELECT consumed_quantity FROM inventory_branch_reservation WHERE kind='checkout' AND source_id=?").get(item).consumed_quantity,1);
+ assert.throws(()=>db.transaction(()=>consumeCheckoutReservation(db,{orderId:order,productId:product,branchId:branch,quantity:1}))(),/mayor que la reserva/);
  db.prepare("INSERT INTO inventory_movements(product_id,type,qty,qty_before,qty_after,reason,sale_id) VALUES(?,'salida',-1,2,1,'Histórico ficticio',?)").run(product,sale);
  assert.throws(()=>saleStockBranch(db,sale,product),/no tiene sucursal/);
  assert.equal(db.pragma('integrity_check',{simple:true}),'ok'); console.log('Esquema temporal: apertura e integridad correctas');
