@@ -51,6 +51,75 @@ Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **
 | Tabla inteligente de catálogo | P | Selector de columnas (251b3d7). Faltan vistas guardadas, filtros, paginación del servidor y datos de inteligencia. |
 | Ficha de dispositivos, inteligencia, reposición | P/N | Sin auditar en detalle; no se tocó. |
 
+### Verificación contra el prompt «Inventory Intelligence & Experience System» (1 dic 2026)
+
+Estados: **F** existente y funcional · **M** existe, necesita mejoras · **P** parcial · **N** no implementado · **B** bloqueado. Evidencia = lo comprobado en el código; sin evidencia no se marca F.
+
+| § | Requisito | Estado | Evidencia / falta |
+| --- | --- | --- | --- |
+| 5–6 | Navegación por áreas (Resumen, Dispositivos, Accesorios, Servicios, Movimientos, Reposición, Auditoría, Inteligencia) y encabezado rediseñado | N | `src/js/inventario.js` (2871 líneas, supera el objetivo de 1000) es una sola pantalla; sin las ocho áreas. |
+| 6 | Estilo VELO Experience premium | N | Sin trabajo visual en inventario. |
+| 7 | Dashboard financiero (capital, valor, margen, inmovilizado) | N | `inventory-intelligence.js` solo cuenta referencias, unidades, agotados y stock bajo; sin costos ni márgenes. |
+| 7, 26 | Ocultar costos/márgenes por permiso | N | No se halló permiso de costos en Desktop (grep). Es requisito de seguridad previo a mostrar capital/margen. |
+| 8 | Modelo → variante → unidad | P | `product_units` tiene IMEI, serial, condición, grado, batería, color, capacidad, proveedor, compra, garantía. Faltan IMEI2 en unidades, SKU/ubicación/vitrina, SIM/eSIM, región, fotos, documentos, costos atribuibles y precios por unidad. `catalogo-dispositivos.md` cubre el catálogo de modelos. |
+| 9 | Ciclo de vida (13 estados) | P | Solo 5 estados (`en_stock, reservado, vendido, servicio, devuelto`) con CHECK en esquema; faltan 8 y la tabla de transiciones válidas. |
+| 10 | Ficha 360° | N | Sin ficha individual por dispositivo. |
+| 11–12 | Tabla inteligente, vistas guardadas, filtros, paginación servidor | P | Desktop: existe listado con filtros básicos; sin columnas configurables ni vistas guardadas. Cloud: selector de columnas con `localStorage` (no persiste en servidor). |
+| 13–14 | Motor financiero, antigüedad, rotación, ABC | N | No existe. |
+| 15 | Motor de recomendaciones con estado | P | Solo alertas de agotado/bajo (`8b0a03e`); sin severidad/estado/descartar. |
+| 16 | Reposición inteligente | N | `reposici` no aparece en la UI; sin velocidad de venta ni integración con compras. |
+| 17 | Trazabilidad por IMEI (línea de tiempo) | P | Hay `inventory_movements` y eventos de servicio, sin línea de tiempo unificada por unidad. |
+| 18 | Diagnóstico con checklist | P | Existe recepción/diagnóstico en taller (`service_orders`); no hay checklist ligado a la unidad de inventario. |
+| 19 | Accesorios y compatibilidad | P | `tech_product_compatibility` existe (catálogo); sin venta cruzada en POS. |
+| 20 | Garantías | M | Garantía de proveedor y de venta en unidades; sin reclamaciones ni exclusiones. |
+| 21 | Reservas de dispositivos | P | Estado `reservado` y reservas de preventa/taller (ahora por sucursal para fungibles); no reservas por cliente/vencimiento para equipos. |
+| 22 | Trade-in / consignación | P | Trade-in en ventas y `consignment-physical.js` existen; sin contrastar contra las reglas contables del prompt. |
+| 23 | Etiquetas / QR / código de barras | M | `barcode.js`, `zpl-labels.js`, `barcode-designer.js` existen. Falta QR interno autorizado y escaneo por cámara (no verificado). |
+| 24 | Importación / exportación | M | `importar.js` y `excel.js` existen; sin plantilla, previsualización por fila ni protección contra fórmulas (no verificado). |
+| 25 | Conteo físico | M | `inventory-count.js` (borrador, IMEI, concurrencia, contabilidad). Bloqueado en modo sucursal. |
+| 26 | Seguridad e idempotencia | P | Ventas/compras/reservas por sucursal con transacción y reversión probadas; faltan permisos por sucursal/almacén, costos y exportaciones. |
+| 27 | Migración segura | N | El modelo por sucursal **no tiene migración registrada** (solo `openBranchStock` manual). |
+| 28 | Rendimiento (paginación servidor, índices IMEI) | N | Sin medición ni paginación por servidor en Desktop. |
+| 34 | Publicación | B | Requiere Validación Windows, Sandbox VELO y tu autorización explícita. El prompt dice «push y publicar»; tus restricciones y `CLAUDE.md` lo prohíben sin aprobación específica, por eso no se hizo. |
+
+Orden recomendado (respeta dependencias, §30): 1) terminar fundamentos por sucursal (serializados, conteo por sucursal, traslados, migración y apertura) → 2) permisos de costos → 3) estados y transiciones de unidad + línea de tiempo → 4) motor financiero y antigüedad → 5) tabla/ficha/UI → 6) reposición y operaciones avanzadas.
+
+## Verificación
+
+`node scripts/test-inventory-intelligence.js` comprueba conteos, mínimos,
+existencia serializada efectiva y respuestas vacías.
+
+## Matriz de auditoría (1 dic 2026, con evidencia)
+
+Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **P** parcial · **N** no implementado · **B** bloqueado por dependencia real.
+
+### Desktop — inventario por sucursal (sin activar; no hay migración ni pantalla de apertura)
+
+| Escritor / flujo | Estado | Evidencia |
+| --- | --- | --- |
+| Apertura (`openBranchStock`) y reconciliación de reservas | P | `test:inventory-branch-opening`. Existe solo como librería; sin UI ni migración registrada. |
+| Ajuste manual | F (en modo sucursal) | `products:adjustStock` resuelve sucursal por terminal en el servidor. |
+| Venta fungible + cobro de orden de preventa | F (en modo sucursal) | `test-inventory-branch-sales.js`: baja saldo de la sucursal de la caja, consume reserva, revierte la venta si la terminal no tiene sucursal. |
+| Orden de cobro (reserva) | F (en modo sucursal) | Reserva registrada por sucursal; disponibilidad por sucursal; misma prueba. |
+| Compras (recepción fungible) | F (en modo sucursal) | Misma prueba. |
+| Devoluciones, anulación de devolución/venta, eliminar cotización | F (en modo sucursal) | `test-inventory-branch-returns.js` + conexión de cotización; las salidas históricas sin sucursal se rechazan, nunca se inventan. |
+| Correcciones de factura | P | Conectado a la sucursal de la salida original (`test:sale-corrections` 189 OK sin modo sucursal). **Sin prueba específica en modo sucursal.** |
+| Conteo físico | B | Bloqueado a propósito en modo sucursal (escribe stock global). Falta conteo por sucursal. |
+| Importación histórica con existencias | B | Bloqueada en modo sucursal; usar recepción de compra. |
+| Reservas de taller (nuevas) | N | Las reservas de servicio no registran sucursal al crearse; el modo sucursal bloquearía salidas de ese producto. Pendiente. |
+| Equipos serializados (venta, compra, devolución, traslado) | N | `applyBranchStockDelta` rechaza serializados; solo existe la apertura por unidad. |
+| Traslados entre sucursales en Desktop | N | Solo en Cloud. |
+| Pantalla/flujo de apertura y asignación terminal→sucursal | N | Existe la función, sin UI. |
+
+### Cloud (rama `codex/tech-inventory-intelligence-cloud`, commit 251b3d7)
+
+| Área | Estado | Evidencia |
+| --- | --- | --- |
+| Almacenes y niveles (`Warehouse`, `InventoryLevel`) | F | `schema.prisma`; reservas de preventa y taller se descuentan por almacén. |
+| Traslados fungibles y serializados | M | `POST /inventory/transfers` con bloqueo de filas, auditoría y permisos; **no probados en esta sesión** (el worktree no tiene dependencias ni Postgres). |
+| Tabla inteligente de catálogo | P | Selector de columnas (251b3d7). Faltan vistas guardadas, filtros, paginación del servidor y datos de inteligencia. |
+| Ficha de dispositivos, inteligencia, reposición | P/N | Sin auditar en detalle; no se tocó. |
+
 ### Resto de fases del prompt
 
 El texto completo del prompt de la iniciativa no estaba en el mensaje ni en el repositorio; solo se contó con la lista de requisitos del relevo. Experiencia de inventario, ficha de dispositivos, inteligencia financiera y reposición quedan **sin comenzar** hasta que el modelo por sucursal esté completo, como se acordó.

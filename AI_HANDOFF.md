@@ -361,4 +361,6 @@ C2: Revisión: comentarios acompañan sus módulos e indentación consistente; l
 - Pruebas PASS (bases temporales): `test:inventory-branch-opening` (incluye la prueba nueva de ventas), `test:inventory-count`, `test:financial` 223, `test:sale-cancellation-payments` 42, `test:checkout` 28, `test:sale-corrections` 189, `test:inventory-intelligence`. NO corridas: `test:tech-readiness`, Validación Windows, Sandbox VELO, pruebas de Cloud.
 - Sigue sin activarse: falta reservas de taller nuevas, serializados, conteo por sucursal, traslados en Desktop, UI/migración de apertura, prueba de correcciones en modo sucursal. Matriz en `docs/tech-inventory-intelligence.md`.
 - No push, tag ni despliegue.
+- Taller conectado (`ea97816`): aprobación de presupuesto registra reservas por sucursal; la entrega las consume antes de descontar. `test-inventory-branch-service.js` PASS y `test:service-orders` 46 OK.
+- Matriz contra el prompt completo (§5–§34) añadida a `docs/tech-inventory-intelligence.md`. El prompt fuente está en `/Users/mac/.codex/attachments/dcfcb81a-0106-4363-bf4b-4b6d90e22c8f/Texto pegado.txt`.
 
