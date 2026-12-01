@@ -320,3 +320,9 @@ C2: Revisión: comentarios acompañan sus módulos e indentación consistente; l
 - Pruebas de apertura, concurrencia y esquema completo temporal PASS. Falta
   conectar los escritores de forma transaccional.
 - No push, tag ni despliegue autorizados en esta fase.
+- Preparación adicional: `lib/inventory-branch-stock.js` actualiza saldo de
+  sucursal, stock global y movimiento dentro de una transacción existente;
+  rechaza descuadres, faltantes y reservas sin asignar. Pruebas del esquema
+  temporal PASS. Todavía no está invocado por las operaciones existentes ni
+  hay migración activa: conectar ventas, compras, reservas, devoluciones,
+  correcciones y conteos antes de habilitarlo.
