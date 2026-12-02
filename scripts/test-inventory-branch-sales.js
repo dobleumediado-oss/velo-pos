@@ -51,8 +51,8 @@ try {
  DB.purchasesRepo.receive(poId,{items:[{id:poItem.id,qty_received:4,unit_cost:5}],userId:user.id,userName:user.name,costs:{},terminalId:TERM});
  assert.equal(stock(),5); assert.equal(qty(),5);
  // Eliminar cotización con salida previa regresa a la sucursal de la salida.
- // El conteo físico global queda bloqueado mientras el modelo por sucursal esté activo.
- assert.throws(()=>require('../lib/inventory-count').applyCount(db,{countId:1,reason:'Ensayo',userId:user.id,userName:user.name}),/conteo físico por sucursal/);
+ // Un conteo sin sucursal no puede aplicarse con el modelo por sucursal activo.
+ assert.throws(()=>require('../lib/inventory-count').applyCount(db,{countId:1,reason:'Ensayo',userId:user.id,userName:user.name}),/sucursal de inventario asignada/);
  assert.equal(stock(),5);
  assert.equal(db.pragma('integrity_check',{simple:true}),'ok');
  console.log('Ventas, órdenes de cobro y compras por sucursal correctas');

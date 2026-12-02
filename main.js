@@ -2127,14 +2127,14 @@ ipcMain.handle('inventoryBranch:transfer', async (_, data = {}) => {
 ipcMain.handle('inventoryCount:getDraft', async (_, { requestUserId } = {}) => {
   try {
     _inventoryAuthorizedUser(requestUserId);
-    return { ok: true, data: inventoryCount.getDraft(db) };
+    return { ok: true, data: inventoryCount.getDraft(db, require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, _reqTerminalId())) };
   } catch (e) { return { ok: false, error: e.message }; }
 });
 
 ipcMain.handle('inventoryCount:start', async (_, { requestUserId } = {}) => {
   try {
     _inventoryAuthorizedUser(requestUserId);
-    return { ok: true, data: inventoryCount.startCount(db, requestUserId) };
+    return { ok: true, data: inventoryCount.startCount(db, requestUserId, require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, _reqTerminalId())) };
   } catch (e) { return { ok: false, error: e.message }; }
 });
 
@@ -2148,7 +2148,7 @@ ipcMain.handle('inventoryCount:confirmLine', async (_, data = {}) => {
 ipcMain.handle('inventoryCount:refresh', async (_, { countId, requestUserId } = {}) => {
   try {
     _inventoryAuthorizedUser(requestUserId);
-    return { ok: true, data: inventoryCount.refreshCount(db, countId) };
+    return { ok: true, data: inventoryCount.refreshCount(db, countId, require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, _reqTerminalId())) };
   } catch (e) { return { ok: false, error: e.message }; }
 });
 
@@ -2169,6 +2169,7 @@ ipcMain.handle('inventoryCount:apply', async (_, { countId, reason, requestUserI
     const reqUser = _inventoryAuthorizedUser(requestUserId);
     return { ok: true, data: inventoryCount.applyCount(db, {
       countId, reason, userId: requestUserId, userName: reqUser.name, audit, accountingRepo,
+      ...require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, _reqTerminalId()),
     }) };
   } catch (e) { return { ok: false, error: e.message }; }
 });

@@ -35,7 +35,7 @@ Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **
 | Compras (recepción fungible) | F (en modo sucursal) | Misma prueba. |
 | Devoluciones, anulación de devolución/venta, eliminar cotización | F (en modo sucursal) | `test-inventory-branch-returns.js` + conexión de cotización; las salidas históricas sin sucursal se rechazan, nunca se inventan. |
 | Correcciones de factura | P | Conectado a la sucursal de la salida original (`test:sale-corrections` 189 OK sin modo sucursal). **Sin prueba específica en modo sucursal.** |
-| Conteo físico | B | Bloqueado a propósito en modo sucursal (escribe stock global). Falta conteo por sucursal. |
+| Conteo físico | P (en modo sucursal) | Cada conteo pertenece a una sucursal (`inventory_counts.branch_id`, columna aditiva): compara el saldo y los equipos de esa sucursal, aplica con movimiento por sucursal y rechaza aplicar desde otra sucursal o un borrador anterior a la activación. `test-inventory-branch-count.js`. **Falta:** pantalla para elegir sucursal (usa la de la terminal), conteo ciego/aprobación en dos pasos. |
 | Importación histórica con existencias | B | Bloqueada en modo sucursal; usar recepción de compra. |
 | Reservas de taller | F (en modo sucursal) | `test-inventory-branch-service.js`: reserva por sucursal al aprobar y consumo en la entrega. |
 | Equipos serializados | P (en modo sucursal) | `test-inventory-branch-units.js`: cada unidad tiene sucursal (apertura o ingreso por terminal); venta solo desde su sucursal; alta sin sucursal, lote con duplicado y anulación de equipo sin sucursal verificable se rechazan. Ingresos cubiertos: alta manual, producto con primer equipo, recepción de compra, compra a particular, trade-in. **Falta:** traslado entre sucursales, conteo de equipos por sucursal, reserva de equipo por cliente. |
@@ -76,7 +76,7 @@ Estados: **F** existente y funcional · **M** existe, necesita mejoras · **P** 
 | 22 | Trade-in / consignación | P | Trade-in en ventas y `consignment-physical.js` existen; sin contrastar contra las reglas contables del prompt. |
 | 23 | Etiquetas / QR / código de barras | M | `barcode.js`, `zpl-labels.js`, `barcode-designer.js` existen. Falta QR interno autorizado y escaneo por cámara (no verificado). |
 | 24 | Importación / exportación | M | `importar.js` y `excel.js` existen; sin plantilla, previsualización por fila ni protección contra fórmulas (no verificado). |
-| 25 | Conteo físico | M | `inventory-count.js` (borrador, IMEI, concurrencia, contabilidad). Bloqueado en modo sucursal. |
+| 25 | Conteo físico | M | `inventory-count.js` (borrador, IMEI, concurrencia, contabilidad); ya cuenta por sucursal en modo sucursal. |
 | 26 | Seguridad e idempotencia | P | Ventas/compras/reservas por sucursal con transacción y reversión probadas; faltan permisos por sucursal/almacén, costos y exportaciones. |
 | 27 | Migración segura | N | El modelo por sucursal **no tiene migración registrada** (solo `openBranchStock` manual). |
 | 28 | Rendimiento (paginación servidor, índices IMEI) | N | Sin medición ni paginación por servidor en Desktop. |
@@ -104,7 +104,7 @@ Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **
 | Compras (recepción fungible) | F (en modo sucursal) | Misma prueba. |
 | Devoluciones, anulación de devolución/venta, eliminar cotización | F (en modo sucursal) | `test-inventory-branch-returns.js` + conexión de cotización; las salidas históricas sin sucursal se rechazan, nunca se inventan. |
 | Correcciones de factura | P | Conectado a la sucursal de la salida original (`test:sale-corrections` 189 OK sin modo sucursal). **Sin prueba específica en modo sucursal.** |
-| Conteo físico | B | Bloqueado a propósito en modo sucursal (escribe stock global). Falta conteo por sucursal. |
+| Conteo físico | P (en modo sucursal) | Cada conteo pertenece a una sucursal (`inventory_counts.branch_id`, columna aditiva): compara el saldo y los equipos de esa sucursal, aplica con movimiento por sucursal y rechaza aplicar desde otra sucursal o un borrador anterior a la activación. `test-inventory-branch-count.js`. **Falta:** pantalla para elegir sucursal (usa la de la terminal), conteo ciego/aprobación en dos pasos. |
 | Importación histórica con existencias | B | Bloqueada en modo sucursal; usar recepción de compra. |
 | Reservas de taller | F (en modo sucursal) | `test-inventory-branch-service.js`: reserva por sucursal al aprobar y consumo en la entrega. |
 | Equipos serializados | P (en modo sucursal) | `test-inventory-branch-units.js`: cada unidad tiene sucursal (apertura o ingreso por terminal); venta solo desde su sucursal; alta sin sucursal, lote con duplicado y anulación de equipo sin sucursal verificable se rechazan. Ingresos cubiertos: alta manual, producto con primer equipo, recepción de compra, compra a particular, trade-in. **Falta:** traslado entre sucursales, conteo de equipos por sucursal, reserva de equipo por cliente. |
