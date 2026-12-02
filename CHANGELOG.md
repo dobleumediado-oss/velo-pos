@@ -1,5 +1,30 @@
 # Historial de versiones
 
+## 1.68.0
+
+- Inventario TECH ordenado en 8 áreas: Resumen, Dispositivos, Accesorios e insumos,
+  Servicios, Movimientos, Reposición, Auditoría e Inteligencia. VELO POS no cambia.
+- Inventario por sucursal: apertura guiada con respaldo previo y confirmación escrita
+  (ACTIVAR). Ventas, taller, compras, correcciones, conteos y traslados descuentan de
+  la sucursal de la terminal; una terminal sin sucursal no vende hasta que se asigne.
+- Ficha completa de cada equipo con IMEI: historial, ciclo de vida (13 estados) y
+  cambios manuales con motivo. El estado de venta de siempre sigue mandando.
+- Nuevo permiso «Ver costos»: sin él, costos, márgenes y beneficios aparecen ocultos
+  en pantalla, exportaciones y movimientos. El administrador siempre los ve.
+- Inteligencia de inventario: capital invertido, valor comercial, beneficio potencial,
+  antigüedad, rotación, cobertura y ventas bajo costo. Los cálculos usan datos reales
+  y no cambian precios ni existencias por sí solos.
+- Recomendaciones y reposición: alertas con prioridad que se pueden resolver, posponer
+  o descartar; la reposición solo sugiere lo que tuvo ventas y crea la orden de compra
+  por el flujo de Compras de siempre.
+- Tabla de equipos con búsqueda sin acentos (incluye IMEI), filtros, orden, vistas
+  guardadas por usuario, cambio de estado en lote y exportación a Excel.
+- Reservas de equipos por cliente con vencimiento: solo se venden a quien los reservó.
+- Etiquetas con código QR interno por equipo, e importación de equipos desde Excel o
+  CSV con vista previa; si una fila falla, no se guarda nada.
+- Registro avanzado: segundo IMEI y atributos opcionales, sin duplicados entre IMEI,
+  serial y segundo IMEI.
+
 ## 1.66.6
 
 - Licencias: Desktop verifica con una llave de licencias nueva. Las licencias que ya
