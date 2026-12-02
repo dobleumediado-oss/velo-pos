@@ -8169,8 +8169,9 @@ const salesRepo = {
                 && !require('./lib/inventory-branch-units').unitBranch(db, Number(item.product_unit_id))) {
               throw new Error('El equipo vendido no tiene sucursal de inventario verificable; no se puede reponer');
             }
-            db.prepare(`UPDATE product_units SET status='en_stock',sale_id=NULL,sold_at=NULL,warranty_until=NULL WHERE id=? AND sale_id=?`)
-              .run(item.product_unit_id, id);
+            const restored = db.prepare(`UPDATE product_units SET status='en_stock'${db.prepare("SELECT 1 FROM pragma_table_info('product_units') WHERE name='lifecycle_state'").get() ? ',lifecycle_state=NULL' : ''},sale_id=NULL,sold_at=NULL,warranty_until=NULL WHERE id=? AND sale_id=?`)
+              .run(item.product_unit_id, id).changes;
+            if (restored) require('./lib/unit-lifecycle').recordEvent(db, { unitId: Number(item.product_unit_id), from: 'vendido', to: 'disponible', reason: `Anulación de venta #${id}`, saleId: id, userId });
           } else if (item.product_id) {
             productsRepo.adjustStock(item.product_id, item.qty, 'devolucion',
               `Anulación venta #${id}`, id, userId, inventoryBranchOptionsForSale(id,item.product_id));
@@ -12102,6 +12103,15 @@ const productUnitsRepo = {
       notes:          u.notes || '',
     });
     if (branchMode) require('./lib/inventory-branch-units').assignUnitBranch(db, Number(info.lastInsertRowid), options.branchId);
+    const lifecycle = require('./lib/unit-lifecycle');
+    const newId = Number(info.lastInsertRowid);
+    // Registro rápido = disponible. El avanzado puede exigir inspección antes de vender.
+    const initial = ['recibido', 'pendiente_inspeccion'].includes(u.initial_state) ? u.initial_state : null;
+    if (initial) {
+      if (!db.prepare("SELECT 1 FROM pragma_table_info('product_units') WHERE name='lifecycle_state'").get()) throw new Error('El ciclo de vida de equipos no está disponible todavía');
+      db.prepare("UPDATE product_units SET status='servicio',lifecycle_state=? WHERE id=?").run(initial, newId);
+    }
+    lifecycle.recordEvent(db, { unitId: newId, from: null, to: initial || lifecycle.effectiveState({ status: u.status || 'en_stock' }), reason: 'Ingreso del equipo', userId: Number(u.created_by) || null });
     return info.lastInsertRowid;
   },
   // Recepción masiva atómica: o entra el lote completo o no entra ninguna
@@ -12179,9 +12189,15 @@ const productUnitsRepo = {
     const missing = tableExists('inventory_unit_missing')
       ? ' AND NOT EXISTS (SELECT 1 FROM inventory_unit_missing m WHERE m.unit_id=product_units.id AND m.active=1)'
       : '';
-    return db.prepare(
+    const before = db.prepare('SELECT status FROM product_units WHERE id=?').get(unitId);
+    const changes = db.prepare(
       `UPDATE product_units SET status='vendido', sale_id=?, sold_at=datetime('now','localtime') WHERE id=? AND status IN ('en_stock','reservado')${missing}`
     ).run(saleId, unitId).changes;
+    if (changes) {
+      const lifecycle = require('./lib/unit-lifecycle');
+      lifecycle.recordEvent(db, { unitId, from: lifecycle.effectiveState(before), to: 'vendido', reason: `Venta #${saleId}`, saleId });
+    }
+    return changes;
   },
   applySaleWarranty(unitId, days) {
     const safeDays = Math.max(0, Math.min(3650, Number.parseInt(days, 10) || 0));
@@ -12297,7 +12313,7 @@ const serviceOrdersRepo = {
 
   _restoreUnitStatus(order) {
     if (!order?.product_unit_id) return;
-    const allowed = new Set(['en_stock', 'reservado', 'vendido', 'devuelto']);
+    const allowed = new Set(['en_stock', 'reservado', 'vendido', 'devuelto', 'servicio']);
     const status = allowed.has(order.unit_previous_status) ? order.unit_previous_status : 'vendido';
     db.prepare('UPDATE product_units SET status=? WHERE id=?').run(status, order.product_unit_id);
   },

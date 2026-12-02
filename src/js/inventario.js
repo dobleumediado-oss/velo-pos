@@ -1055,11 +1055,11 @@ window.abrirRegistroEquipos = async function (p) {
     try { const r = await window.api.productUnits.listForProduct({ productId: p.id, requestUserId: (window._currentUser || JSON.parse(sessionStorage.getItem('vp_user') || 'null'))?.id }); return (r && r.ok && Array.isArray(r.data)) ? r.data : []; }
     catch { return []; }
   };
-  const badge = (st, missing) => {
+  const badge = (st, missing, label) => {
     if (missing) return '<span style="font-size:10.5px;background:#FCEBEB;color:#A32D2D;padding:2px 8px;border-radius:100px">Faltante</span>';
     const m = { en_stock: ['#E7F3EA', '#2F7D43', 'En stock'], vendido: ['#EDEBE6', '#6A6A64', 'Vendido'], servicio: ['#FBEFD9', '#9A6410', 'En servicio'], reservado: ['#E6EEFC', '#1D4ED8', 'Reservado'], devuelto: ['#FCEBEB', '#A32D2D', 'Devuelto'] };
     const [bg, fg, txt] = m[st] || m.en_stock;
-    return `<span style="font-size:10.5px;background:${bg};color:${fg};padding:2px 8px;border-radius:100px">${txt}</span>`;
+    return `<span style="font-size:10.5px;background:${bg};color:${fg};padding:2px 8px;border-radius:100px">${esc(label || txt)}</span>`;
   };
   const render = (units) => {
     const inStock = units.filter(u => u.status === 'en_stock' && !u.inventory_missing).length;
@@ -1068,7 +1068,7 @@ window.abrirRegistroEquipos = async function (p) {
         <td style="padding:6px">${esc(u.condition || '')}${u.color ? (' · ' + esc(u.color)) : ''}${u.capacity ? (' · ' + esc(u.capacity)) : ''}${u.battery_health!=null?` · Batería ${Number(u.battery_health)}%`:''}${u.battery_capacity_mah?` · ${Number(u.battery_capacity_mah)} mAh`:''}<div class="ts">${esc(u.sale_description||'')}</div></td>
         <td style="padding:6px;text-align:right;font-family:var(--mono)">${u.unit_cost == null ? INV_LOCKED : money(u.unit_cost)}</td>
         <td style="padding:6px">${u.warranty_until ? esc(u.warranty_until) : '—'} <button class="btn btn-ghost btn-sm" data-warranty-unit="${u.id}" data-warranty-date="${esc(u.warranty_until||'')}" title="Editar garantía">${svg('edit')}</button> <button class="btn btn-ghost btn-sm" data-detail-unit="${u.id}" title="Editar datos del equipo">Detalles</button></td>
-        <td style="padding:6px">${badge(u.status, u.inventory_missing)}</td></tr>`).join('')
+        <td style="padding:6px">${badge(u.status, u.inventory_missing, u.lifecycle_label)}${typeof window.openUnitLifecycle === 'function' ? ` <button class="btn btn-ghost btn-sm" data-lifecycle-unit="${u.id}" title="Estado y línea de tiempo">Estado</button>` : ''}</td></tr>`).join('')
       : `<tr><td colspan="5" style="padding:10px;color:var(--muted2);text-align:center">Sin equipos registrados</td></tr>`;
     return `
       <div class="modal-title">Equipos — ${esc(p.name)}</div>
@@ -1159,6 +1159,12 @@ window.abrirRegistroEquipos = async function (p) {
       const list=document.getElementById('eq-description-list');
       if(list&&res?.ok)list.innerHTML=(res.data||[]).map(row=>`<option value="${esc(row.description)}">${esc(row.name)}</option>`).join('');
     }).catch(()=>{});
+    document.querySelectorAll('[data-lifecycle-unit]').forEach(btn => {
+      btn.onclick = () => {
+        const unit = units.find(row => Number(row.id) === Number(btn.dataset.lifecycleUnit));
+        if (unit) window.openUnitLifecycle({ unitId: unit.id, title: unit.imei || unit.serial || ('#' + unit.id), onClose: () => window.abrirRegistroEquipos(p) });
+      };
+    });
     document.querySelectorAll('[data-detail-unit]').forEach(btn=>{
       btn.onclick=()=>{
         const unit=units.find(row=>Number(row.id)===Number(btn.dataset.detailUnit));

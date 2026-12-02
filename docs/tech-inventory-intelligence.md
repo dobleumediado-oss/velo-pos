@@ -32,6 +32,17 @@ esta rama v1.67.0.
 4. Facturas y movimientos anteriores **no** se asignan a ninguna sucursal; devolver o anular un equipo vendido antes de activar se rechaza (no hay ubicación verificable).
 5. **Reversa:** cerrar la app en todas las terminales y restaurar el respaldo `velo_pre_sucursales_*.db` (pierde lo operado desde la activación).
 
+## Ciclo de vida de equipos (13 estados)
+
+- **Diseño:** `product_units.status` (5 valores, con CHECK) sigue mandando sobre la disponibilidad comercial —venta, conteo y POS—, porque reescribir esa tabla va contra las reglas del proyecto. La migración `1.67.2-unit-lifecycle` solo añade `lifecycle_state` (opcional, sin rellenar en equipos existentes) y la tabla `product_unit_events`. El estado efectivo (`lib/unit-lifecycle.js`) sale de ambos; si discrepan, manda el estado antiguo.
+- **Estados internos** (recibido, pendiente de inspección, en diagnóstico, en acondicionamiento, en reparación, en transferencia, no comercializable, dado de baja) se proyectan como `servicio` en el estado antiguo: **no se pueden vender** ni cuentan como existencias. «En garantía» mantiene `vendido`.
+- **Transiciones manuales** (tabla `TRANSITIONS`): `vendido`, `reservado`, `devuelto` y `en_transferencia` los producen la venta, la preventa, la devolución y el traslado; nunca se eligen a mano. Dar de baja exige administrador y es definitivo. Volver a «disponible» un equipo que ya salió en una factura exige administrador y un motivo de 10+ letras, y limpia el vínculo con esa venta (queda en el historial).
+- **Seguridad de concurrencia:** el cambio es una sola actualización con comparación del estado leído; si el equipo cambió, se rechaza. Un equipo con orden de servicio abierta o marcado faltante en un conteo no se puede cambiar a mano.
+- **Ingreso avanzado:** `productUnitsRepo.create({ initial_state: 'recibido' | 'pendiente_inspeccion' })` deja el equipo no vendible hasta inspeccionarlo; el registro rápido sigue siendo «disponible». Aún sin casilla en el asistente de ingreso.
+- **Anular una venta** devuelve el equipo a «disponible» y lo registra; no crea unidades duplicadas.
+- **Servicio técnico:** al cerrar una orden de un equipo que estaba en un estado interno, ese estado se conserva (antes caía en «vendido»).
+- **IPC y pantalla:** `productUnits:lifecycle` y `productUnits:transition` (solo VELO TECH POS, administradores de inventario); botón «Estado» en la lista de equipos (`src/js/inventario-ciclo.js`). Pruebas: `npm run test:unit-lifecycle`, `npm run test:unit-lifecycle-ui`.
+
 ## Verificación
 
 `node scripts/test-inventory-intelligence.js` comprueba conteos, mínimos,
@@ -79,13 +90,13 @@ Estados: **F** existente y funcional · **M** existe, necesita mejoras · **P** 
 | 7 | Dashboard financiero (capital, valor, margen, inmovilizado) | N | `inventory-intelligence.js` solo cuenta referencias, unidades, agotados y stock bajo; sin costos ni márgenes. |
 | 7, 26 | Ocultar costos/márgenes por permiso | P | Permiso `ver_costos` (ver sección siguiente). Cubre el catálogo de inventario; **no** cubre todavía reportes, compras, ventas ni contabilidad. |
 | 8 | Modelo → variante → unidad | P | `product_units` tiene IMEI, serial, condición, grado, batería, color, capacidad, proveedor, compra, garantía. Faltan IMEI2 en unidades, SKU/ubicación/vitrina, SIM/eSIM, región, fotos, documentos, costos atribuibles y precios por unidad. `catalogo-dispositivos.md` cubre el catálogo de modelos. |
-| 9 | Ciclo de vida (13 estados) | P | Solo 5 estados (`en_stock, reservado, vendido, servicio, devuelto`) con CHECK en esquema; faltan 8 y la tabla de transiciones válidas. |
+| 9 | Ciclo de vida (13 estados) | P | Implementado de forma aditiva (ver sección «Ciclo de vida de equipos»): 13 estados, transiciones manuales validadas, historial inmutable y pantalla de estado. Falta: reserva de equipos por cliente (`reservado`) y traslado «en transferencia» (hoy el traslado es inmediato), y el campo de registro avanzado en el asistente de ingreso. |
 | 10 | Ficha 360° | N | Sin ficha individual por dispositivo. |
 | 11–12 | Tabla inteligente, vistas guardadas, filtros, paginación servidor | P | Desktop: existe listado con filtros básicos; sin columnas configurables ni vistas guardadas. Cloud: selector de columnas con `localStorage` (no persiste en servidor). |
 | 13–14 | Motor financiero, antigüedad, rotación, ABC | N | No existe. |
 | 15 | Motor de recomendaciones con estado | P | Solo alertas de agotado/bajo (`8b0a03e`); sin severidad/estado/descartar. |
 | 16 | Reposición inteligente | N | `reposici` no aparece en la UI; sin velocidad de venta ni integración con compras. |
-| 17 | Trazabilidad por IMEI (línea de tiempo) | P | Hay `inventory_movements` y eventos de servicio, sin línea de tiempo unificada por unidad. |
+| 17 | Trazabilidad por IMEI (línea de tiempo) | P | `product_unit_events` registra ingreso, venta, anulación y cambios de estado con usuario y motivo; se ve en la pantalla de estado. Faltan cambios de precio/costo, traslados, diagnósticos y reservas dentro de la misma línea. |
 | 18 | Diagnóstico con checklist | P | Existe recepción/diagnóstico en taller (`service_orders`); no hay checklist ligado a la unidad de inventario. |
 | 19 | Accesorios y compatibilidad | P | `tech_product_compatibility` existe (catálogo); sin venta cruzada en POS. |
 | 20 | Garantías | M | Garantía de proveedor y de venta en unidades; sin reclamaciones ni exclusiones. |

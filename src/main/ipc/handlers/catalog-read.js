@@ -25,7 +25,9 @@ function registerCatalogReadHandlers({ ipcMain, productsRepo, productUnitsRepo, 
 
   ipcMain.handle('productUnits:listForProduct', async (_, { productId, status, requestUserId } = {}) => {
     try {
-      const rows = productUnitsRepo.listForProduct(productId, status || null);
+      const lifecycle = require('../../../../lib/unit-lifecycle');
+      const rows = productUnitsRepo.listForProduct(productId, status || null)
+        .map(row => { const state = lifecycle.effectiveState(row); return { ...row, lifecycle: state, lifecycle_label: lifecycle.STATES[state] }; });
       return { ok: true, data: allowed({ requestUserId }) ? rows : redaction.redactUnits(rows) };
     }
     catch (e) { return { ok: false, error: e.message }; }

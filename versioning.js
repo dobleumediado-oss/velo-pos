@@ -2596,6 +2596,11 @@ const MIGRATIONS = [
     },
   },
   {
+    version: '1.67.2-unit-lifecycle',
+    description: 'Ciclo de vida de equipos: estado interno opcional e historial de eventos. Aditiva; no reclasifica equipos existentes.',
+    run(db) { require('./lib/unit-lifecycle').ensureSchema(db); },
+  },
+  {
     version: '1.67.1-inventory-branch-schema',
     description: 'Tablas del inventario por sucursal. Aditiva: no activa el modelo ni cambia existencias.',
     run(db) { require('./lib/inventory-branch-opening').ensureBranchSchema(db); },

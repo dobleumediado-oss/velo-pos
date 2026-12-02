@@ -2152,6 +2152,26 @@ ipcMain.handle('inventoryBranch:assignTerminal', async (_, { requestUserId, term
   } catch (e) { return { ok: false, error: e.message }; }
 });
 
+function _unitLifecycleUser(requestUserId) {
+  if (require('./src/verticals').activeVerticalId() !== 'tech') throw new Error('El ciclo de vida de equipos solo está disponible en VELO TECH POS');
+  return _inventoryAuthorizedUser(requestUserId);
+}
+ipcMain.handle('productUnits:lifecycle', async (_, { requestUserId, unitId } = {}) => {
+  try {
+    _unitLifecycleUser(requestUserId);
+    const lifecycle = require('./lib/unit-lifecycle');
+    return { ok: true, data: { ...lifecycle.describe(db, unitId), timeline: lifecycle.getTimeline(db, unitId) } };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('productUnits:transition', async (_, { requestUserId, unitId, toState, reason } = {}) => {
+  try {
+    const reqUser = _unitLifecycleUser(requestUserId);
+    const lifecycle = require('./lib/unit-lifecycle');
+    const result = lifecycle.transition(db, { unitId: Number(unitId), toState, reason, userId: Number(reqUser.id) });
+    audit(reqUser.id, reqUser.name, 'equipo_cambio_estado', 'product_units', Number(unitId), `${toState} | ${reason}`);
+    return { ok: true, data: { ...result, timeline: lifecycle.getTimeline(db, unitId) } };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('inventoryBranch:productStock', async (_, { requestUserId, productId } = {}) => {
   try {
     _branchAdminUser(requestUserId);
