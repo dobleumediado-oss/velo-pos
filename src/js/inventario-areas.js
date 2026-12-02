@@ -60,7 +60,7 @@
     const isAdmin = ['admin', 'superadmin'].includes(window._currentUser?.role);
     const menuItem = (label, fn) => h('button', { type: 'button', class: 'btn btn-ghost btn-sm', style: { justifyContent: 'flex-start', width: '100%', textAlign: 'left' }, onclick: e => { e.currentTarget.closest('details')?.removeAttribute('open'); fn(); } }, label);
     const search = h('input', { class: 'inp', type: 'search', id: 'inv-quick-search', 'aria-label': 'Búsqueda rápida', placeholder: 'Buscar IMEI, serial o producto…', style: { width: '220px' },
-      onkeydown: e => { if (e.key !== 'Enter') return; const q = e.target.value.trim(); if (!q) return; window.openSmartInventory({ view: /^\d{8,}$/.test(q.replace(/\s/g, '')) ? 'equipos' : 'productos', search: q }); } });
+      onkeydown: e => { if (e.key !== 'Enter') return; const q = e.target.value.trim(); if (!q) return; if (typeof window.isUnitQr === 'function' && window.isUnitQr(q)) { window.openUnitFromQr(q); return; } window.openSmartInventory({ view: /^\d{8,}$/.test(q.replace(/\s/g, '')) ? 'equipos' : 'productos', search: q }); } });
     const branchBadge = h('span', { class: 'badge n', id: 'inv-branch-badge', style: { display: 'none' } });
     const alerts = h('button', { type: 'button', class: 'btn btn-out btn-sm', id: 'inv-alerts-btn', onclick: () => window.openInventoryRecommendations?.() }, 'Alertas');
     const items = [

@@ -1242,6 +1242,8 @@ window.openBuscarImeiModal = function () {
     const key = document.getElementById('imei-search-value')?.value?.trim();
     const out = document.getElementById('imei-search-result');
     if (!key) { toast('Ingresa el IMEI o serial', 'w'); return; }
+    // Un QR interno escaneado (o pegado) abre la ficha del equipo.
+    if (typeof window.isUnitQr === 'function' && window.isUnitQr(key)) { await window.openUnitFromQr(key, { onClose: () => window.openBuscarImeiModal() }); return; }
     if (out) out.innerHTML = '<div style="color:var(--muted2);font-size:12px">Buscando…</div>';
     try {
       const res = await window.api.productUnits.findByImei({ imei: key, requestUserId: (window._currentUser || JSON.parse(sessionStorage.getItem('vp_user') || 'null'))?.id });

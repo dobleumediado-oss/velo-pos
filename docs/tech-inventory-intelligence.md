@@ -104,6 +104,14 @@ esta rama v1.67.0.
 - **Recomendación:** «Reserva por vencer» (24 h; alta si faltan 6 h o menos).
 - **Lo que NO hace:** no registra depósitos ni movimientos de caja, y no reserva desde preventa/despacho de equipos.
 
+## Etiquetas y QR internos
+
+- **Dónde:** ficha del equipo → «Imprimir etiqueta»; Vista avanzada (Equipos) → seleccionar equipos → «Imprimir etiquetas» (hasta 200). `lib/unit-qr.js`, IPC `unitQr:labelData|resolve`, pantalla `src/js/inventario-etiquetas.js`. Pruebas: `npm run test:unit-qr`, `npm run test:unit-labels-ui`.
+- **El QR:** `VELO-U1-<id>-<firma>`. Contiene solo el identificador del equipo y una firma de 8 caracteres calculada con un secreto propio de cada instalación (tabla `inventory_qr_secret`, que no sale al renderer). **No** incluye IMEI, costos, clientes ni datos del negocio. Un código alterado, de otro negocio o inventado se rechaza con el mismo mensaje «Código no reconocido».
+- **Etiqueta:** QR vectorial, marca y modelo, variante, condición, batería, IMEI/serial, SKU y precio de venta (opcional). Los costos nunca se incluyen. Reutiliza el diseño, el perfil, la calibración y `printLabelBatch` del módulo de etiquetas; exige el mismo acceso que ese módulo (administradores, o cajeros habilitados) y la impresora de etiquetas elegida en el Centro de impresión (no usa la de facturas). Si la etiqueta no cabe en el medio, no imprime. Cada impresión se audita.
+- **Lectura:** un lector físico escribe el código; se puede pegar o teclear en «Buscar IMEI» y en la búsqueda rápida del encabezado, y abre la ficha (requiere sesión y permiso de inventario).
+- **Límites reales:** no verifiqué la impresión en una impresora real ni la lectura con un lector o cámara; no hay escaneo con cámara; el POS no reconoce el QR; y las etiquetas de productos por cantidad siguen sin QR.
+
 ## Verificación
 
 `node scripts/test-inventory-intelligence.js` comprueba conteos, mínimos,
@@ -163,7 +171,7 @@ Estados: **F** existente y funcional · **M** existe, necesita mejoras · **P** 
 | 20 | Garantías | M | Garantía de proveedor y de venta en unidades; sin reclamaciones ni exclusiones. |
 | 21 | Reservas de dispositivos | P | Implementadas para equipos con IMEI/serial (ver sección «Reservas de equipos»): cliente, fecha, vencimiento, estado, responsable, motivo de cancelación e historial; una sola activa por equipo (índice único); venta solo al cliente que reservó. **Bloqueado por dependencia real:** depósito asociado (no existe una operación financiera para equipos; no se inventan depósitos ni movimientos de caja) y reserva desde preventa/despacho de equipos (las órdenes de cobro son por cantidad). |
 | 22 | Trade-in / consignación | P | Trade-in en ventas y `consignment-physical.js` existen; sin contrastar contra las reglas contables del prompt. |
-| 23 | Etiquetas / QR / código de barras | M | `barcode.js`, `zpl-labels.js`, `barcode-designer.js` existen. Falta QR interno autorizado y escaneo por cámara (no verificado). |
+| 23 | Etiquetas / QR / código de barras | P | Etiquetas de equipos con QR interno, individuales (ficha) y masivas (selección en la Vista avanzada), con vista previa, copias, precio opcional y el motor de impresión existente (ver sección «Etiquetas y QR internos»). Lectura del QR con lector físico o entrada manual. **Sin verificar:** impresión en una impresora real y lectura con un lector/cámara real. **No implementado:** escaneo con cámara, QR en las etiquetas de producto por cantidad, y envío del QR al POS (el POS no lo reconoce todavía). |
 | 24 | Importación / exportación | M | Exportación a Excel de la vista avanzada según filtros, columnas visibles y permisos (sin costos si no se ven; el texto va como texto de celda, no como fórmula). La importación (`importar.js`) no se tocó: faltan plantilla, previsualización por fila y política de actualización. |
 | 25 | Conteo físico | M | `inventory-count.js` (borrador, IMEI, concurrencia, contabilidad); ya cuenta por sucursal en modo sucursal. |
 | 26 | Seguridad e idempotencia | P | Ventas/compras/reservas por sucursal con transacción y reversión probadas; faltan permisos por sucursal/almacén, costos y exportaciones. |

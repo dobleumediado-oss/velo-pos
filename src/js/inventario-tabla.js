@@ -82,6 +82,7 @@
     return `<div class="alrt b" style="margin:6px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong>${S.selected.size} seleccionado(s)</strong>
       ${S.view === 'equipos' ? `<select class="inp" id="it-bulk-state" style="width:auto"><option value="">Cambiar estado a…</option>${meta.states.filter(s => ['pendiente_inspeccion', 'en_diagnostico', 'en_acondicionamiento', 'disponible', 'no_comercializable'].includes(s.key)).map(s => `<option value="${s.key}">${esc(s.label)}</option>`).join('')}</select>
         <input class="inp" id="it-bulk-reason" maxlength="300" placeholder="Motivo" style="width:200px"><button class="btn btn-dark btn-sm" id="it-bulk-go">Aplicar</button>` : '<span class="ts">Las acciones masivas por producto se hacen desde cada fila.</span>'}
+      ${S.view === 'equipos' && typeof window.printUnitLabels === 'function' ? '<button class="btn btn-out btn-sm" id="it-bulk-labels">Imprimir etiquetas</button>' : ''}
       <button class="btn btn-out btn-sm" id="it-bulk-clear">Quitar selección</button><span class="ts" id="it-bulk-msg"></span></div>`;
   }
 
@@ -152,6 +153,7 @@
     document.getElementById('it-size')?.addEventListener('change', e => { S.pageSize = Number(e.target.value); reload(); }); document.getElementById('it-retry')?.addEventListener('click', load);
     document.getElementById('it-bulk-clear')?.addEventListener('click', () => { S.selected.clear(); paintBody(); });
     document.getElementById('it-bulk-go')?.addEventListener('click', bulkState);
+    document.getElementById('it-bulk-labels')?.addEventListener('click', () => window.printUnitLabels([...S.selected].map(Number), {}));
   }
 
   async function bulkState() {

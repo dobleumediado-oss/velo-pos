@@ -2298,6 +2298,20 @@ ipcMain.handle('productUnits:profile', async (_, { requestUserId, unitId } = {})
     return { ok: true, data: require('./lib/unit-profile').getUnitProfile(db, { unitId: Number(unitId), canViewCosts }) };
   } catch (e) { return { ok: false, error: e.message }; }
 });
+// QR interno y etiquetas de equipos: solo administradores de inventario (TECH); sin costos.
+ipcMain.handle('unitQr:labelData', async (_, { requestUserId, unitIds } = {}) => {
+  try {
+    _unitLifecycleUser(requestUserId);
+    return { ok: true, data: require('./lib/unit-qr').labelData(db, unitIds, { showPrice: true }) };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('unitQr:resolve', async (_, { requestUserId, code } = {}) => {
+  try {
+    _unitLifecycleUser(requestUserId);
+    const found = require('./lib/unit-qr').resolve(db, code);
+    return found ? { ok: true, data: found } : { ok: false, error: 'Código no reconocido' };   // sin pistas sobre por qué falló
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('productUnits:lifecycle', async (_, { requestUserId, unitId } = {}) => {
   try {
     _unitLifecycleUser(requestUserId);

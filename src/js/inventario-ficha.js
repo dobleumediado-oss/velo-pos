@@ -41,6 +41,7 @@
       ${u.blockedBy ? `<div class="alrt a" style="margin-top:12px"><div class="alrt-dot a"></div><div class="alrt-sub">${esc(u.blockedBy)}.</div></div>` : ''}
       ${u.reservation ? `<div class="alrt b" style="margin-top:12px"><div class="alrt-dot b"></div><div class="alrt-sub">Reservado para <strong>${esc(u.reservation.customer)}</strong> hasta ${day(u.reservation.expiresAt)}.</div></div>` : ''}
       <div class="flex" style="gap:8px;margin-top:14px;flex-wrap:wrap">${typeof window.openUnitLifecycle === 'function' ? '<button class="btn btn-out btn-sm" id="uf-state">Cambiar estado</button>' : ''}
+        ${typeof window.printUnitLabels === 'function' ? '<button class="btn btn-out btn-sm" id="uf-label">Imprimir etiqueta</button>' : ''}
         ${typeof window.openUnitReservation === 'function' && (u.state === 'disponible' || u.reservation) ? `<button class="btn btn-out btn-sm" id="uf-reserve">${u.reservation ? 'Ver reserva' : 'Reservar para un cliente'}</button>` : ''}</div>`;
     },
     especificaciones(d) {
@@ -101,6 +102,7 @@
       <div class="modal-foot"><button class="btn btn-out" id="uf-close">Cerrar</button></div>`, 'inv-mobile-modal');
     document.querySelectorAll('[data-ficha-tab]').forEach(btn => btn.addEventListener('click', () => paint(ctx, data, btn.dataset.fichaTab)));
     document.getElementById('uf-close')?.addEventListener('click', () => { closeModal(); if (typeof ctx.onClose === 'function') ctx.onClose(); });
+    document.getElementById('uf-label')?.addEventListener('click', () => window.printUnitLabels([ctx.unitId], { onClose: () => window.openUnitProfile(ctx) }));
     document.getElementById('uf-reserve')?.addEventListener('click', () => window.openUnitReservation({ unitId: ctx.unitId, title: ctx.title, reservation: data.unit.reservation, onClose: () => window.openUnitProfile(ctx) }));
     document.getElementById('uf-state')?.addEventListener('click', () => window.openUnitLifecycle({ unitId: ctx.unitId, title: ctx.title, onClose: () => window.openUnitProfile(ctx) }));
   }
