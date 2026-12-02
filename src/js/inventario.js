@@ -869,7 +869,7 @@ function paintInvCount(wrap = invCountOverlay?.querySelector('#inv-count-content
   wrap.innerHTML = `<div class="card" style="padding:18px;margin-bottom:14px">
     <div class="flex" style="justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:start">
       <div>
-        <h3 style="margin:0 0 5px">Conteo físico #${session.id}</h3>
+        <h3 style="margin:0 0 5px">Conteo físico #${session.id}${session.branch_name ? ` · ${invEsc(session.branch_name)}` : ''}</h3>
         <div style="font-size:12px;color:var(--muted)">${confirmed} de ${lines.length} confirmados · ${changed} con cambios · ${invCountEdits.size} editados sin confirmar</div>
         <div style="font-size:12px;color:var(--muted);margin-top:7px">Cada fila se guarda al pulsar Confirmar. Si hubo ventas o compras durante el conteo, actualiza y vuelve a confirmar solo las filas que cambiaron.</div>
       </div>

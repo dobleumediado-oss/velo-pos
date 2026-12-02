@@ -21,6 +21,7 @@ try {
  const q=(b)=>db.prepare('SELECT quantity FROM inventory_branch_opening WHERE product_id=? AND branch_id=?').get(acc,b).quantity;
  assert.throws(()=>count.startCount(db,admin.id),/sucursal de inventario asignada/);
  const draft=count.startCount(db,admin.id,{branchId:A});
+ assert.equal(draft.session.branch_name,'A ficticia');
  const prod=draft.lines.find(l=>l.product_id===acc); assert.equal(prod.snapshot_qty,6);
  assert.deepEqual(draft.lines.filter(l=>l.unit_id).map(l=>l.unit_id),[u1]); // solo equipos de A
  assert.equal(count.getDraft(db,{branchId:B}),null); assert.equal(count.startCount(db,admin.id,{branchId:B}).lines.find(l=>l.product_id===acc).snapshot_qty,4);

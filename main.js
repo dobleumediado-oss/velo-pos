@@ -2152,9 +2152,21 @@ ipcMain.handle('inventoryBranch:assignTerminal', async (_, { requestUserId, term
   } catch (e) { return { ok: false, error: e.message }; }
 });
 
+ipcMain.handle('inventoryBranch:productStock', async (_, { requestUserId, productId } = {}) => {
+  try {
+    _branchAdminUser(requestUserId);
+    return { ok: true, data: require('./lib/inventory-branch-admin').getProductBranchStock(db, { productId }) };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('inventoryBranch:transfers', async (_, { requestUserId, limit } = {}) => {
+  try {
+    _branchAdminUser(requestUserId);
+    return { ok: true, data: require('./lib/inventory-branch-admin').listTransfers(db, { limit }) };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('inventoryBranch:transfer', async (_, data = {}) => {
   try {
-    const reqUser = _inventoryAuthorizedUser(data.requestUserId);
+    const reqUser = _branchAdminUser(data.requestUserId);
     const result = require('./lib/inventory-branch-transfer').transferStock(db, {
       operationId: data.operationId, productId: Number(data.productId),
       unitId: data.unitId ? Number(data.unitId) : null, quantity: Number(data.quantity) || 1,

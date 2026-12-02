@@ -39,5 +39,17 @@ try {
  assert.throws(()=>transferStock(db,{operationId:'op-equipo-0002',productId:phone,unitId:unit,fromBranchId:A,toBranchId:B,reason:'Repetido',userId:admin}),/no está en la sucursal de origen/);
  assert.throws(()=>transferStock(db,{operationId:'op-equipo-0003',productId:phone,unitId:sold,fromBranchId:A,toBranchId:B,reason:'Vendido',userId:admin}),/disponibles/);
  assert.equal(db.prepare('SELECT COUNT(*) n FROM inventory_branch_transfer').get().n,2);
+ // Lecturas para la pantalla: existencias por sucursal (saldo y disponible) e historial.
+ const admin2=require('../lib/inventory-branch-admin');
+ const stock=admin2.getProductBranchStock(db,{productId:part});
+ const byName=Object.fromEntries(stock.branches.map(b=>[b.name,b]));
+ assert.equal(byName['A ficticia'].quantity,6); assert.equal(byName['A ficticia'].available,1); // 5 reservados
+ assert.equal(byName['B ficticia'].quantity,4); assert.equal(stock.units.length,0);
+ const phoneStock=admin2.getProductBranchStock(db,{productId:phone});
+ assert.deepEqual(phoneStock.units.map(u=>[u.id,u.branchId]),[[unit,B]]);
+ assert.equal(phoneStock.branches.find(b=>b.id===B).quantity,1);
+ const history=admin2.listTransfers(db,{});
+ assert.equal(history.length,2); assert.equal(history[0].from_branch,'A ficticia'); assert.equal(history[0].to_branch,'B ficticia'); assert.ok(history[0].imei);
+ assert.throws(()=>admin2.getProductBranchStock(db,{productId:999999}),/no encontrado/);
  assert.equal(db.pragma('integrity_check',{simple:true}),'ok'); console.log('Traslados entre sucursales correctos');
 } finally { if(db) db.close(); fs.rmSync(directory,{recursive:true,force:true}); }

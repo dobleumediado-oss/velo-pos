@@ -51,6 +51,8 @@ const api = {
   inventoryBranch: {
     transfer: (data) => ipcRenderer.invoke('inventoryBranch:transfer', data),
     status: (data) => ipcRenderer.invoke('inventoryBranch:status', data),
+    productStock: (data) => ipcRenderer.invoke('inventoryBranch:productStock', data),
+    transfers: (data) => ipcRenderer.invoke('inventoryBranch:transfers', data),
     activate: (data) => ipcRenderer.invoke('inventoryBranch:activate', data),
     assignTerminal: (data) => ipcRenderer.invoke('inventoryBranch:assignTerminal', data),
   },
