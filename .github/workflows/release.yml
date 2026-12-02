@@ -8,6 +8,8 @@ on:
 
 jobs:
   release-windows:
+    # El tag espejo público no debe iniciar un segundo despliegue.
+    if: github.repository == 'dobleumediado-oss/velo-pos-privado'
     runs-on: windows-latest
 
     steps:
@@ -56,49 +58,8 @@ jobs:
           npm run prepare:server-service
           npx electron-builder --config build/electron-builder-tech-server.js --win --publish never
 
-      # Instaladores y .blockmap primero; los .yml (que activan la actualización automática) al final,
-      # para que ningún cliente vea un canal que apunte a un instalador aún no subido.
-      - name: Publicar el release en velo-pos-releases
+      - name: Preparar y publicar releases completos
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: |
-          set -euo pipefail
-          tag="${{ github.ref_name }}"; repo="dobleumediado-oss/velo-pos-releases"
-          mapfile -t exes < <(find dist -type f -name '*Setup-*.exe' | sort)
-          mapfile -t maps < <(find dist -type f -name '*Setup-*.exe.blockmap' | sort)
-          mapfile -t ymls < <(find dist -type f \( -name latest.yml -o -name latest-tech.yml -o -name server.yml -o -name server-tech.yml \) | sort)
-          echo "Instaladores: ${#exes[@]} · blockmap: ${#maps[@]} · yml: ${#ymls[@]}"
-          printf '%s\n' "${exes[@]}" "${ymls[@]}"
-          [ "${#exes[@]}" -eq 4 ] || { echo "Se esperaban 4 instaladores"; exit 1; }
-          [ "${#ymls[@]}" -eq 4 ] || { echo "Se esperaban 4 archivos .yml de canal"; exit 1; }
-          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
-            echo "Ya existe un release $tag en $repo; se detiene para no mezclar archivos."; exit 1
-          fi
-          gh release create "$tag" --repo "$repo" --target main --title "$tag" --notes "Velo POS $tag" --latest \
-            "${exes[@]}" "${maps[@]}"
-          gh release upload "$tag" --repo "$repo" --clobber "${ymls[@]}"
-          gh release view "$tag" --repo "$repo" --json assets --jq '[.assets[].name]|join("\n")'
-
-      # Transición: los programas anteriores a 1.60.0 todavía buscan
-      # actualizaciones en velo-pos. Se copia ahí el mismo release, con los
-      # instaladores antes que los .yml para que ningún cliente vea un canal que
-      # apunte a un instalador aún no subido. Quitar este paso cuando todos los
-      # clientes hayan pasado por 1.60.0 y velo-pos vaya a hacerse privado.
-      - name: Copiar el release a velo-pos (clientes anteriores a 1.60.0)
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: |
-          set -euo pipefail
-          tag="${{ github.ref_name }}"
-          mkdir -p espejo
-          gh release download "$tag" --repo dobleumediado-oss/velo-pos-releases --dir espejo --clobber
-          ls espejo/*.exe espejo/*.yml >/dev/null
-          if gh release view "$tag" --repo dobleumediado-oss/velo-pos >/dev/null 2>&1; then
-            gh release upload "$tag" espejo/*.exe espejo/*.blockmap --repo dobleumediado-oss/velo-pos --clobber
-            gh release upload "$tag" espejo/*.yml --repo dobleumediado-oss/velo-pos --clobber
-          else
-            gh release create "$tag" espejo/*.exe espejo/*.blockmap espejo/*.yml --repo dobleumediado-oss/velo-pos \
-              --verify-tag --title "$tag" --notes "Velo POS $tag"
-          fi
+        run: bash scripts/publish-release.sh

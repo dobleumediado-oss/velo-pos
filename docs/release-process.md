@@ -16,7 +16,12 @@ Empujar un tag git `v*` es un **deploy a producción a negocios cliente reales**
 8. `electron-updater` selecciona el canal de su edición; TECH y Servidor nunca
    reciben por error el instalador Terminal.
 9. WinSW se descarga desde su release oficial durante el build y se valida por SHA-256.
-10. El pipeline completo compila y publica los cuatro instaladores en un único release.
+10. El pipeline prepara los archivos en borradores en los dos repositorios y los publica
+    después de cargarlos. Solo el workflow del repositorio privado despliega; el tag
+    del espejo público no debe iniciar un segundo despliegue.
+11. GitHub no ofrece una transacción entre repositorios: si falla la publicación de uno,
+    revisar ambos releases y sus archivos antes de reintentar. No borrar ni sobrescribir
+    un release o tag existente automáticamente.
 
 ## Dónde se publica (desde 1.60.0)
 - Los instaladores y los `.yml` se publican en **`dobleumediado-oss/velo-pos-releases`**,

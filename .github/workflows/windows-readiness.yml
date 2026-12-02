@@ -76,6 +76,13 @@ jobs:
             Sort-Object FullName |
             ForEach-Object { "$( (Get-FileHash $_.FullName -Algorithm SHA256).Hash )  $( $_.Name )" } |
             Set-Content -Path dist/pilot-checksums.txt
+      - name: Verificar archivos de publicación del piloto
+        if: github.event_name == 'workflow_dispatch' && inputs.buildPilot
+        shell: bash
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          export GITHUB_REF_NAME="v$version"
+          bash scripts/publish-release.sh --check-only
       - name: Guardar instaladores piloto
         if: github.event_name == 'workflow_dispatch' && inputs.buildPilot
         uses: actions/upload-artifact@v4
