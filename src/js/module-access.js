@@ -29,6 +29,7 @@
     { key:'mantenimiento', title:'Mantenimiento', icon:'🔧', group:'Operación avanzada', route:'vehiculos', autoOnly:true, setting:'module_mantenimiento', roles:'module_mantenimiento_roles', desc:'Historial y programación de mantenimiento.' },
     { key:'envios', title:'Envíos y Despachos', icon:'📦', group:'Operación avanzada', route:'envios', setting:'module_envios', roles:'module_envios_roles', desc:'Entregas, rutas y seguimiento de despachos.' },
     { key:'conduce', title:'Conduces', icon:'🚛', group:'Operación avanzada', route:'conduce', autoOnly:true, setting:'module_conduce', roles:'module_conduce_roles', desc:'Notas de entrega sin precios ni efecto fiscal.' },
+    { key:'ver_costos', title:'Ver costos y márgenes', icon:'🔒', group:'Gestión', capability:true, core:true, cashierDefault:false, desc:'Permite ver costos de compra, márgenes y el capital invertido en inventario. Sin este permiso esos datos no salen del servidor.' },
     { key:'reportes', title:'Reportes', icon:'📊', group:'Análisis', route:'reportes', core:true, cashierDefault:false, desc:'Indicadores, exportaciones y análisis del negocio.' },
     { key:'impresion', title:'Centro de impresión', icon:'🖨️', group:'Sistema', route:'impresion', setting:'barcode_enabled', roles:'barcode_enabled_roles', desc:'Documentos, impresoras y etiquetas de código de barras.' },
   ];
@@ -63,7 +64,7 @@
       return configured.split(',').map(value => value.trim()).includes('admin');
     }
     if (role !== 'cajero' || !globallyEnabled(def)) return false;
-    if (def.key === 'inventario') return Number(currentUser?.can_manage_inventory) === 1;
+    if (def.key === 'inventario' || def.key === 'ver_costos') return Number(currentUser?.can_manage_inventory) === 1;
     if (def.key === 'credito') return currentUser?.can_sell_credit === undefined || Number(currentUser.can_sell_credit) === 1;
     if (def.core) return !!def.cashierDefault;
     const configured = String((typeof CFG !== 'undefined' ? CFG?.[def.roles] : '') || 'admin');
@@ -88,5 +89,7 @@
   window.veloParseModulePermissions = parsePermissions;
   window.veloModuleGloballyEnabled = globallyEnabled;
   window.veloCanAccessModule = canAccess;
+  // Mismo criterio que el servidor (canViewCosts); el servidor es quien oculta los datos.
+  window.veloCanViewCosts = (currentUser = window._currentUser) => canAccess('ver_costos', currentUser);
   window.veloFirstAccessibleRoute = firstAccessibleRoute;
 })();

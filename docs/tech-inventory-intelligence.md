@@ -15,6 +15,15 @@ stock guardado, las ventas, compras, reservas ni movimientos. Los traslados
 entre sucursales y la asignación de terminales siguen pendientes de portar a
 esta rama v1.67.0.
 
+## Permiso «Ver costos y márgenes» (`ver_costos`)
+
+- **Quién ve costos:** `admin` y `superadmin` siempre. Un cajero solo con permiso individual `ver_costos` (se activa en la misma pantalla de permisos por usuario) o, si no tiene política propia, cuando ya administraba inventario (así nadie pierde lo que veía). Sin identidad válida: no.
+- **Dónde se aplica (servidor):** `products:getAll`, `productUnits:listForProduct`, `productUnits:findByImei` y `products:getPriceHistory` devuelven costos, valor de inventario y variaciones de costo como `null` (nunca `0`). `products:update` conserva el costo actual si el usuario no puede verlo.
+- **Ventas:** si el cliente no conoce el costo (viene 0), el servidor usa el costo del producto fungible; en equipos serializados ya salía de la unidad. Así ocultar costos no deja el costo de venta en cero.
+- **Interfaz (`inventario.js`):** valor de inventario, margen, columna de costo, historial y vista de entrada muestran 🔒 o se omiten. La pantalla es una ayuda; la protección es la del servidor.
+- **Código:** `lib/user-operational-permissions.js` (`canViewCosts`), `lib/cost-redaction.js`, `src/main/ipc/handlers/catalog-read.js`. Prueba: `npm run test:cost-permission`.
+- **Fugas conocidas, NO cubiertas:** reportes y exportaciones con márgenes, compras (costos de órdenes), ventas/facturas (`unit_cost` de líneas), contabilidad y dashboard. Un usuario con acceso a esos módulos puede seguir viendo costos por ahí. Además el servidor confía en el `requestUserId` que envía el renderer (patrón actual de toda la app); lo ideal sería derivarlo de la sesión de main.
+
 ## Verificación
 
 `node scripts/test-inventory-intelligence.js` comprueba conteos, mínimos,
@@ -60,7 +69,7 @@ Estados: **F** existente y funcional · **M** existe, necesita mejoras · **P** 
 | 5–6 | Navegación por áreas (Resumen, Dispositivos, Accesorios, Servicios, Movimientos, Reposición, Auditoría, Inteligencia) y encabezado rediseñado | N | `src/js/inventario.js` (2871 líneas, supera el objetivo de 1000) es una sola pantalla; sin las ocho áreas. |
 | 6 | Estilo VELO Experience premium | N | Sin trabajo visual en inventario. |
 | 7 | Dashboard financiero (capital, valor, margen, inmovilizado) | N | `inventory-intelligence.js` solo cuenta referencias, unidades, agotados y stock bajo; sin costos ni márgenes. |
-| 7, 26 | Ocultar costos/márgenes por permiso | N | No se halló permiso de costos en Desktop (grep). Es requisito de seguridad previo a mostrar capital/margen. |
+| 7, 26 | Ocultar costos/márgenes por permiso | P | Permiso `ver_costos` (ver sección siguiente). Cubre el catálogo de inventario; **no** cubre todavía reportes, compras, ventas ni contabilidad. |
 | 8 | Modelo → variante → unidad | P | `product_units` tiene IMEI, serial, condición, grado, batería, color, capacidad, proveedor, compra, garantía. Faltan IMEI2 en unidades, SKU/ubicación/vitrina, SIM/eSIM, región, fotos, documentos, costos atribuibles y precios por unidad. `catalogo-dispositivos.md` cubre el catálogo de modelos. |
 | 9 | Ciclo de vida (13 estados) | P | Solo 5 estados (`en_stock, reservado, vendido, servicio, devuelto`) con CHECK en esquema; faltan 8 y la tabla de transiciones válidas. |
 | 10 | Ficha 360° | N | Sin ficha individual por dispositivo. |

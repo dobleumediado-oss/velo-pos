@@ -5956,7 +5956,7 @@ const salesRepo = {
       for (const item of items) {
         const nonStockService = item.kind === 'service' || item.non_stock === true;
         const storedProd = item.product_id
-          ? db.prepare('SELECT id,stock,name,taxable,tax_pct,COALESCE(serialized,0) AS serialized FROM products WHERE id=?').get(item.product_id)
+          ? db.prepare('SELECT id,stock,cost,name,taxable,tax_pct,COALESCE(serialized,0) AS serialized FROM products WHERE id=?').get(item.product_id)
           : null;
         if (!storedProd && !nonStockService) throw new Error(`Producto ID ${item.product_id} no existe`);
         const prod = storedProd || {
@@ -6028,7 +6028,10 @@ const salesRepo = {
           ...item,
           product_name: item.product_name || prod.name,
           unit_price: unitPrice,
-          unit_cost: round2(Number.parseFloat(item.unit_cost) || 0),
+          // Si el cliente no conoce el costo (usuario sin permiso de costos), el costo del
+          // producto fungible lo pone el servidor; el de equipos serializados ya sale de su unidad.
+          unit_cost: round2(Number.parseFloat(item.unit_cost) > 0 ? Number.parseFloat(item.unit_cost)
+            : (!prod.serialized && Number(prod.cost) > 0 ? Number(prod.cost) : 0)),
           taxable,
           tax_pct: itemTaxPct,
           _serialized: !!prod.serialized,

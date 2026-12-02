@@ -1,8 +1,13 @@
 'use strict';
 
-function registerCatalogReadHandlers({ ipcMain, productsRepo, productUnitsRepo, getDb }) {
-  ipcMain.handle('products:getAll', async () => {
-    return productsRepo.getAll();
+// `canViewCosts(requestUserId)` decide en el servidor: sin identidad válida o sin
+// permiso, los costos viajan como null.
+function registerCatalogReadHandlers({ ipcMain, productsRepo, productUnitsRepo, getDb, canViewCosts = () => true }) {
+  const redaction = require('../../../../lib/cost-redaction');
+  const allowed = data => !!canViewCosts(data?.requestUserId);
+  ipcMain.handle('products:getAll', async (_, data) => {
+    const rows = productsRepo.getAll();
+    return allowed(data) ? rows : redaction.redactProducts(rows);
   });
 
   // Retorna lista de modelos únicos registrados (para autocompletado)
@@ -18,8 +23,11 @@ function registerCatalogReadHandlers({ ipcMain, productsRepo, productUnitsRepo, 
     }
   });
 
-  ipcMain.handle('productUnits:listForProduct', async (_, { productId, status } = {}) => {
-    try { return { ok: true, data: productUnitsRepo.listForProduct(productId, status || null) }; }
+  ipcMain.handle('productUnits:listForProduct', async (_, { productId, status, requestUserId } = {}) => {
+    try {
+      const rows = productUnitsRepo.listForProduct(productId, status || null);
+      return { ok: true, data: allowed({ requestUserId }) ? rows : redaction.redactUnits(rows) };
+    }
     catch (e) { return { ok: false, error: e.message }; }
   });
 
@@ -28,7 +36,7 @@ function registerCatalogReadHandlers({ ipcMain, productsRepo, productUnitsRepo, 
     catch (e) { return { ok: false, error: e.message }; }
   });
 
-  ipcMain.handle('productUnits:findByImei', async (_, { imei } = {}) => {
+  ipcMain.handle('productUnits:findByImei', async (_, { imei, requestUserId } = {}) => {
     try {
       const unit = productUnitsRepo.findByImei(imei);
       if (!unit) return { ok: true, found: false, data: null };
@@ -36,7 +44,8 @@ function registerCatalogReadHandlers({ ipcMain, productsRepo, productUnitsRepo, 
         ? getDb().prepare('SELECT id,name,code FROM products WHERE id=?').get(unit.product_id) : null;
       // `data` es la forma canónica que consumen las vistas. Se conservan `unit`
       // y `product` para compatibilidad con terminales de versiones anteriores.
-      return { ok: true, found: true, data: unit, unit, product };
+      const visible = allowed({ requestUserId }) ? unit : redaction.redactUnit(unit);
+      return { ok: true, found: true, data: visible, unit: visible, product };
     } catch (e) { return { ok: false, error: e.message }; }
   });
 
@@ -44,8 +53,9 @@ function registerCatalogReadHandlers({ ipcMain, productsRepo, productUnitsRepo, 
     return productsRepo.getMovements(productId);
   });
 
-  ipcMain.handle('products:getPriceHistory', async (_, { productId, limit } = {}) => {
-    return productsRepo.getPriceHistory(productId, limit);
+  ipcMain.handle('products:getPriceHistory', async (_, { productId, limit, requestUserId } = {}) => {
+    const rows = productsRepo.getPriceHistory(productId, limit);
+    return allowed({ requestUserId }) ? rows : redaction.redactHistory(rows);
   });
 
   ipcMain.handle('categories:getAll', async () => {

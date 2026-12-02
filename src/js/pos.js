@@ -356,7 +356,7 @@ async function posPickUnitAndAdd(prod) {
   const inv = currentInv();
   let units = [];
   try {
-    const res = await window.api.productUnits.listForProduct({ productId: prod.id, status: 'en_stock' });
+    const res = await window.api.productUnits.listForProduct({ productId: prod.id, status: 'en_stock', requestUserId: (window._currentUser || JSON.parse(sessionStorage.getItem('vp_user') || 'null'))?.id });
     units = (res && res.ok && Array.isArray(res.data)) ? res.data : [];
   } catch { units = []; }
   const inCart = new Set(inv.cart.filter(i => i.product_unit_id).map(i => Number(i.product_unit_id)));

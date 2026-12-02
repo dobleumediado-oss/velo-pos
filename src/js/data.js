@@ -255,7 +255,7 @@ async function loadAppData() {
     // servidor; con .catch evitamos que un fallo de red rompa el arranque (el
     // preflight ya bloquea el caso servidor-caído, esto es defensa en profundidad).
     const [products, settings, activeBusinessRes] = await Promise.all([
-      window.api.products.getAll().catch(() => null),
+      window.api.products.getAll({ requestUserId: sessionUser()?.id }).catch(() => null),
       window.api.settings.getAll().catch(() => null),
       window.api.business?.getActive
         ? window.api.business.getActive().catch(() => null)
@@ -389,7 +389,7 @@ async function loadAppData() {
 
 async function reloadProducts() {
   return _coalesceReload('products', async () => {
-    DB.products = await window.api.products.getAll() || [];
+    DB.products = await window.api.products.getAll({ requestUserId: sessionUser()?.id }) || [];
     return DB.products;
   });
 }

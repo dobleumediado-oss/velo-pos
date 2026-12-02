@@ -60,6 +60,13 @@ function invProductCost(product) {
   return Math.max(0, Number(product?.effective_cost ?? product?.cost) || 0);
 }
 
+// El servidor oculta costos (null) a quien no tiene permiso; aquí solo se evita
+// mostrar ceros o cálculos falsos. Nunca se muestra 0 cuando el dato se desconoce.
+function invCanCosts() {
+  return typeof window.veloCanViewCosts === 'function' ? window.veloCanViewCosts() : true;
+}
+const INV_LOCKED = '<span title="Requiere permiso para ver costos">🔒</span>';
+
 function invProductValue(product) {
   const stored = Number(product?.effective_inventory_value);
   return Number.isFinite(stored) ? Math.max(0, stored) : invProductStock(product) * invProductCost(product);
@@ -123,7 +130,7 @@ function invHeaderStatsText() {
   const low = prods.filter(p => invProductStock(p) > 0 && invProductStock(p) <= (p.stock_min || 5));
   const out = prods.filter(p => invProductStock(p) === 0);
   const totalVal = prods.reduce((a, p) => a + invProductValue(p), 0);
-  return `${prods.length} productos · Valor costo: ${fmt(totalVal)} · ` +
+  return `${prods.length} productos · ${invCanCosts() ? `Valor costo: ${fmt(totalVal)} · ` : ''}` +
     `${low.length} bajo mínimo · ${out.length} sin stock`;
 }
 
@@ -274,7 +281,7 @@ function renderInventario(el) {
     style: { gridTemplateColumns: 'repeat(4,1fr)', marginBottom: '18px' } });
   [
     { place: 'total', icon: 'box', color: 'b', label: 'Productos', val: prods.length },
-    { place: 'featured', icon: 'dollar', color: 'g', label: 'Valor Inventario', val: fmt(totalVal) },
+    { place: 'featured', icon: 'dollar', color: 'g', label: 'Valor Inventario', val: invCanCosts() ? fmt(totalVal) : '🔒 Restringido' },
     { place: 'bar', icon: 'alert', color: 'a', label: 'Stock Bajo', val: lowStock.length },
     { place: 'bar', icon: 'trash', color: 'r', label: 'Sin Stock', val: outStock.length },
   ].forEach(m => {
@@ -477,7 +484,7 @@ function renderInvTable() {
       : '';
     const changeCell = hasChange
       ? `<div style="font-size:11px;line-height:1.35">
-           <div style="font-weight:700;color:${changeTone}">Costo ${signedFmt(costDelta)}</div>
+           ${invCanCosts() ? `<div style="font-weight:700;color:${changeTone}">Costo ${signedFmt(costDelta)}</div>` : ''}
            <div style="color:var(--muted2)">Venta ${signedFmt(priceDelta)}</div>
            <div style="color:var(--muted2);font-size:10px">${changeDate}</div>
          </div>`
@@ -502,10 +509,10 @@ function renderInvTable() {
       <td role="cell" data-label="Mín" style="color:var(--muted);font-size:12px">${stockMin}</td>
       <td role="cell" data-label="Precio">
         <div style="font-weight:700;font-size:13px">${fmt(p.price)}</div>
-        <div style="font-size:10px;color:var(--muted2)">${margin}% margen</div>
+        ${invCanCosts() ? `<div style="font-size:10px;color:var(--muted2)">${margin}% margen</div>` : ''}
       </td>
       <td role="cell" data-label="Mayorista" style="font-size:12px;color:var(--muted)">${fmt(p.wholesale)}</td>
-      <td role="cell" data-label="Costo" style="font-size:12px;color:var(--muted)">${fmt(cost)}</td>
+      <td role="cell" data-label="Costo" style="font-size:12px;color:var(--muted)">${invCanCosts() ? fmt(cost) : INV_LOCKED}</td>
       <td role="cell" data-label="Último cambio">${changeCell}</td>
       <td role="cell" class="mobile-card-actions">
         <div class="flex" style="gap:3px">
@@ -1040,7 +1047,7 @@ window.abrirRegistroEquipos = async function (p) {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const money = n => (typeof fmt === 'function') ? fmt(Number(n) || 0) : (Number(n) || 0).toFixed(2);
   const fetchUnits = async () => {
-    try { const r = await window.api.productUnits.listForProduct({ productId: p.id }); return (r && r.ok && Array.isArray(r.data)) ? r.data : []; }
+    try { const r = await window.api.productUnits.listForProduct({ productId: p.id, requestUserId: (window._currentUser || JSON.parse(sessionStorage.getItem('vp_user') || 'null'))?.id }); return (r && r.ok && Array.isArray(r.data)) ? r.data : []; }
     catch { return []; }
   };
   const badge = (st, missing) => {
@@ -1054,7 +1061,7 @@ window.abrirRegistroEquipos = async function (p) {
     const rows = units.length ? units.map(u => `<tr style="border-top:0.5px solid var(--line2)">
         <td style="padding:6px;font-family:var(--mono);font-size:11px">${esc(u.imei || u.serial || ('#' + u.id))}</td>
         <td style="padding:6px">${esc(u.condition || '')}${u.color ? (' · ' + esc(u.color)) : ''}${u.capacity ? (' · ' + esc(u.capacity)) : ''}${u.battery_health!=null?` · Batería ${Number(u.battery_health)}%`:''}${u.battery_capacity_mah?` · ${Number(u.battery_capacity_mah)} mAh`:''}<div class="ts">${esc(u.sale_description||'')}</div></td>
-        <td style="padding:6px;text-align:right;font-family:var(--mono)">${money(u.unit_cost)}</td>
+        <td style="padding:6px;text-align:right;font-family:var(--mono)">${u.unit_cost == null ? INV_LOCKED : money(u.unit_cost)}</td>
         <td style="padding:6px">${u.warranty_until ? esc(u.warranty_until) : '—'} <button class="btn btn-ghost btn-sm" data-warranty-unit="${u.id}" data-warranty-date="${esc(u.warranty_until||'')}" title="Editar garantía">${svg('edit')}</button> <button class="btn btn-ghost btn-sm" data-detail-unit="${u.id}" title="Editar datos del equipo">Detalles</button></td>
         <td style="padding:6px">${badge(u.status, u.inventory_missing)}</td></tr>`).join('')
       : `<tr><td colspan="5" style="padding:10px;color:var(--muted2);text-align:center">Sin equipos registrados</td></tr>`;
@@ -1192,7 +1199,7 @@ window.openBuscarImeiModal = function () {
     if (!key) { toast('Ingresa el IMEI o serial', 'w'); return; }
     if (out) out.innerHTML = '<div style="color:var(--muted2);font-size:12px">Buscando…</div>';
     try {
-      const res = await window.api.productUnits.findByImei({ imei: key });
+      const res = await window.api.productUnits.findByImei({ imei: key, requestUserId: (window._currentUser || JSON.parse(sessionStorage.getItem('vp_user') || 'null'))?.id });
       if (!res?.ok) throw new Error(res?.error || 'No se pudo consultar el IMEI');
       // Servidores anteriores devolvían `unit`; la forma vigente usa `data`.
       // Aceptar ambas evita un falso “no encontrado” durante una actualización.
@@ -1464,8 +1471,8 @@ async function renderInvPriceHistory(wrap) {
         </td>
         <td><span class="badge n">${sourceLabel[h.source] || esc(h.source || 'Manual')}</span></td>
         <td style="text-align:right">
-          <div style="font-weight:700">${fmt(h.cost_before || 0)} → ${fmt(h.cost_after || 0)}</div>
-          <div style="font-size:10px;color:var(--muted2)">${signedFmt(h.cost_delta)}</div>
+          ${h.cost_after == null ? INV_LOCKED : `<div style="font-weight:700">${fmt(h.cost_before || 0)} → ${fmt(h.cost_after || 0)}</div>
+          <div style="font-size:10px;color:var(--muted2)">${signedFmt(h.cost_delta)}</div>`}
         </td>
         <td style="text-align:right">
           <div style="font-weight:700">${fmt(h.price_before || 0)} → ${fmt(h.price_after || 0)}</div>
@@ -1555,7 +1562,7 @@ async function openKardexModal(p) {
   const [movs, priceHist] = await Promise.all([
     window.api.products.getMovements({ productId: p.id }),
     window.api.products.getPriceHistory
-      ? window.api.products.getPriceHistory({ productId: p.id, limit: 100 })
+      ? window.api.products.getPriceHistory({ productId: p.id, limit: 100, requestUserId: (window._currentUser || JSON.parse(sessionStorage.getItem('vp_user') || 'null'))?.id })
       : Promise.resolve([]),
   ]);
   const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -1628,8 +1635,8 @@ async function openKardexModal(p) {
             <td style="font-size:11px;color:var(--muted)">${fdate(fecha)}</td>
             <td><span class="badge n">${sourceLabel[h.source] || esc(h.source || 'Manual')}</span></td>
             <td style="text-align:right">
-              <div style="font-weight:700">${fmt(h.cost_before)} → ${fmt(h.cost_after)}</div>
-              <div style="font-size:10px;color:var(--muted2)">${signedFmt(h.cost_delta)}</div>
+              ${h.cost_after == null ? INV_LOCKED : `<div style="font-weight:700">${fmt(h.cost_before)} → ${fmt(h.cost_after)}</div>
+              <div style="font-size:10px;color:var(--muted2)">${signedFmt(h.cost_delta)}</div>`}
             </td>
             <td style="text-align:right">
               <div style="font-weight:700">${fmt(h.price_before)} → ${fmt(h.price_after)}</div>
@@ -1798,11 +1805,11 @@ function emUpdateInfo() {
     <span style="font-size:11px">
       Stock actual: <strong>${p.stock} ${p.unit||'und'}</strong> ·
       Mínimo: ${p.stock_min||5} ·
-      Costo actual: ${fmt(p.cost)}
+      ${invCanCosts() ? `Costo actual: ${fmt(p.cost)}` : ''}
     </span>`;
 
   const costField = document.getElementById('em-cost');
-  if (costField && !costField.value) costField.placeholder = `Actual: ${fmt(p.cost)}`;
+  if (costField && !costField.value) costField.placeholder = invCanCosts() ? `Actual: ${fmt(p.cost)}` : 'Costo de esta entrada';
   emCalcPreview();
 }
 
@@ -1826,7 +1833,7 @@ function emCalcPreview() {
   }
 
   // Preview de costo promedio ponderado
-  if (elCosto && newCost > 0 && qty > 0) {
+  if (elCosto && newCost > 0 && qty > 0 && invCanCosts()) {
     const total    = p.stock + qty;
     const promedio = total > 0
       ? Math.round(((p.stock * p.cost) + (qty * newCost)) / total * 100) / 100
@@ -2048,7 +2055,9 @@ function openProductoModal(p = null, options = {}) {
     `<option value="${c}" ${isEdit && p.category === c ? 'selected' : ''}>${c}</option>`
   ).join('');
 
-  const costField = `<div class="fg">
+  const costField = isEdit && !invCanCosts()
+    ? `<div class="fg"><label class="lbl">Costo (RD$)</label><div class="ts">${INV_LOCKED} Restringido: el costo actual no se modifica sin permiso para ver costos.</div></div>`
+    : `<div class="fg">
           <label class="lbl">Costo (RD$) *</label>
           <input class="inp" id="pf-cost" type="number" min="0" placeholder="0"
                  value="${isEdit ? p.cost : ''}" data-original="${isEdit ? p.cost : ''}"

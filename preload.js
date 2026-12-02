@@ -38,7 +38,7 @@ const api = {
 
   // ── Productos ─────────────────────────────
   products: {
-    getAll:       ()         => ipcRenderer.invoke('products:getAll'),
+    getAll:       (data)     => ipcRenderer.invoke('products:getAll', data),
     getModels:    ()         => ipcRenderer.invoke('products:getModels'),
     create:       (data)     => ipcRenderer.invoke('products:create', data),
     update:       (data)     => ipcRenderer.invoke('products:update', data),

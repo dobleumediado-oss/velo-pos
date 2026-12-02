@@ -2030,7 +2030,11 @@ function _inventoryAuthorizedUser(requestUserId) {
   return reqUser;
 }
 
-registerCatalogReadHandlers({ ipcMain, productsRepo, productUnitsRepo, getDb: () => require('./database').getDB() });
+registerCatalogReadHandlers({ ipcMain, productsRepo, productUnitsRepo, getDb: () => require('./database').getDB(),
+  canViewCosts: requestUserId => {
+    const user = requestUserId ? authRepo.findById(requestUserId) : null;
+    return !!user && user.active !== 0 && require('./lib/user-operational-permissions').canViewCosts(user);
+  } });
 
 
 
@@ -2052,6 +2056,8 @@ ipcMain.handle('products:update', async (_, { id, data, requestUserId, source, r
   try {
     const reqUser = _inventoryAuthorizedUser(requestUserId);
     const before = productsRepo.getById(id);
+    // Sin permiso para ver costos tampoco se puede cambiar el costo: se conserva el actual.
+    data = require('./lib/cost-redaction').guardCostUpdate(require('./lib/user-operational-permissions').canViewCosts(reqUser), before, data);
     if (require('./src/verticals').activeVerticalId() === 'auto_parts' && data.condition === 'consignacion' && before?.condition !== 'consignacion') {
       throw new Error('Registra artículos consignados en la pestaña Consignados para control físico');
     }

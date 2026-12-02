@@ -1527,7 +1527,7 @@ async function _bcLabelPlan(items) {
   const units = [];
   if (kind === 'exhibir' && _bcSerialized() && window.api?.productUnits?.listForProduct) {
     for (const { product } of items.filter(item => Number(item.product.serialized))) {
-      const res = await window.api.productUnits.listForProduct({ productId: product.id, status: 'en_stock' }).catch(() => null);
+      const res = await window.api.productUnits.listForProduct({ productId: product.id, status: 'en_stock', requestUserId: (window._currentUser || JSON.parse(sessionStorage.getItem('vp_user') || 'null'))?.id }).catch(() => null);
       for (const unit of (res?.ok ? res.data : [])) {
         if (Number(unit.inventory_missing)) continue;
         units.push({ id: String(unit.id), productId: String(product.id), imei: unit.imei, serial: unit.serial, capacity: unit.capacity || '', batteryHealth: unit.battery_health ?? null });
