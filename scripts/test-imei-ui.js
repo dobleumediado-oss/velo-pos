@@ -18,6 +18,7 @@ app.whenReady().then(async()=>{
       window.api={productUnits:{listForProduct:async()=>({ok:true,data:[]}),create:async input=>{window.__unitCalls.push(input);return {ok:true,created:1}}},techDescriptions:{list:async()=>({ok:true,data:[{name:'Usado',description:'Descripción guardada'}]})},products:{create:async input=>{window.__calls.push(input);return window.__reject?{ok:false,error:'IMEI duplicado'}:{ok:true,id:9,product:{id:9,serialized:1,stock:1,effective_stock:1}}}}};true;
     `);
     await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'../src/js/device-reference.js'),'utf8')+';true;');
+    await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'../src/js/inventario-avanzado.js'),'utf8')+';true;');
     await win.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname,'../src/js/inventario.js'),'utf8')+'\n;true;');
     const result=await win.webContents.executeJavaScript(`(async()=>{
       window.__patch=null;applyInventoryMutation=input=>{window.__patch=input};
@@ -40,10 +41,17 @@ app.whenReady().then(async()=>{
       const existing=__unitCalls.length===1&&__unitCalls[0].productId===33&&__calls.length===2;
       openEntradaMercanciaModal({type:'click'});const entryChoice=document.body.textContent.includes('Dispositivo con IMEI o serial')&&document.body.textContent.includes('Accesorio o insumo por cantidad');
       await abrirRegistroEquipos(DB.products[0]);const manager=[...document.querySelectorAll('button')].some(button=>button.textContent==='Agregar unidad'&&button.getAttribute('onclick')==='openDeviceEntry(33)');
-      openDeviceEntry(33);return {catalog,firstOnly,nextOnly,margin,missingBlocked,retained,duplicateKept,atomic,existing,preselected,entryChoice,manager};
+      // Registro avanzado: plegado y opcional; el registro rápido no manda campos vacíos; si se llena, viaja y puede pedir inspección.
+      const plainPayload=!('imei2' in __unitCalls[0].units[0])&&!('initial_state' in __unitCalls[0].units[0]);
+      window.modalClosed=false;openDeviceEntry(33);document.getElementById('de-imei').value='PRUEBA-AVANZADA';deviceEntryCapture();
+      const boxClosed=!!document.getElementById('de-adv-box')&&!document.getElementById('de-adv-box').open&&document.getElementById('de-adv-box').textContent.includes('Nada de esto es obligatorio');
+      document.getElementById('de-adv-imei2').value='490154203237518';document.getElementById('de-adv-sim_type').value='dual_sim';document.getElementById('de-adv-location').value='Vitrina 1';document.getElementById('de-adv-inspect').checked=true;deviceEntryCapture();
+      await deviceEntryNext();const adv=__unitCalls[__unitCalls.length-1].units[0];
+      const advancedOk=adv.imei==='PRUEBA-AVANZADA'&&adv.imei2==='490154203237518'&&adv.sim_type==='dual_sim'&&adv.location==='Vitrina 1'&&adv.initial_state==='pendiente_inspeccion'&&!('region' in adv)&&!('esim' in adv)&&!('screen_state' in adv);
+      openDeviceEntry(33);return {catalog,firstOnly,nextOnly,margin,missingBlocked,retained,duplicateKept,atomic,existing,preselected,entryChoice,manager,plainPayload,boxClosed,advancedOk};
     })()`);
     assert(Object.values(result).every(Boolean),JSON.stringify(result));
-    await win.webContents.executeJavaScript('window.scrollTo(0,0);document.activeElement?.blur();true;');
+    await win.webContents.executeJavaScript('(()=>{const box=document.getElementById("de-adv-box");if(box)box.open=true;window.scrollTo(0,0);document.activeElement?.blur();return true;})();');
     await new Promise(resolve=>setTimeout(resolve,250));
     if(process.env.VELO_IMEI_PREVIEW_PATH) fs.writeFileSync(process.env.VELO_IMEI_PREVIEW_PATH,(await win.webContents.capturePage()).toPNG());
     console.log('✓ Ingreso TECH en dos pasos: modelo nuevo o existente, vuelta atrás sin perder datos y guardado único al terminar');

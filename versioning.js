@@ -2596,6 +2596,11 @@ const MIGRATIONS = [
     },
   },
   {
+    version: '1.67.6-unit-advanced',
+    description: 'Registro avanzado de equipos: IMEI secundario y atributos opcionales (SIM, región, operador, ubicación, estado de componentes). Aditiva.',
+    run(db) { require('./lib/unit-attributes').ensureSchema(db); },
+  },
+  {
     version: '1.67.5-unit-reservations',
     description: 'Reservas de equipos por cliente con vencimiento y una sola reserva activa por equipo. Aditiva.',
     run(db) { require('./lib/unit-reservations').ensureSchema(db); },

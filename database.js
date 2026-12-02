@@ -12079,6 +12079,11 @@ const productUnitsRepo = {
     if (!imei && !serial) throw new Error('Cada equipo necesita IMEI o serial');
     const duplicate = this.findByImei(imei || serial);
     if (duplicate) throw new Error(`El IMEI o serial ${imei || serial} ya está registrado`);
+    // Registro avanzado (opcional): IMEI secundario único frente a todos los IMEI, seriales y secundarios.
+    const attributes = require('./lib/unit-attributes');
+    const adv = attributes.hasAny(u) ? attributes.normalize(u, { imei }) : null;
+    if (adv && !attributes.hasColumns(db)) throw new Error('El registro avanzado de equipos no está disponible todavía; actualiza la base de datos');
+    if (adv?.imei2 && (this.findByImei(adv.imei2) || (serial && adv.imei2 === serial.toUpperCase()))) throw new Error(`El IMEI secundario ${adv.imei2} ya está registrado`);
     const info = db.prepare(`
       INSERT INTO product_units
         (product_id, imei, serial, condition, status, unit_cost, color, capacity,
@@ -12112,6 +12117,7 @@ const productUnitsRepo = {
       refurb_status: String(u.refurb_status || '').trim(),
       notes:          u.notes || '',
     });
+    if (adv) db.prepare('UPDATE product_units SET imei2=?,extra_json=? WHERE id=?').run(adv.imei2, Object.keys(adv.attrs).length ? JSON.stringify(adv.attrs) : null, Number(info.lastInsertRowid));
     if (branchMode) require('./lib/inventory-branch-units').assignUnitBranch(db, Number(info.lastInsertRowid), options.branchId);
     const lifecycle = require('./lib/unit-lifecycle');
     const newId = Number(info.lastInsertRowid);
@@ -12173,6 +12179,7 @@ const productUnitsRepo = {
   findByImei(imei) {
     const key = String(imei || '').trim();
     if (!key) return null;
+    const byImei2 = require('./lib/unit-attributes').hasColumns(db) ? ' OR UPPER(TRIM(COALESCE(pu.imei2,\'\')))=UPPER(?)' : '';
     return db.prepare(
       `SELECT pu.*,
               p.code AS product_code, p.name AS product_name, p.brand AS product_brand,
@@ -12190,9 +12197,9 @@ const productUnitsRepo = {
          LEFT JOIN sales s ON s.id=pu.sale_id
          LEFT JOIN trade_ins ti ON ti.product_unit_id=pu.id
         WHERE UPPER(TRIM(COALESCE(pu.imei,'')))=UPPER(?)
-           OR UPPER(TRIM(COALESCE(pu.serial,'')))=UPPER(?)
+           OR UPPER(TRIM(COALESCE(pu.serial,'')))=UPPER(?)${byImei2}
         LIMIT 1`
-    ).get(key, key) || null;
+    ).get(...(byImei2 ? [key, key, key] : [key, key])) || null;
   },
   // Marca una unidad como vendida y la enlaza a su venta.
   markSold(unitId, saleId) {
@@ -12230,6 +12237,19 @@ const productUnitsRepo = {
       ? null : Math.max(0, Math.min(100, Number.parseInt(data.battery_health, 10) || 0));
     const capacityMah = data.battery_capacity_mah === '' || data.battery_capacity_mah == null
       ? null : Math.max(0, Math.min(100000, Number.parseInt(data.battery_capacity_mah, 10) || 0));
+    // Registro avanzado: solo si la edición trae esos campos (así no se borran por accidente).
+    const attributes = require('./lib/unit-attributes');
+    if (attributes.hasAny(data) || 'imei2' in data) {
+      if (!attributes.hasColumns(db)) throw new Error('El registro avanzado de equipos no está disponible todavía; actualiza la base de datos');
+      const current = db.prepare('SELECT imei,serial FROM product_units WHERE id=?').get(unit.id);
+      const adv = attributes.normalize(data, { imei: current.imei });
+      if (adv.imei2) {
+        const clash = this.findByImei(adv.imei2);
+        if (clash && Number(clash.id) !== Number(unit.id)) throw new Error(`El IMEI secundario ${adv.imei2} ya está registrado`);
+        if (current.serial && adv.imei2.toUpperCase() === String(current.serial).toUpperCase()) throw new Error('El IMEI secundario no puede ser igual al serial');
+      }
+      db.prepare('UPDATE product_units SET imei2=?,extra_json=? WHERE id=?').run(adv.imei2, Object.keys(adv.attrs).length ? JSON.stringify(adv.attrs) : null, unit.id);
+    }
     db.prepare(`UPDATE product_units SET color=?,capacity=?,battery_health=?,battery_capacity_mah=?,
       sale_description=?,notes=? WHERE id=?`).run(
       String(data.color || '').trim(), String(data.capacity || '').trim(), health, capacityMah,

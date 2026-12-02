@@ -29,7 +29,7 @@
       return `<div class="g2" style="gap:12px">
         ${row('Producto', `${val(u.product.name)} <span class="ts">${val(u.product.code)}</span>`)}
         ${row('Estado', badge(u.stateLabel, tone) + (u.missing ? ' ' + badge('Faltante en conteo', 'r') : ''))}
-        ${row('IMEI', val(u.imei))}${row('Serial', val(u.serial))}
+        ${row('IMEI', val(u.imei))}${u.imei2 ? row('IMEI secundario', val(u.imei2)) : ''}${row('Serial', val(u.serial))}
         ${row('Condición', val([d.specs.condition, d.specs.grade && `Grado ${d.specs.grade}`].filter(Boolean).join(' · ') || null))}
         ${row('Equipo', val([d.specs.capacity, d.specs.color].filter(Boolean).join(' · ') || null))}
         ${row('Sucursal', u.location ? val(u.location.branch) : '<span class="ts">Inventario por sucursal sin activar</span>')}
@@ -50,6 +50,7 @@
         ${row('Salud de batería', s.batteryHealth == null ? '—' : `${s.batteryHealth}%`)}${row('Capacidad de batería', s.batteryCapacityMah == null ? '—' : `${s.batteryCapacityMah} mAh`)}
         ${row('Acondicionamiento', val(s.refurbStatus))}${row('Marca / modelo', val([d.unit.product.brand, d.unit.product.model].filter(Boolean).join(' · ') || null))}</div>
         <div style="margin-top:12px">${row('Descripción para factura', val(s.saleDescription))}</div>
+        ${(s.advanced || []).length ? `<div style="margin-top:12px"><div class="lbl">Registro avanzado</div><div class="g2" style="gap:8px">${s.advanced.map(a => row(a.label, val(a.value))).join('')}</div></div>` : ''}
         <div style="margin-top:12px">${row('Observaciones', val(s.notes))}</div>
         <div class="ts" style="margin-top:12px">Solo se muestran datos registrados; lo que no se capturó aparece como «—».</div>`;
     },
