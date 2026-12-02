@@ -34,6 +34,7 @@ const CHANNEL_SCOPES = {
   'inventoryCount:apply':['products'],
   'inventoryBranch:transfer':['products'],
   'productUnits:transition':['products'],
+  'inventoryTable:bulkState':['products'],
   'inventoryBranch:activate':['products'],
   'purchases:receive':   ['products'],
   // Clientes / cuentas por cobrar.

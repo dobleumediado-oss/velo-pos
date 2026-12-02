@@ -104,6 +104,8 @@
     "test:inventory-finance-ui": "electron --no-sandbox scripts/test-inventory-finance-ui.js",
     "test:inventory-recommendations": "node scripts/run-electron-node.js scripts/test-inventory-recommendations.js",
     "test:inventory-recommendations-ui": "electron --no-sandbox scripts/test-inventory-recommendations-ui.js",
+    "test:inventory-table": "node scripts/run-electron-node.js scripts/test-inventory-table.js",
+    "test:inventory-table-ui": "electron --no-sandbox scripts/test-inventory-table-ui.js",
     "test:inventory-count-ui": "electron --no-sandbox scripts/test-inventory-count-ui.js",
     "test:service-orders": "node scripts/run-electron-node.js scripts/test-service-orders.js",
     "test:tech-premium": "node scripts/run-electron-node.js scripts/test-tech-premium-operations.js",

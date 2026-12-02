@@ -353,6 +353,7 @@ function renderInventario(el) {
           { k: 'por_modelo', l: 'Por Modelo' },
           { k: 'historial',  l: `Historial (${changedProducts.length})` },
           ...(window._vertical?.id === 'auto_parts' ? [{ k: 'consignados', l: 'Consignados' }] : []),
+          ...((window._vertical?.id === 'tech' && typeof window.renderSmartInventory === 'function') ? [{ k: 'avanzada', l: 'Vista avanzada' }] : []),
         ].map(t => h('button', {
           class: `tab ${invTab === t.k ? 'on' : ''}`,
           'data-tab': t.k,
@@ -426,7 +427,12 @@ function renderInvTable() {
   if (!wrap) return;
   wrap.innerHTML = '';
   const productFilters = document.getElementById('inv-product-filters');
-  if (productFilters) productFilters.style.display = (invTab === 'historial' || invTab === 'consignados') ? 'none' : 'flex';
+  if (productFilters) productFilters.style.display = (invTab === 'historial' || invTab === 'consignados' || invTab === 'avanzada') ? 'none' : 'flex';
+
+  if (invTab === 'avanzada' && typeof window.renderSmartInventory === 'function') {
+    window.renderSmartInventory(wrap);
+    return;
+  }
 
   if (invTab === 'consignados') {
     renderInvConsignment(wrap);

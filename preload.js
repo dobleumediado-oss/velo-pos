@@ -48,6 +48,15 @@ const api = {
     getPriceHistory: (data)  => ipcRenderer.invoke('products:getPriceHistory', data),
   },
 
+  inventoryTable: {
+    meta:       (data) => ipcRenderer.invoke('inventoryTable:meta', data),
+    query:      (data) => ipcRenderer.invoke('inventoryTable:query', data),
+    setPrefs:   (data) => ipcRenderer.invoke('inventoryTable:setPrefs', data),
+    saveView:   (data) => ipcRenderer.invoke('inventoryTable:saveView', data),
+    deleteView: (data) => ipcRenderer.invoke('inventoryTable:deleteView', data),
+    export:     (data) => ipcRenderer.invoke('inventoryTable:export', data),
+    bulkState:  (data) => ipcRenderer.invoke('inventoryTable:bulkState', data),
+  },
   inventoryRecs: {
     list:          (data) => ipcRenderer.invoke('inventoryRecs:list', data),
     update:        (data) => ipcRenderer.invoke('inventoryRecs:update', data),

@@ -2156,6 +2156,61 @@ function _unitLifecycleUser(requestUserId) {
   if (require('./src/verticals').activeVerticalId() !== 'tech') throw new Error('El ciclo de vida de equipos solo está disponible en VELO TECH POS');
   return _inventoryAuthorizedUser(requestUserId);
 }
+function _inventoryTableCtx(requestUserId) {
+  const reqUser = _unitLifecycleUser(requestUserId);
+  return { reqUser, canViewCosts: require('./lib/user-operational-permissions').canViewCosts(reqUser) };
+}
+ipcMain.handle('inventoryTable:meta', async (_, { requestUserId } = {}) => {
+  try {
+    const { reqUser, canViewCosts } = _inventoryTableCtx(requestUserId);
+    const prefs = require('./lib/inventory-table-prefs');
+    return { ok: true, data: { ...require('./lib/inventory-query').getMeta(db, { canViewCosts }), prefs: prefs.getPrefs(db, reqUser.id), savedViews: prefs.listViews(db, reqUser.id) } };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('inventoryTable:query', async (_, { requestUserId, params } = {}) => {
+  try {
+    const { canViewCosts } = _inventoryTableCtx(requestUserId);
+    return { ok: true, data: require('./lib/inventory-query').runQuery(db, params || {}, { canViewCosts }) };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('inventoryTable:setPrefs', async (_, { requestUserId, config } = {}) => {
+  try { const { reqUser } = _inventoryTableCtx(requestUserId); return { ok: true, data: require('./lib/inventory-table-prefs').setPrefs(db, reqUser.id, config || {}) }; }
+  catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('inventoryTable:saveView', async (_, { requestUserId, name, config } = {}) => {
+  try { const { reqUser } = _inventoryTableCtx(requestUserId); return { ok: true, data: require('./lib/inventory-table-prefs').saveView(db, reqUser.id, { name, config: config || {} }) }; }
+  catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('inventoryTable:deleteView', async (_, { requestUserId, id } = {}) => {
+  try { const { reqUser } = _inventoryTableCtx(requestUserId); return { ok: true, data: require('./lib/inventory-table-prefs').deleteView(db, reqUser.id, id) }; }
+  catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('inventoryTable:export', async (_, { requestUserId, params, columns } = {}) => {
+  try {
+    const { reqUser, canViewCosts } = _inventoryTableCtx(requestUserId);
+    const sheet = require('./lib/inventory-query').buildExportSheet(db, params || {}, { canViewCosts, columns });
+    if (!sheet.rows.length) return { ok: false, error: 'No hay filas para exportar con estos filtros' };
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, { title: 'Exportar inventario', defaultPath: `Inventario-${sheet.name}.xlsx`, filters: [{ name: 'Libro de Excel', extensions: ['xlsx'] }] });
+    if (canceled || !filePath) return { ok: false, canceled: true };
+    const buffer = await require('./src/main/excel-report').createExcelReportBuffer({ title: 'Inventario', subtitle: `${sheet.rows.length} fila(s) según los filtros aplicados`, sheets: [sheet] });
+    fs.writeFileSync(filePath, buffer);
+    audit(reqUser.id, reqUser.name, 'inventario_exportado', 'products', 0, `${sheet.name}: ${sheet.rows.length} fila(s)${canViewCosts ? '' : ' (sin costos)'}`);
+    return { ok: true, path: filePath, rows: sheet.rows.length };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('inventoryTable:bulkState', async (_, { requestUserId, unitIds, toState, reason } = {}) => {
+  try {
+    const { reqUser } = _inventoryTableCtx(requestUserId);
+    const ids = [...new Set((Array.isArray(unitIds) ? unitIds : []).map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 200);
+    if (!ids.length) return { ok: false, error: 'Selecciona al menos un equipo' };
+    const lifecycle = require('./lib/unit-lifecycle'); const results = [];
+    for (const id of ids) {
+      try { lifecycle.transition(db, { unitId: id, toState, reason, userId: Number(reqUser.id) }); results.push({ id, ok: true }); audit(reqUser.id, reqUser.name, 'equipo_cambio_estado', 'product_units', id, `${toState} | ${reason} (masivo)`); }
+      catch (e) { results.push({ id, ok: false, error: e.message }); }
+    }
+    return { ok: true, data: { results, changed: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok).length } };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('inventoryRecs:list', async (_, { requestUserId, status, refresh } = {}) => {
   try {
     const reqUser = _unitLifecycleUser(requestUserId);

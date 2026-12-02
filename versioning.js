@@ -2596,6 +2596,11 @@ const MIGRATIONS = [
     },
   },
   {
+    version: '1.67.4-inventory-table-prefs',
+    description: 'Preferencias de tabla y vistas guardadas de inventario por usuario. Aditiva.',
+    run(db) { require('./lib/inventory-table-prefs').ensureSchema(db); },
+  },
+  {
     version: '1.67.3-inventory-recommendations',
     description: 'Recomendaciones de inventario con estado (abierta, resuelta, descartada, pospuesta). Aditiva.',
     run(db) { require('./lib/inventory-recommendations').ensureSchema(db); },
