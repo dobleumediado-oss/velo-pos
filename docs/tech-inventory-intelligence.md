@@ -242,6 +242,44 @@ Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **
 
 El texto completo del prompt de la iniciativa no estaba en el mensaje ni en el repositorio; solo se contó con la lista de requisitos del relevo. Experiencia de inventario, ficha de dispositivos, inteligencia financiera y reposición quedan **sin comenzar** hasta que el modelo por sucursal esté completo, como se acordó.
 
+## Cierre de la iniciativa (2 dic 2026): estado y plan de publicación
+
+### Qué queda en la rama
+Rama `codex/inventario-sucursal-recuperacion`, 21 commits sobre `b48b338` (línea 1.67.0): 81 archivos, +5,849 −141. Seis migraciones **aditivas** (`1.67.1` a `1.67.6`): tablas del inventario por sucursal, ciclo de vida de equipos, recomendaciones, preferencias de tabla, reservas de equipos y registro avanzado. Nada destructivo: no se borra ni reescribe ninguna tabla existente.
+
+### Qué está apagado hasta que alguien lo active
+- **Inventario por sucursal:** sigue desactivado hasta que un administrador lo active con la pantalla «Sucursales» (respaldo previo y verificación incluidos). Sin eso, todo se comporta como antes.
+- **Todas las pantallas nuevas son solo de VELO TECH POS:** VELO POS (auto repuestos) conserva su encabezado y su tabla; una prueba monta el inventario real en ambas verticales.
+- **Los equipos existentes no se reclasifican:** su estado sale del estado antiguo; no se inventan sucursales, ubicaciones ni atributos.
+
+### Antes de publicar (no se ha hecho nada de esto)
+1. **Decisión de integración:** esta rama parte de la línea 1.67.0, no de `main` (que está muy atrás). Hay que decidir el destino (rama de release) y el número de versión (propuesta: `1.68.0`, porque suma funcionalidad y migraciones; requiere subir `package.json` y el `CHANGELOG.md`).
+2. **Push de la rama** (requiere aprobación): dispara la **Validación Windows** (`windows-readiness.yml` corre en ramas `codex/**`). Debe quedar en verde para el commit exacto a publicar. Hoy **no** se ha corrido, y `test:tech-readiness` falla en el entorno local por `test-c5-runtime-dependencies.cjs` (la versión instalada de `electron-updater` reenvía `Authorization` al cambiar de origen; es ajeno a esta iniciativa y hay que resolverlo o confirmar que el CI instala la versión correcta).
+3. **Sandbox VELO** (repo de Cloud): obligatorio por regla del proyecto. Esta iniciativa no toca `lib/cloud-direct*.js`, pero la regla exige las dos compuertas en verde.
+4. **Ensayo de migraciones sobre una COPIA de la base de un cliente real** (no se ha hecho; nadie debe tocar `data/velo.db`): arrancar la app contra la copia, comprobar que corren `1.67.1`–`1.67.6`, que `integrity_check` da `ok` y que el inventario y las ventas se ven igual. Si el cliente es TECH, ensayar también la activación por sucursal sobre otra copia.
+5. **Instaladores de prueba:** Actions → Validación Windows → Run workflow con `buildPilot` (construye los cuatro instaladores sin publicarlos) y probar en una PC con Windows: arranque, Inventario, una venta de equipo, etiquetas con la impresora real y lectura del QR con un lector.
+6. `npm run release:check` ya pasa en local (107 módulos del proceso principal cubiertos por `build.files`).
+
+### Pasos de publicación (solo con aprobación explícita para cada acción)
+1. Subir versión y changelog en un commit aparte; revisar el diff final.
+2. Push de la rama → esperar Validación Windows y Sandbox VELO en verde.
+3. Integrar en la rama de release acordada.
+4. `git tag v1.68.0 && git push origin v1.68.0` → `release.yml` compila y publica las cuatro ediciones; `electron-updater` las ofrece a los clientes **de forma automática**.
+5. Verificar después de publicar: versión realmente publicada en el release, que cada edición recibe su canal (`latest.yml`, `latest-tech.yml`, `server.yml`, `server-tech.yml`), arranque de un cliente TECH real, módulo de Inventario, y que un cliente de VELO POS no ve cambios.
+
+### Plan de reversa
+- **Antes del tag:** descartar la rama; no hay efecto en clientes.
+- **Después del tag:** no se borra la versión mala (los clientes que ya actualizaron la tienen). Se publica una versión nueva que revierta los commits (`git revert` de la serie) o un parche. Las migraciones son aditivas: una versión anterior ignora las tablas y columnas nuevas y funciona; las ventas y el stock global se mantienen coherentes porque el inventario por sucursal actualiza también `products.stock`.
+- **Si un cliente activó el inventario por sucursal y hay que volver atrás:** cerrar la app en todas las terminales y restaurar `velo_pre_sucursales_*.db` (se pierde lo operado desde la activación). La app no ofrece «desactivar».
+- **Respaldo:** la app ya hace respaldo diario y cada 6 h; antes de actualizar un cliente conviene un respaldo manual.
+
+### Limitaciones reales (para decidir, no para ocultar)
+- **No verificado en una app completa ni en Windows:** todo se probó con bases temporales, ventanas de prueba y el `inventario.js` real montado en una ventana; ninguna prueba arrancó la aplicación completa con un negocio real.
+- **No verificado con hardware:** impresión de etiquetas en una impresora real y lectura del QR con un lector o cámara.
+- **Cloud:** no se tocó (la iniciativa se hizo en Desktop; la rama de Cloud `codex/tech-inventory-intelligence-cloud` sigue en `251b3d7`, sin probar).
+- **Fugas de costos fuera del inventario:** reportes, compras, ventas y contabilidad aún pueden mostrar costos a usuarios con acceso a esos módulos; el servidor confía en el `requestUserId` que envía la pantalla.
+- **Sin empezar:** rediseño visual premium (vidrio, microinteracciones, modo oscuro), depreciación comercial configurable, diagnóstico por checklist, fotografías y documentos, trade-in y consignación contrastados con la contabilidad, escaneo con cámara, QR en el POS, venta cruzada con accesorios compatibles, tiempo de entrega del proveedor, importación de productos por cantidad y exportación CSV.
+
 ## Verificación
 
 `npm run test:inventory-branch-opening` (apertura, concurrencia, esquema, devoluciones y ventas/cobro/compras) y `npm run test:inventory-intelligence`.
