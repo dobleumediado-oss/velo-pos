@@ -9,9 +9,10 @@
   const money = n => (n == null ? '—' : (typeof fmt === 'function' ? fmt(Number(n)) : `RD$ ${Number(n).toFixed(2)}`));
   const SEV = { high: ['Alta', 'r'], medium: ['Media', 'a'], low: ['Baja', 'n'] };
   const KIND = { agotado_con_demanda: 'Agotado con demanda', demanda_comprobada: 'Demanda comprobada', sobreinventario: 'Sobreinventario', sin_ventas: 'Sin ventas', agotado_sin_ventas: 'Agotado sin ventas' };
-  let st = { tab: 'recs', status: 'abierta', recs: null, repl: null, counts: null, canBuy: false };
+  let st = { tab: 'recs', status: 'abierta', recs: null, repl: null, counts: null, canBuy: false, inline: null };
 
   const find = code => {
+    if (st.inline && typeof window.openSmartInventory === 'function') { window.openSmartInventory({ view: 'productos', search: code }); return; }
     closeModal();
     const input = document.querySelector('#inv-product-filters input');
     if (input) { input.value = code; input.dispatchEvent(new Event('input', { bubbles: true })); input.scrollIntoView({ block: 'center' }); }
@@ -61,7 +62,13 @@
         <div class="ts" style="margin-top:4px">Crea una orden pendiente de recepción en Compras; no cambia existencias hasta recibirla.</div>` : ''}`;
   }
 
+  function paintInlineRepl() {
+    st.inline.innerHTML = `<div class="card" style="padding:16px"><div class="modal-title">Reposición</div><div class="modal-sub">Necesidades de compra según demanda comprobada, reservas y compras pendientes. Nunca compra por sí sola.</div><div style="margin-top:10px">${replPane()}</div></div>`;
+    document.getElementById('repl-po')?.addEventListener('click', createOrder);
+  }
+
   function paint() {
+    if (st.inline) { paintInlineRepl(); return; }
     const tabs = [['recs', 'Recomendaciones'], ['repl', 'Reposición']];
     openModal(`<div class="modal-title">Recomendaciones y reposición</div>
       <div class="modal-sub">Se calculan con datos reales y nunca cambian precios ni existencias por sí solas.</div>
@@ -120,11 +127,18 @@
     const res = await window.api.purchases.create({ supplierId, supplierName: supplier?.name || '', items, notes: 'Creada desde sugerencias de reposición (revisar antes de enviar)', userId: user()?.id }).catch(e => ({ ok: false, error: e.message }));
     if (!res?.ok) { btn.disabled = false; msg.style.color = 'var(--red)'; msg.textContent = res?.error || 'No se pudo crear la orden.'; return; }
     if (typeof toast === 'function') toast(`Orden de compra #${res.poId || res.id || ''} creada como pendiente`, 'ok');
-    await loadRepl(); await loadRecs(st.status, true);
+    await loadRepl();
+    if (st.inline) paint(); else await loadRecs(st.status, true);
   }
 
   window.openInventoryRecommendations = async function openInventoryRecommendations() {
-    st = { tab: 'recs', status: 'abierta', recs: null, repl: null, counts: null, canBuy: false };
+    st = { tab: 'recs', status: 'abierta', recs: null, repl: null, counts: null, canBuy: false, inline: null };
     await loadRecs('abierta', true);
+  };
+  // Reposición dentro de la página (área «Reposición» del inventario).
+  window.renderInventoryReplenishment = async function renderInventoryReplenishment(wrap) {
+    st = { tab: 'repl', status: 'abierta', recs: null, repl: null, counts: null, canBuy: false, inline: wrap };
+    wrap.innerHTML = '<div class="ts" style="padding:16px">Calculando…</div>';
+    await loadRepl(); paint();
   };
 })();

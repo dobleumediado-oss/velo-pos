@@ -228,7 +228,9 @@ function renderInventario(el) {
       h('div', { class: 'sec-title' }, 'Inventario'),
       h('div', { class: 'sec-sub', id: 'inv-header-stats' }, invHeaderStatsText())
     ),
-    h('div', { class: 'flex mobile-module-actions', style: { gap: '8px' } },
+    h('div', { class: 'flex mobile-module-actions', style: { gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+      // VELO TECH: encabezado compacto (acciones principales + «Más operaciones»); el resto de verticales no cambia.
+      ...((window._vertical?.id === 'tech' && typeof window.invTechHeaderActions === 'function') ? window.invTechHeaderActions(h) : [
       ...((window._vertical && window._vertical.serialized) ? [h('button', {
         class: 'btn btn-out btn-sm',
         onclick: openBuscarImeiModal,
@@ -288,8 +290,12 @@ function renderInventario(el) {
         onclick: () => openProductoModal(),
         html: `${svg('plus')} ${vterm('new_product', 'Nuevo Producto')}`
       })
+      ])
     )
   ));
+
+  // Áreas del inventario TECH (Resumen, Dispositivos, Accesorios…); la tabla clásica vive en «Resumen».
+  if (window._vertical?.id === 'tech' && typeof window.invAreaNav === 'function') el.appendChild(window.invAreaNav(h));
 
   // ── Métricas ─────────────────────────────────
   const metWrap = h('div', { class: 'metrics mobile-summary-metrics',
@@ -353,7 +359,6 @@ function renderInventario(el) {
           { k: 'por_modelo', l: 'Por Modelo' },
           { k: 'historial',  l: `Historial (${changedProducts.length})` },
           ...(window._vertical?.id === 'auto_parts' ? [{ k: 'consignados', l: 'Consignados' }] : []),
-          ...((window._vertical?.id === 'tech' && typeof window.renderSmartInventory === 'function') ? [{ k: 'avanzada', l: 'Vista avanzada' }] : []),
         ].map(t => h('button', {
           class: `tab ${invTab === t.k ? 'on' : ''}`,
           'data-tab': t.k,
@@ -427,10 +432,17 @@ function renderInvTable() {
   if (!wrap) return;
   wrap.innerHTML = '';
   const productFilters = document.getElementById('inv-product-filters');
-  if (productFilters) productFilters.style.display = (invTab === 'historial' || invTab === 'consignados' || invTab === 'avanzada') ? 'none' : 'flex';
+  window.invRepaintAreas?.();
+  const invAreaTabs = ['avanzada', 'movimientos', 'auditoria', 'reposicion', 'inteligencia'];
+  if (productFilters) productFilters.style.display = (invTab === 'historial' || invTab === 'consignados' || invAreaTabs.includes(invTab)) ? 'none' : 'flex';
 
   if (invTab === 'avanzada' && typeof window.renderSmartInventory === 'function') {
     window.renderSmartInventory(wrap);
+    return;
+  }
+
+  if (['movimientos', 'auditoria', 'reposicion', 'inteligencia'].includes(invTab) && typeof window.renderInvArea === 'function') {
+    window.renderInvArea(wrap, invTab);
     return;
   }
 

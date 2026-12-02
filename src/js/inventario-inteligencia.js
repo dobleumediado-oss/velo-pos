@@ -9,7 +9,7 @@
   const money = n => (n == null ? '—' : (typeof fmt === 'function' ? fmt(Number(n)) : `RD$ ${Number(n).toFixed(2)}`));
   const num = n => (n == null ? '—' : Number(n).toLocaleString('es-DO'));
   const pct = n => (n == null ? '—' : `${n}%`);
-  let state = { days: 90, data: null };
+  let state = { days: 90, data: null, inline: null };
 
   const kpi = (label, value, sub, tone) => `<div class="metric" style="min-width:150px"><div class="met-label">${esc(label)}</div>
     <div class="met-val" ${tone ? `style="color:var(--${tone})"` : ''}>${value}</div>${sub ? `<div class="ts">${sub}</div>` : ''}</div>`;
@@ -60,15 +60,17 @@
       ${section('Rotación y cobertura', rotation, false).replace('<details ', '<details id="iip-rot" ')}
       ${f.visible ? section('Concentración del capital por marca', brands || '<span class="ts">Sin datos.</span>') : ''}
       ${f.visible ? section('Ventas por debajo del costo', belowTable) : ''}
-      <div class="modal-foot"><button class="btn btn-out" id="iip-close">Cerrar</button></div>`;
+      ${state.inline ? '' : '<div class="modal-foot"><button class="btn btn-out" id="iip-close">Cerrar</button></div>'}`;
   }
 
   function paint() {
-    openModal(render(), 'inv-mobile-modal');
+    if (state.inline) state.inline.innerHTML = `<div class="card" style="padding:16px">${render()}</div>`;
+    else openModal(render(), 'inv-mobile-modal');
     document.getElementById('iip-close')?.addEventListener('click', closeModal);
     document.getElementById('iip-days')?.addEventListener('change', e => load(Number(e.target.value)));
     document.querySelector('[data-iip-toggle="rot"]')?.addEventListener('click', e => { e.preventDefault(); const el = document.getElementById('iip-rot'); if (el) { el.open = true; el.scrollIntoView({ block: 'nearest' }); } });
     document.querySelectorAll('[data-iip-find]').forEach(btn => btn.addEventListener('click', () => {
+      if (state.inline && typeof window.openSmartInventory === 'function') { window.openSmartInventory({ view: 'productos', search: btn.dataset.iipFind }); return; }
       closeModal();
       const input = document.querySelector('#inv-product-filters input');
       if (input) { input.value = btn.dataset.iipFind; input.dispatchEvent(new Event('input', { bubbles: true })); input.scrollIntoView({ block: 'center' }); }
@@ -82,5 +84,7 @@
     state.data = res.data; paint();
   }
 
-  window.openInventoryIntelligence = () => load(state.days);
+  window.openInventoryIntelligence = () => { state.inline = null; return load(state.days); };
+  // Misma información dentro de la página (área «Inteligencia» del inventario).
+  window.renderInventoryIntelligence = wrap => { state.inline = wrap; return load(state.days); };
 })();

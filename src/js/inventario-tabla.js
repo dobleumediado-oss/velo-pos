@@ -193,6 +193,12 @@
       meta = res.data; S.views = meta.savedViews || [];
       if (meta.prefs) Object.assign(S, { view: meta.prefs.view, columns: meta.prefs.columns, density: meta.prefs.density, pageSize: meta.prefs.pageSize, sort: meta.prefs.sort, filters: meta.prefs.filters, search: meta.prefs.search, filtersOpen: Object.keys(meta.prefs.filters).length > 0 });
     }
+    // Una «preselección» (desde las áreas del inventario) fija vista, filtros y búsqueda una sola vez.
+    const preset = window.__smartPreset; window.__smartPreset = null;
+    if (preset) {
+      S.view = meta.views.includes(preset.view) ? preset.view : 'productos'; S.filters = preset.filters || {}; S.search = preset.search || ''; S.page = 1;
+      S.sort = { key: meta.columns[S.view].find(c => c.sort)?.sort || 'name', dir: 'asc' }; S.filtersOpen = Object.keys(S.filters).length > 0; S.selected.clear(); S.expanded.clear();
+    }
     wrapEl = wrap; paintAll(); await load();
   };
 })();

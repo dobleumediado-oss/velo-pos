@@ -86,6 +86,14 @@ esta rama v1.67.0.
 - **Exportación:** Excel con todas las filas del filtro y solo las columnas visibles y permitidas; queda auditada.
 - **Datos:** `received_at`, `warranty_until`, proveedor, sucursal y estado salen de los registros; lo no registrado se muestra «—».
 
+## Áreas del inventario (VELO TECH)
+
+- **Navegación:** barra de 8 áreas sobre la pantalla de Inventario (`src/js/inventario-areas.js`); la tabla clásica, sus pestañas y todas las operaciones existentes se conservan dentro de **Resumen**. VELO POS (auto repuestos) no cambia: conserva su encabezado y no tiene áreas.
+- **Qué abre cada área (sin duplicar módulos):** Resumen = métricas, alertas y tabla clásica · Dispositivos = Vista avanzada de equipos individuales · Accesorios e insumos = Vista avanzada de productos por cantidad · Servicios = módulo de Servicio técnico existente · Movimientos = libro nuevo · Reposición = reposición sugerida (en página) · Auditoría = conteo físico + historial de acciones · Inteligencia = indicadores (en página).
+- **Movimientos y Auditoría** (`lib/inventory-ledger.js`, IPC `inventoryLedger:query`): movimientos de existencias y cambios de estado de equipos con usuario, motivo, sucursal y factura; historial de acciones del inventario. Búsqueda sin acentos, filtros por tipo y fechas, orden y paginación en el servidor. **Sin el permiso de costos el texto de auditoría con costos o importes se oculta** y no se puede deducir buscándolo.
+- **Encabezado compacto:** búsqueda rápida (un número largo busca por IMEI), sucursal de la terminal (rojo si el modelo está activo y la terminal no tiene sucursal), «Alertas (n)» con las recomendaciones abiertas, «Accesorio o insumo», «Ingresar dispositivo» y un menú «Más operaciones» con Buscar IMEI, Descripciones, Entrada de mercancía, Mover categoría, PDF, Excel, Recomendaciones y Sucursales/traslados. El conteo físico pasó a **Auditoría**.
+- **Pruebas:** `npm run test:inventory-ledger`, `test:inventory-areas-ui` y `test:inventory-integration-ui` (monta el `inventario.js` real en TECH y en VELO POS y falla si hay errores de consola). Todas están en la batería `npm test`.
+
 ## Verificación
 
 `node scripts/test-inventory-intelligence.js` comprueba conteos, mínimos,
@@ -128,8 +136,8 @@ Estados: **F** existente y funcional · **M** existe, necesita mejoras · **P** 
 
 | § | Requisito | Estado | Evidencia / falta |
 | --- | --- | --- | --- |
-| 5–6 | Navegación por áreas (Resumen, Dispositivos, Accesorios, Servicios, Movimientos, Reposición, Auditoría, Inteligencia) y encabezado rediseñado | N | `src/js/inventario.js` (2871 líneas, supera el objetivo de 1000) es una sola pantalla; sin las ocho áreas. |
-| 6 | Estilo VELO Experience premium | N | Sin trabajo visual en inventario. |
+| 5–6 | Navegación por áreas (Resumen, Dispositivos, Accesorios, Servicios, Movimientos, Reposición, Auditoría, Inteligencia) y encabezado rediseñado | P | Implementadas las 8 áreas y el encabezado compacto en VELO TECH (ver sección «Áreas del inventario»). Falta el rediseño visual premium del resto de la pantalla (vidrio, microinteracciones, modo oscuro revisado) y una pantalla propia para «Servicios» (hoy lleva al módulo de taller). |
+| 6 | Estilo VELO Experience premium | N | Sin trabajo visual específico; las pantallas nuevas usan los componentes existentes. |
 | 7 | Dashboard financiero (capital, valor, margen, inmovilizado) | P | Panel «Inteligencia» (Inventario → Inteligencia): capital invertido, valor comercial neto, beneficio y margen potenciales, referencias vs unidades, sin rotación, ventas bajo costo, calidad de datos, antigüedad, rotación y concentración por marca, con jerarquía principal/secundaria/expandible. Falta: capital inmovilizado como cifra propia, garantías por vencer, discrepancias de conteo y filtro por sucursal/almacén en pantalla. |
 | 7, 26 | Ocultar costos/márgenes por permiso | P |
 | 8 | Modelo → variante → unidad | P | `product_units` tiene IMEI, serial, condición, grado, batería, color, capacidad, proveedor, compra, garantía. Faltan IMEI2 en unidades, SKU/ubicación/vitrina, SIM/eSIM, región, fotos, documentos, costos atribuibles y precios por unidad. `catalogo-dispositivos.md` cubre el catálogo de modelos. |

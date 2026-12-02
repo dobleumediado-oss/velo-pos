@@ -48,6 +48,9 @@ const api = {
     getPriceHistory: (data)  => ipcRenderer.invoke('products:getPriceHistory', data),
   },
 
+  inventoryLedger: {
+    query: (data) => ipcRenderer.invoke('inventoryLedger:query', data),
+  },
   inventoryTable: {
     meta:       (data) => ipcRenderer.invoke('inventoryTable:meta', data),
     query:      (data) => ipcRenderer.invoke('inventoryTable:query', data),
@@ -75,6 +78,7 @@ const api = {
   inventoryBranch: {
     transfer: (data) => ipcRenderer.invoke('inventoryBranch:transfer', data),
     status: (data) => ipcRenderer.invoke('inventoryBranch:status', data),
+    current: (data) => ipcRenderer.invoke('inventoryBranch:current', data),
     productStock: (data) => ipcRenderer.invoke('inventoryBranch:productStock', data),
     transfers: (data) => ipcRenderer.invoke('inventoryBranch:transfers', data),
     activate: (data) => ipcRenderer.invoke('inventoryBranch:activate', data),

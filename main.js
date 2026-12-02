@@ -2160,6 +2160,22 @@ function _inventoryTableCtx(requestUserId) {
   const reqUser = _unitLifecycleUser(requestUserId);
   return { reqUser, canViewCosts: require('./lib/user-operational-permissions').canViewCosts(reqUser) };
 }
+ipcMain.handle('inventoryLedger:query', async (_, { requestUserId, params } = {}) => {
+  try {
+    const { canViewCosts } = _inventoryTableCtx(requestUserId);
+    return { ok: true, data: require('./lib/inventory-ledger').runLedger(db, params || {}, { canViewCosts }) };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+// Sucursal de ESTA terminal para el encabezado; si el modelo está activo y la terminal no tiene sucursal, lo avisa.
+ipcMain.handle('inventoryBranch:current', async (_, { requestUserId } = {}) => {
+  try {
+    _unitLifecycleUser(requestUserId);
+    const tb = require('./lib/inventory-terminal-branch');
+    if (!tb.branchModeActive(db)) return { ok: true, data: { active: false } };
+    try { const id = tb.resolveTerminalBranch(db, _reqTerminalId()); return { ok: true, data: { active: true, branchId: id, branchName: db.prepare('SELECT name FROM branches WHERE id=?').get(id)?.name || null } }; }
+    catch (e) { return { ok: true, data: { active: true, branchId: null, branchName: null, warning: e.message } }; }
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('inventoryTable:meta', async (_, { requestUserId } = {}) => {
   try {
     const { reqUser, canViewCosts } = _inventoryTableCtx(requestUserId);
