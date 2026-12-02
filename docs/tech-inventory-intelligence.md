@@ -65,6 +65,16 @@ esta rama v1.67.0.
 - **Sucursales:** el motor admite filtrar existencias por sucursal; las ventas históricas no tienen sucursal y se cuentan completas. La pantalla aún no ofrece ese filtro.
 - **Es solo lectura:** no cambia precios, costos ni existencias; las recomendaciones automáticas con estado (resolver/descartar) y la reposición siguen pendientes.
 
+## Recomendaciones y reposición
+
+- **Dónde:** Inventario → «Recomendaciones» (solo VELO TECH POS, administradores de inventario). `lib/inventory-recommendations.js`, `lib/inventory-replenishment.js`, IPC `inventoryRecs:list|update|replenishment`, pantalla `src/js/inventario-recomendaciones.js`. Migración aditiva `1.67.3` (tabla `inventory_recommendations`). Pruebas: `npm run test:inventory-recommendations`, `npm run test:inventory-recommendations-ui`.
+- **Tipos (todas con datos reales):** precio bajo el costo, costo incompleto, sin precio, mayorista bajo el costo, capital inmovilizado, concentración por marca, agotado con demanda / reposición sugerida, stock bajo, exceso de inventario, candidato a liquidación, diagnóstico pendiente (equipo ≥ 3 días sin avanzar), IMEI con formato inconsistente (15 dígitos y Luhn) y conteo físico sin terminar (≥ 7 días).
+- **Ciclo:** se recalculan al abrir el panel. Una recomendación nueva queda *abierta*; si la condición desaparece se cierra sola («ya no se cumple»); *descartada* (exige motivo) se respeta aunque la condición siga; *pospuesta* vuelve a abrirse al vencer; *resuelta* manualmente se reabre si la condición persiste. Una clave única evita duplicados.
+- **Umbrales:** concentración por marca 50 % (`inventory_brand_concentration_pct`) y capital con más de 180 días 25 % (`inventory_aged_capital_pct`), editables en ajustes; sin pantalla propia todavía.
+- **Permisos:** las recomendaciones que usan costos, márgenes o capital (y su impacto en RD$) solo se listan y se pueden gestionar con «Ver costos y márgenes». La reposición oculta el último costo sin ese permiso.
+- **Reposición:** sugerido = ⌈ velocidad × cobertura deseada (30 días) + mínimo − disponible − compras pendientes ⌉, solo si hubo ventas en el período. Disponible = existencia − reservas de preventa y taller. **No** se sugiere comprar un agotado sin ventas ni un exceso. «Crear orden de compra» usa `purchases:create` (permiso del módulo Compras): queda *pendiente* de recepción y no cambia existencias.
+- **Nada se ejecuta solo:** las recomendaciones nunca cambian precios, costos ni existencias.
+
 ## Verificación
 
 `node scripts/test-inventory-intelligence.js` comprueba conteos, mínimos,
@@ -116,8 +126,8 @@ Estados: **F** existente y funcional · **M** existe, necesita mejoras · **P** 
 | 10 | Ficha 360° | P | Implementada (ver sección «Ficha 360° del equipo»): 8 pestañas con datos reales, abre desde la lista de equipos y desde la búsqueda por IMEI. Faltan fotografías y documentos, diagnóstico por checklist ligado a la unidad, acciones de precio/reserva/etiqueta/QR y abrir por QR. |
 | 11–12 | Tabla inteligente, vistas guardadas, filtros, paginación servidor | P | Desktop: existe listado con filtros básicos; sin columnas configurables ni vistas guardadas. Cloud: selector de columnas con `localStorage` (no persiste en servidor). |
 | 13–14 | Motor financiero, antigüedad, rotación, ABC | P | `lib/inventory-finance.js` (ver sección «Motor financiero»). Faltan: rotación contable y GMROI (sin inventario promedio histórico), antigüedad de productos por cantidad (sin lotes), depreciación configurable, historial de costos/precios, rentabilidad por proveedor/categoría y precio de equilibrio. |
-| 15 | Motor de recomendaciones con estado | P | Solo alertas de agotado/bajo (`8b0a03e`); sin severidad/estado/descartar. |
-| 16 | Reposición inteligente | N | `reposici` no aparece en la UI; sin velocidad de venta ni integración con compras. |
+| 15 | Motor de recomendaciones con estado | P | Implementado (ver sección «Recomendaciones y reposición»): tipo, severidad, motivo, datos, impacto, registros afectados, acción, fecha y estado (abierta, resuelta, descartada, pospuesta), sin duplicados. Faltan: venta cruzada con accesorios compatibles (requiere compatibilidad registrada), reservas por vencer y transferencias pendientes (no hay datos/estado), y umbrales configurables desde pantalla (hoy por ajustes). |
+| 16 | Reposición inteligente | P | Implementada: existencias, reservas, compras pendientes, velocidad de venta, mínimo y cobertura deseada; distingue agotado con demanda, demanda comprobada, sin ventas, agotado sin ventas y sobreinventario; crea la orden de compra por el módulo Compras con sus permisos. Falta: tiempo de entrega del proveedor y estado «descontinuado» (no existen en el sistema), y aprobación propia de la orden más allá del estado pendiente.
 | 17 | Trazabilidad por IMEI (línea de tiempo) | P | `product_unit_events` registra ingreso, venta, anulación y cambios de estado con usuario y motivo; se ve en la pantalla de estado. Faltan cambios de precio/costo, traslados, diagnósticos y reservas dentro de la misma línea. |
 | 18 | Diagnóstico con checklist | P | Existe recepción/diagnóstico en taller (`service_orders`); no hay checklist ligado a la unidad de inventario. |
 | 19 | Accesorios y compatibilidad | P | `tech_product_compatibility` existe (catálogo); sin venta cruzada en POS. |

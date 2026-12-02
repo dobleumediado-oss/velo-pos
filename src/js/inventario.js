@@ -258,6 +258,11 @@ function renderInventario(el) {
         onclick: openInvCountWindow,
         html: `${svg('check')} Conteo físico`
       }),
+      ...((window._vertical?.id === 'tech' && typeof window.openInventoryRecommendations === 'function') ? [h('button', {
+        class: 'btn btn-out btn-sm',
+        onclick: () => window.openInventoryRecommendations(),
+        html: `${svg('alert')} Recomendaciones`
+      })] : []),
       ...((window._vertical?.id === 'tech' && typeof window.openInventoryIntelligence === 'function') ? [h('button', {
         class: 'btn btn-out btn-sm',
         onclick: () => window.openInventoryIntelligence(),

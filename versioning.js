@@ -2596,6 +2596,11 @@ const MIGRATIONS = [
     },
   },
   {
+    version: '1.67.3-inventory-recommendations',
+    description: 'Recomendaciones de inventario con estado (abierta, resuelta, descartada, pospuesta). Aditiva.',
+    run(db) { require('./lib/inventory-recommendations').ensureSchema(db); },
+  },
+  {
     version: '1.67.2-unit-lifecycle',
     description: 'Ciclo de vida de equipos: estado interno opcional e historial de eventos. Aditiva; no reclasifica equipos existentes.',
     run(db) { require('./lib/unit-lifecycle').ensureSchema(db); },

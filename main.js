@@ -2156,6 +2156,33 @@ function _unitLifecycleUser(requestUserId) {
   if (require('./src/verticals').activeVerticalId() !== 'tech') throw new Error('El ciclo de vida de equipos solo está disponible en VELO TECH POS');
   return _inventoryAuthorizedUser(requestUserId);
 }
+ipcMain.handle('inventoryRecs:list', async (_, { requestUserId, status, refresh } = {}) => {
+  try {
+    const reqUser = _unitLifecycleUser(requestUserId);
+    const recs = require('./lib/inventory-recommendations');
+    const canViewCosts = require('./lib/user-operational-permissions').canViewCosts(reqUser);
+    const sync = refresh ? recs.refresh(db, {}) : null;
+    return { ok: true, data: { items: recs.list(db, { status: status || 'abierta', canViewCosts }), counts: recs.counts(db, { canViewCosts }), sync } };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('inventoryRecs:update', async (_, { requestUserId, id, status, note, snoozeDays } = {}) => {
+  try {
+    const reqUser = _unitLifecycleUser(requestUserId);
+    const canViewCosts = require('./lib/user-operational-permissions').canViewCosts(reqUser);
+    const updated = require('./lib/inventory-recommendations').setStatus(db, { id, status, note, snoozeDays, userId: Number(reqUser.id), canViewCosts });
+    audit(reqUser.id, reqUser.name, 'recomendacion_inventario', 'inventory_recommendations', Number(id), `${status}${note ? ' | ' + note : ''}`);
+    return { ok: true, data: updated };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('inventoryRecs:replenishment', async (_, { requestUserId, days, coverageDays } = {}) => {
+  try {
+    const reqUser = _unitLifecycleUser(requestUserId);
+    const canViewCosts = require('./lib/user-operational-permissions').canViewCosts(reqUser);
+    const data = require('./lib/inventory-replenishment').getReplenishment(db, { days: Number(days) || 90, coverageDays: Number(coverageDays) || 30 });
+    if (!canViewCosts) data.items = data.items.map(({ lastCost, ...rest }) => rest);
+    return { ok: true, data };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('inventoryFinance:overview', async (_, { requestUserId, days, branchId } = {}) => {
   try {
     const reqUser = _unitLifecycleUser(requestUserId);
