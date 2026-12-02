@@ -19,8 +19,14 @@ if [ "${1:-}" = '--check-only' ]; then
   exit 0
 fi
 : "${GITHUB_SHA:?Falta el commit}" "${GH_TOKEN:?Falta acceso a GitHub}"
-# No confundir un error de API con ausencia de release. Los tags son únicos;
-# si ya existe un borrador o release, gh create falla y no se sobrescribe nada.
+# No confundir un error de API con ausencia de release. Un tag existente en el
+# espejo puede apuntar a otro commit; no dejar que --target lo ignore en silencio.
+for repo in "$primary" "$mirror"; do
+  existing=$(gh release list --repo "$repo" --limit 1000 --json tagName --jq "[.[] | select(.tagName == \"$tag\")] | length")
+  [ "$existing" = 0 ] || { echo "Ya existe un release o borrador $tag en $repo"; exit 1; }
+  refs=$(gh api "repos/$repo/git/matching-refs/tags/$tag" --jq "[.[] | select(.ref == \"refs/tags/$tag\")] | length")
+  [ "$refs" = 0 ] || { echo "Ya existe el tag $tag en $repo"; exit 1; }
+done
 gh release create "$tag" --repo "$primary" --target main --draft --title "$tag" --notes "Velo POS $tag" "${exes[@]}" "${maps[@]}" "${ymls[@]}"
 gh release create "$tag" --repo "$mirror" --target "$GITHUB_SHA" --draft --title "$tag" --notes "Velo POS $tag" "${exes[@]}" "${maps[@]}" "${ymls[@]}"
 # Primero espejo histórico; solo tras tener ambos borradores completos se activan.
