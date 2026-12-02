@@ -2596,6 +2596,11 @@ const MIGRATIONS = [
     },
   },
   {
+    version: '1.67.1-inventory-branch-schema',
+    description: 'Tablas del inventario por sucursal. Aditiva: no activa el modelo ni cambia existencias.',
+    run(db) { require('./lib/inventory-branch-opening').ensureBranchSchema(db); },
+  },
+  {
     version: '1.66.6-ecf-range-active',
     description: 'Rangos e-NCF que se pueden desactivar sin borrarlos.',
     run(db) {

@@ -258,6 +258,11 @@ function renderInventario(el) {
         onclick: openInvCountWindow,
         html: `${svg('check')} Conteo físico`
       }),
+      ...((window._vertical?.id === 'tech' && ['admin', 'superadmin'].includes(window._currentUser?.role) && typeof window.openInvBranchPanel === 'function') ? [h('button', {
+        class: 'btn btn-out btn-sm',
+        onclick: () => window.openInvBranchPanel(),
+        html: `${svg('box')} Sucursales`
+      })] : []),
       h('button', {
         class: 'btn btn-out btn-sm',
         onclick: openMoverCategoriaModal,

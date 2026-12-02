@@ -2115,6 +2115,43 @@ ipcMain.handle('products:adjustStock', async (_, { id, qty, type, reason, reques
 
 // Conteo físico: los datos confirmados permanecen en borrador hasta que se
 // valida y aplica el lote completo en una transacción del proceso principal.
+function _branchAdminUser(requestUserId) {
+  if (require('./src/verticals').activeVerticalId() !== 'tech') throw new Error('El inventario por sucursal solo está disponible en VELO TECH POS');
+  const reqUser = _inventoryAuthorizedUser(requestUserId);
+  if (!['admin', 'superadmin'].includes(reqUser.role)) throw new Error('Solo un administrador puede gestionar el inventario por sucursal');
+  return reqUser;
+}
+ipcMain.handle('inventoryBranch:status', async (_, { requestUserId } = {}) => {
+  try {
+    _branchAdminUser(requestUserId);
+    return { ok: true, data: require('./lib/inventory-branch-admin').getOpeningStatus(db, { currentTerminalId: _reqTerminalId() }) };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('inventoryBranch:activate', async (_, { requestUserId, branchId, confirm } = {}) => {
+  try {
+    const reqUser = _branchAdminUser(requestUserId);
+    const admin = require('./lib/inventory-branch-admin');
+    // Respaldo completo ANTES de activar: es la reversa si algo no resulta como se espera.
+    const backupsDir = path.join(DATA_DIR, 'backups');
+    fs.mkdirSync(backupsDir, { recursive: true });
+    const backupFile = `velo_pre_sucursales_${new Date().toISOString().replace(/[:.]/g, '-')}.db`;
+    await db.backup(path.join(backupsDir, backupFile));
+    const result = admin.activateInventoryBranches(db, {
+      branchId: Number(branchId), userId: Number(reqUser.id), confirm, currentTerminalId: _reqTerminalId(),
+    });
+    audit(reqUser.id, reqUser.name, 'inventario_por_sucursal_activado', 'branches', Number(branchId), `Respaldo previo: ${backupFile}`);
+    return { ok: true, data: { ...result, backupFile } };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('inventoryBranch:assignTerminal', async (_, { requestUserId, terminalId, branchId } = {}) => {
+  try {
+    const reqUser = _branchAdminUser(requestUserId);
+    const result = require('./lib/inventory-branch-admin').assignKnownTerminal(db, { terminalId, branchId: Number(branchId), userId: Number(reqUser.id) });
+    audit(reqUser.id, reqUser.name, 'terminal_sucursal_asignada', 'branches', Number(branchId), `Terminal ${terminalId}`);
+    return { ok: true, ...result };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+
 ipcMain.handle('inventoryBranch:transfer', async (_, data = {}) => {
   try {
     const reqUser = _inventoryAuthorizedUser(data.requestUserId);
@@ -5229,6 +5266,15 @@ ipcMain.handle('business:resetData', async (_, { requestUserId }) => {
       'deliveries',
       'vehicle_maintenance',
       'vehicles',
+      // Inventario por sucursal: dependen de productos, sucursales y movimientos.
+      'inventory_branch_transfer',
+      'inventory_branch_movement',
+      'inventory_branch_reservation',
+      'inventory_branch_opening_unit',
+      'inventory_branch_opening',
+      'inventory_branch_opening_state',
+      'inventory_terminal_branch_audit',
+      'inventory_terminal_branch',
       'branches',
       'expense_budgets',
       'expense_config',

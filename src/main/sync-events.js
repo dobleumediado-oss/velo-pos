@@ -33,6 +33,7 @@ const CHANNEL_SCOPES = {
   'products:adjustStock':['products'],
   'inventoryCount:apply':['products'],
   'inventoryBranch:transfer':['products'],
+  'inventoryBranch:activate':['products'],
   'purchases:receive':   ['products'],
   // Clientes / cuentas por cobrar.
   'customers:promoteWalkIn': ['customers', 'sales'],

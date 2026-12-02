@@ -24,6 +24,14 @@ esta rama v1.67.0.
 - **Código:** `lib/user-operational-permissions.js` (`canViewCosts`), `lib/cost-redaction.js`, `src/main/ipc/handlers/catalog-read.js`. Prueba: `npm run test:cost-permission`.
 - **Fugas conocidas, NO cubiertas:** reportes y exportaciones con márgenes, compras (costos de órdenes), ventas/facturas (`unit_cost` de líneas), contabilidad y dashboard. Un usuario con acceso a esos módulos puede seguir viendo costos por ahí. Además el servidor confía en el `requestUserId` que envía el renderer (patrón actual de toda la app); lo ideal sería derivarlo de la sesión de main.
 
+## Activación del inventario por sucursal (procedimiento)
+
+1. Solo administrador, solo VELO TECH POS. Inventario → «Sucursales».
+2. La pantalla muestra: existencias a mover (productos y equipos), inconsistencias que bloquean (reservas mayores que la existencia), reservas vigentes y terminales conocidas.
+3. Se elige la sucursal principal (activa) y se escribe `ACTIVAR`. El servidor guarda un respaldo completo y, en una sola transacción: crea saldos y equipos en esa sucursal, asigna las reservas vigentes y las terminales conocidas a ella, verifica producto por producto y equipo por equipo, y deja auditoría. Si algo falla, no queda nada a medias.
+4. Facturas y movimientos anteriores **no** se asignan a ninguna sucursal; devolver o anular un equipo vendido antes de activar se rechaza (no hay ubicación verificable).
+5. **Reversa:** cerrar la app en todas las terminales y restaurar el respaldo `velo_pre_sucursales_*.db` (pierde lo operado desde la activación).
+
 ## Verificación
 
 `node scripts/test-inventory-intelligence.js` comprueba conteos, mínimos,
@@ -37,7 +45,7 @@ Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **
 
 | Escritor / flujo | Estado | Evidencia |
 | --- | --- | --- |
-| Apertura (`openBranchStock`) y reconciliación de reservas | P | `test:inventory-branch-opening`. Existe solo como librería; sin UI ni migración registrada. |
+| Apertura por sucursal (migración, procedimiento y pantalla) | P | Migración aditiva `1.67.1-inventory-branch-schema` (crea tablas, no activa nada). `lib/inventory-branch-admin.js`: estado, reconciliación, reservas asignadas a la sucursal principal, terminales conocidas, confirmación `ACTIVAR`, verificación posterior y reversión total si algo no cuadra. IPC `inventoryBranch:status/activate/assignTerminal` (solo admin y solo VELO TECH POS) con respaldo previo `velo_pre_sucursales_*.db`. Pantalla «Sucursales» en Inventario (`src/js/inventario-sucursales.js`). Pruebas: `test-inventory-branch-activation.js` y `test:inventory-branch-ui`. **No probado en la app completa.** |
 | Ajuste manual | F (en modo sucursal) | `products:adjustStock` resuelve sucursal por terminal en el servidor. |
 | Venta fungible + cobro de orden de preventa | F (en modo sucursal) | `test-inventory-branch-sales.js`: baja saldo de la sucursal de la caja, consume reserva, revierte la venta si la terminal no tiene sucursal. |
 | Orden de cobro (reserva) | F (en modo sucursal) | Reserva registrada por sucursal; disponibilidad por sucursal; misma prueba. |
@@ -49,7 +57,7 @@ Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **
 | Reservas de taller | F (en modo sucursal) | `test-inventory-branch-service.js`: reserva por sucursal al aprobar y consumo en la entrega. |
 | Equipos serializados | P (en modo sucursal) | `test-inventory-branch-units.js`: cada unidad tiene sucursal (apertura o ingreso por terminal); venta solo desde su sucursal; alta sin sucursal, lote con duplicado y anulación de equipo sin sucursal verificable se rechazan. Ingresos cubiertos: alta manual, producto con primer equipo, recepción de compra, compra a particular, trade-in. **Falta:** traslado entre sucursales, conteo de equipos por sucursal, reserva de equipo por cliente. |
 | Traslados entre sucursales en Desktop | P | `lib/inventory-branch-transfer.js` + IPC `inventoryBranch:transfer` (solo admin): cantidad y equipo, atómico, idempotente por operación, respeta reservas, auditado. `test-inventory-branch-transfer.js`. **Sin pantalla** y sin estado «en tránsito» (el traslado es inmediato). |
-| Pantalla/flujo de apertura y asignación terminal→sucursal | N | Existe la función, sin UI. |
+| Asignación terminal→sucursal | P | Pantalla en el panel de Sucursales; solo lista terminales ya vistas (cajas abiertas o asignadas). Las demás deben asignarse después y mientras tanto no pueden mover inventario. |
 
 ### Cloud (rama `codex/tech-inventory-intelligence-cloud`, commit 251b3d7)
 
@@ -87,7 +95,7 @@ Estados: **F** existente y funcional · **M** existe, necesita mejoras · **P** 
 | 24 | Importación / exportación | M | `importar.js` y `excel.js` existen; sin plantilla, previsualización por fila ni protección contra fórmulas (no verificado). |
 | 25 | Conteo físico | M | `inventory-count.js` (borrador, IMEI, concurrencia, contabilidad); ya cuenta por sucursal en modo sucursal. |
 | 26 | Seguridad e idempotencia | P | Ventas/compras/reservas por sucursal con transacción y reversión probadas; faltan permisos por sucursal/almacén, costos y exportaciones. |
-| 27 | Migración segura | N | El modelo por sucursal **no tiene migración registrada** (solo `openBranchStock` manual). |
+| 27 | Migración segura | P | Migración aditiva registrada y activación con respaldo previo y verificación. Sin backfill de ubicaciones históricas (a propósito). Reversa: restaurar `velo_pre_sucursales_*.db`; la app no ofrece «desactivar». |
 | 28 | Rendimiento (paginación servidor, índices IMEI) | N | Sin medición ni paginación por servidor en Desktop. |
 | 34 | Publicación | B | Requiere Validación Windows, Sandbox VELO y tu autorización explícita. El prompt dice «push y publicar»; tus restricciones y `CLAUDE.md` lo prohíben sin aprobación específica, por eso no se hizo. |
 
@@ -106,7 +114,7 @@ Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **
 
 | Escritor / flujo | Estado | Evidencia |
 | --- | --- | --- |
-| Apertura (`openBranchStock`) y reconciliación de reservas | P | `test:inventory-branch-opening`. Existe solo como librería; sin UI ni migración registrada. |
+| Apertura por sucursal (migración, procedimiento y pantalla) | P | Migración aditiva `1.67.1-inventory-branch-schema` (crea tablas, no activa nada). `lib/inventory-branch-admin.js`: estado, reconciliación, reservas asignadas a la sucursal principal, terminales conocidas, confirmación `ACTIVAR`, verificación posterior y reversión total si algo no cuadra. IPC `inventoryBranch:status/activate/assignTerminal` (solo admin y solo VELO TECH POS) con respaldo previo `velo_pre_sucursales_*.db`. Pantalla «Sucursales» en Inventario (`src/js/inventario-sucursales.js`). Pruebas: `test-inventory-branch-activation.js` y `test:inventory-branch-ui`. **No probado en la app completa.** |
 | Ajuste manual | F (en modo sucursal) | `products:adjustStock` resuelve sucursal por terminal en el servidor. |
 | Venta fungible + cobro de orden de preventa | F (en modo sucursal) | `test-inventory-branch-sales.js`: baja saldo de la sucursal de la caja, consume reserva, revierte la venta si la terminal no tiene sucursal. |
 | Orden de cobro (reserva) | F (en modo sucursal) | Reserva registrada por sucursal; disponibilidad por sucursal; misma prueba. |
@@ -118,7 +126,7 @@ Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **
 | Reservas de taller | F (en modo sucursal) | `test-inventory-branch-service.js`: reserva por sucursal al aprobar y consumo en la entrega. |
 | Equipos serializados | P (en modo sucursal) | `test-inventory-branch-units.js`: cada unidad tiene sucursal (apertura o ingreso por terminal); venta solo desde su sucursal; alta sin sucursal, lote con duplicado y anulación de equipo sin sucursal verificable se rechazan. Ingresos cubiertos: alta manual, producto con primer equipo, recepción de compra, compra a particular, trade-in. **Falta:** traslado entre sucursales, conteo de equipos por sucursal, reserva de equipo por cliente. |
 | Traslados entre sucursales en Desktop | P | `lib/inventory-branch-transfer.js` + IPC `inventoryBranch:transfer` (solo admin): cantidad y equipo, atómico, idempotente por operación, respeta reservas, auditado. `test-inventory-branch-transfer.js`. **Sin pantalla** y sin estado «en tránsito» (el traslado es inmediato). |
-| Pantalla/flujo de apertura y asignación terminal→sucursal | N | Existe la función, sin UI. |
+| Asignación terminal→sucursal | P | Pantalla en el panel de Sucursales; solo lista terminales ya vistas (cajas abiertas o asignadas). Las demás deben asignarse después y mientras tanto no pueden mover inventario. |
 
 ### Cloud (rama `codex/tech-inventory-intelligence-cloud`, commit 251b3d7)
 
