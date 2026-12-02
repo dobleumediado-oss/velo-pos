@@ -364,4 +364,4 @@ C2: Revisión: comentarios acompañan sus módulos e indentación consistente; l
 - Taller conectado (`ea97816`): aprobación de presupuesto registra reservas por sucursal; la entrega las consume antes de descontar. `test-inventory-branch-service.js` PASS y `test:service-orders` 46 OK.
 - Matriz contra el prompt completo (§5–§34) añadida a `docs/tech-inventory-intelligence.md`. El prompt fuente está en `/Users/mac/.codex/attachments/dcfcb81a-0106-4363-bf4b-4b6d90e22c8f/Texto pegado.txt`.
 - Serializados conectados: `lib/inventory-branch-units.js`; alta, venta, compra, compra a particular, trade-in y anulación respetan la sucursal del equipo. `test-inventory-branch-units.js` PASS; `test:imei-consistency`, `test:product-units`, `test:serialized-sale`, `test:trade-in-warranty`, `test:tech-lifecycle`, `test:service-orders`, `test:checkout`, `test:sale-corrections` PASS. Pendiente: traslados, conteo por sucursal, migración/apertura con UI.
-
+- Traslados Desktop: `lib/inventory-branch-transfer.js`, IPC `inventoryBranch:transfer` (admin), `test-inventory-branch-transfer.js` PASS. Sin UI ni estado en tránsito.

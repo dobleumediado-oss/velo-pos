@@ -48,6 +48,9 @@ const api = {
     getPriceHistory: (data)  => ipcRenderer.invoke('products:getPriceHistory', data),
   },
 
+  inventoryBranch: {
+    transfer: (data) => ipcRenderer.invoke('inventoryBranch:transfer', data),
+  },
   inventoryCount: {
     getDraft:    (data) => ipcRenderer.invoke('inventoryCount:getDraft', data),
     start:       (data) => ipcRenderer.invoke('inventoryCount:start', data),

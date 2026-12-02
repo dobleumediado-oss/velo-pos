@@ -39,7 +39,7 @@ Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **
 | Importación histórica con existencias | B | Bloqueada en modo sucursal; usar recepción de compra. |
 | Reservas de taller | F (en modo sucursal) | `test-inventory-branch-service.js`: reserva por sucursal al aprobar y consumo en la entrega. |
 | Equipos serializados | P (en modo sucursal) | `test-inventory-branch-units.js`: cada unidad tiene sucursal (apertura o ingreso por terminal); venta solo desde su sucursal; alta sin sucursal, lote con duplicado y anulación de equipo sin sucursal verificable se rechazan. Ingresos cubiertos: alta manual, producto con primer equipo, recepción de compra, compra a particular, trade-in. **Falta:** traslado entre sucursales, conteo de equipos por sucursal, reserva de equipo por cliente. |
-| Traslados entre sucursales en Desktop | N | Solo en Cloud. |
+| Traslados entre sucursales en Desktop | P | `lib/inventory-branch-transfer.js` + IPC `inventoryBranch:transfer` (solo admin): cantidad y equipo, atómico, idempotente por operación, respeta reservas, auditado. `test-inventory-branch-transfer.js`. **Sin pantalla** y sin estado «en tránsito» (el traslado es inmediato). |
 | Pantalla/flujo de apertura y asignación terminal→sucursal | N | Existe la función, sin UI. |
 
 ### Cloud (rama `codex/tech-inventory-intelligence-cloud`, commit 251b3d7)
@@ -108,7 +108,7 @@ Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **
 | Importación histórica con existencias | B | Bloqueada en modo sucursal; usar recepción de compra. |
 | Reservas de taller | F (en modo sucursal) | `test-inventory-branch-service.js`: reserva por sucursal al aprobar y consumo en la entrega. |
 | Equipos serializados | P (en modo sucursal) | `test-inventory-branch-units.js`: cada unidad tiene sucursal (apertura o ingreso por terminal); venta solo desde su sucursal; alta sin sucursal, lote con duplicado y anulación de equipo sin sucursal verificable se rechazan. Ingresos cubiertos: alta manual, producto con primer equipo, recepción de compra, compra a particular, trade-in. **Falta:** traslado entre sucursales, conteo de equipos por sucursal, reserva de equipo por cliente. |
-| Traslados entre sucursales en Desktop | N | Solo en Cloud. |
+| Traslados entre sucursales en Desktop | P | `lib/inventory-branch-transfer.js` + IPC `inventoryBranch:transfer` (solo admin): cantidad y equipo, atómico, idempotente por operación, respeta reservas, auditado. `test-inventory-branch-transfer.js`. **Sin pantalla** y sin estado «en tránsito» (el traslado es inmediato). |
 | Pantalla/flujo de apertura y asignación terminal→sucursal | N | Existe la función, sin UI. |
 
 ### Cloud (rama `codex/tech-inventory-intelligence-cloud`, commit 251b3d7)

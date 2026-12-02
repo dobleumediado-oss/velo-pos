@@ -2109,6 +2109,21 @@ ipcMain.handle('products:adjustStock', async (_, { id, qty, type, reason, reques
 
 // Conteo físico: los datos confirmados permanecen en borrador hasta que se
 // valida y aplica el lote completo en una transacción del proceso principal.
+ipcMain.handle('inventoryBranch:transfer', async (_, data = {}) => {
+  try {
+    const reqUser = _inventoryAuthorizedUser(data.requestUserId);
+    const result = require('./lib/inventory-branch-transfer').transferStock(db, {
+      operationId: data.operationId, productId: Number(data.productId),
+      unitId: data.unitId ? Number(data.unitId) : null, quantity: Number(data.quantity) || 1,
+      fromBranchId: Number(data.fromBranchId), toBranchId: Number(data.toBranchId),
+      reason: data.reason, userId: Number(reqUser.id),
+    });
+    if (!result.repeated) audit(reqUser.id, reqUser.name, 'traslado_inventario', 'products', Number(data.productId),
+      `De sucursal ${data.fromBranchId} a ${data.toBranchId} | Cantidad: ${data.unitId ? 1 : data.quantity} | Motivo: ${data.reason}`);
+    return { ok: true, ...result };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+
 ipcMain.handle('inventoryCount:getDraft', async (_, { requestUserId } = {}) => {
   try {
     _inventoryAuthorizedUser(requestUserId);
