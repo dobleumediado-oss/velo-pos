@@ -178,3 +178,8 @@ Al extraer un dueño o controlador, los arneses aislados deben cargar sus depend
   así. Comprobarlo con una copia en formato Windows antes de subir.
 - La Validación Windows nunca había corrido sobre el refactor C1–C6 (repo privado): correrla en
   cuanto una rama llega a un repo nuevo, antes de cualquier candidata.
+
+## 2 dic 2026 — referencia de Desktop en Sandbox VELO
+- Qué pasó: el Sandbox no pudo descargar una candidata indicada con un hash abreviado.
+- Causa: `actions/checkout` trató el texto corto como nombre de rama o tag, no como commit.
+- Prevención: enviar el SHA completo de 40 caracteres y comprobar en el registro el commit descargado antes de dar la compuerta por aprobada.
