@@ -2131,6 +2131,8 @@ ipcMain.handle('inventoryBranch:activate', async (_, { requestUserId, branchId, 
   try {
     const reqUser = _branchAdminUser(requestUserId);
     const admin = require('./lib/inventory-branch-admin');
+    // Una confirmación incorrecta se rechaza antes de copiar la base: no deja respaldos de intentos fallidos.
+    if (confirm !== admin.CONFIRM_WORD) throw new Error(`Escribe ${admin.CONFIRM_WORD} para confirmar`);
     // Respaldo completo ANTES de activar: es la reversa si algo no resulta como se espera.
     const backupsDir = path.join(DATA_DIR, 'backups');
     fs.mkdirSync(backupsDir, { recursive: true });
