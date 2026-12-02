@@ -449,6 +449,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     CFG.biz = branding.biz_name || CFG.biz;
     CFG.biz_logo = branding.biz_logo || '';
     CFG.module_multi_negocio = branding.module_multi_negocio || '0';
+    // El selector necesita el negocio real también antes de iniciar sesión.
+    const activeBusiness = await window.api.business.getActive().catch(() => null);
+    CFG.activeBusinessId = activeBusiness?.data?.id || '';
+    CFG.activeBusinessName = activeBusiness?.data?.name || '';
     renderLogin();
   }
 

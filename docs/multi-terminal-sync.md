@@ -39,6 +39,10 @@ El superadmin puede asignar cada caja a todos los negocios o a uno específico.
 Cambiar el negocio en una terminal reinicia únicamente esa terminal; no altera la
 consola del servidor, los workers ni las demás cajas.
 
+Antes de mostrar el selector de entrada, la aplicación consulta el negocio activo
+de la instalación. Si la consulta tiene éxito, muestra la selección guardada
+después del reinicio, también en la consola de la PC servidor.
+
 Si un negocio se archiva o se revoca el permiso vigente, el preflight selecciona
 automáticamente el primer negocio autorizado.
 
