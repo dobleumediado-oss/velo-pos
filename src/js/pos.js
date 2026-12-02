@@ -356,7 +356,7 @@ async function posPickUnitAndAdd(prod) {
   const inv = currentInv();
   let units = [];
   try {
-    const res = await window.api.productUnits.listForProduct({ productId: prod.id, status: 'en_stock', requestUserId: (window._currentUser || JSON.parse(sessionStorage.getItem('vp_user') || 'null'))?.id });
+    const res = await window.api.productUnits.listForProduct({ productId: prod.id, status: 'en_stock', customerId: inv.cliId && inv.cliId !== 1 ? inv.cliId : null, requestUserId: (window._currentUser || JSON.parse(sessionStorage.getItem('vp_user') || 'null'))?.id });
     units = (res && res.ok && Array.isArray(res.data)) ? res.data : [];
   } catch { units = []; }
   const inCart = new Set(inv.cart.filter(i => i.product_unit_id).map(i => Number(i.product_unit_id)));
@@ -369,7 +369,7 @@ async function posPickUnitAndAdd(prod) {
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const rows = avail.map(u => {
-    const meta = [u.condition, u.color, u.capacity,
+    const meta = [u.reserved_for_you ? 'Reservado para este cliente' : '', u.condition, u.color, u.capacity,
       u.battery_health == null ? '' : `Batería ${Number(u.battery_health)}%`,
       u.sale_description || ''].filter(Boolean).join(' · ');
     const label = esc(u.imei || u.serial || ('#' + u.id));

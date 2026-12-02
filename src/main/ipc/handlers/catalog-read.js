@@ -23,10 +23,12 @@ function registerCatalogReadHandlers({ ipcMain, productsRepo, productUnitsRepo, 
     }
   });
 
-  ipcMain.handle('productUnits:listForProduct', async (_, { productId, status, requestUserId } = {}) => {
+  ipcMain.handle('productUnits:listForProduct', async (_, { productId, status, requestUserId, customerId } = {}) => {
     try {
       const lifecycle = require('../../../../lib/unit-lifecycle');
-      const rows = productUnitsRepo.listForProduct(productId, status || null)
+      // El POS ofrece, junto a los disponibles, los equipos que ESTE cliente reservó.
+      const mine = status === 'en_stock' && customerId ? require('../../../../lib/unit-reservations').reservedForCustomer(getDb(), { productId, customerId }).map(r => ({ ...r, reserved_for_you: 1 })) : [];
+      const rows = [...productUnitsRepo.listForProduct(productId, status || null), ...mine]
         .map(row => { const state = lifecycle.effectiveState(row); return { ...row, lifecycle: state, lifecycle_label: lifecycle.STATES[state] }; });
       return { ok: true, data: allowed({ requestUserId }) ? rows : redaction.redactUnits(rows) };
     }

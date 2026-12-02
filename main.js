@@ -2160,6 +2160,35 @@ function _inventoryTableCtx(requestUserId) {
   const reqUser = _unitLifecycleUser(requestUserId);
   return { reqUser, canViewCosts: require('./lib/user-operational-permissions').canViewCosts(reqUser) };
 }
+// Reservar y cancelar: administradores de inventario y quienes venden (POS); solo VELO TECH POS.
+function _reservationUser(requestUserId) {
+  if (require('./src/verticals').activeVerticalId() !== 'tech') throw new Error('Las reservas de equipos solo están disponibles en VELO TECH POS');
+  const reqUser = authRepo.findById(requestUserId);
+  if (!reqUser || reqUser.active === 0) throw new Error('Usuario no válido');
+  const perms = require('./lib/user-operational-permissions');
+  if (!(perms.canManageInventory(reqUser) || perms.modulePermission(reqUser, 'pos', true))) throw new Error('Este usuario no puede reservar equipos');
+  return { reqUser, manageAll: perms.isAdminUser(reqUser) || perms.canManageInventory(reqUser) };
+}
+ipcMain.handle('unitReservations:create', async (_, { requestUserId, unitId, customerId, days, notes } = {}) => {
+  try {
+    const { reqUser } = _reservationUser(requestUserId);
+    const reservation = require('./lib/unit-reservations').reserve(db, { unitId: Number(unitId), customerId: Number(customerId), days, notes, userId: Number(reqUser.id) });
+    audit(reqUser.id, reqUser.name, 'equipo_reservado', 'product_units', Number(unitId), `Cliente ${reservation.customer} | hasta ${reservation.expiresAt}`);
+    return { ok: true, data: reservation };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('unitReservations:cancel', async (_, { requestUserId, id, reason } = {}) => {
+  try {
+    const { reqUser, manageAll } = _reservationUser(requestUserId);
+    const reservation = require('./lib/unit-reservations').cancel(db, { id: Number(id), reason, userId: Number(reqUser.id), canManageAll: manageAll });
+    audit(reqUser.id, reqUser.name, 'reserva_equipo_cancelada', 'product_units', reservation.unitId, `${reservation.customer} | ${reason}`);
+    return { ok: true, data: reservation };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('unitReservations:list', async (_, { requestUserId, status } = {}) => {
+  try { _reservationUser(requestUserId); return { ok: true, data: require('./lib/unit-reservations').list(db, { status: status || 'activa' }) }; }
+  catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('inventoryLedger:query', async (_, { requestUserId, params } = {}) => {
   try {
     const { canViewCosts } = _inventoryTableCtx(requestUserId);
@@ -5412,6 +5441,8 @@ ipcMain.handle('business:resetData', async (_, { requestUserId }) => {
       'vehicle_maintenance',
       'vehicles',
       // Inventario por sucursal: dependen de productos, sucursales y movimientos.
+      'unit_reservations',
+      'product_unit_events',
       'inventory_branch_transfer',
       'inventory_branch_movement',
       'inventory_branch_reservation',

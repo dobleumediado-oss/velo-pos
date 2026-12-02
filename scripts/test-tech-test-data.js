@@ -48,6 +48,9 @@ const tool = require(path.join(root, 'lib/tech-test-data'));
 
     const before = db.prepare(`SELECT (SELECT COUNT(*) FROM sales) sales, (SELECT COUNT(*) FROM sale_items) items, (SELECT COUNT(*) FROM sales WHERE status='cancelled') cancelled,
       (SELECT COUNT(*) FROM cash_movements) cash, (SELECT total FROM sales WHERE id=${realSale}) real_total`).get();
+    // Una reserva y su historial también dependen de las unidades que se retiran.
+    const reservedUnit = db.prepare("SELECT id FROM product_units WHERE status='en_stock' LIMIT 1").get().id;
+    db.prepare("INSERT INTO unit_reservations(unit_id,customer_id,expires_at) VALUES(?,1,datetime('now','localtime','+1 day'))").run(reservedUnit);
     const result = tool.retireTechTestData(db);
     assert.deepEqual(result, { lines: 2, countLines: 0, missing: 0, units: 3, articles: 1 });
     assert.equal(tool.techTestDataStatus(db).present, false);

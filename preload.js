@@ -48,6 +48,11 @@ const api = {
     getPriceHistory: (data)  => ipcRenderer.invoke('products:getPriceHistory', data),
   },
 
+  unitReservations: {
+    create: (data) => ipcRenderer.invoke('unitReservations:create', data),
+    cancel: (data) => ipcRenderer.invoke('unitReservations:cancel', data),
+    list:   (data) => ipcRenderer.invoke('unitReservations:list', data),
+  },
   inventoryLedger: {
     query: (data) => ipcRenderer.invoke('inventoryLedger:query', data),
   },

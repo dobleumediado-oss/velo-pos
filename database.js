@@ -5980,7 +5980,14 @@ const salesRepo = {
             unit = db.prepare("SELECT * FROM product_units WHERE product_id=? AND (UPPER(TRIM(COALESCE(imei,'')))=UPPER(?) OR UPPER(TRIM(COALESCE(serial,'')))=UPPER(?)) LIMIT 1").get(productId, ref, ref);
           }
           if (!unit) throw new Error(`Selecciona el equipo (IMEI) a vender para "${prod.name}"`);
-          if (unit.status !== 'en_stock') throw new Error(`El equipo ${unit.imei || unit.serial || ('#' + unit.id)} ya no está disponible`);
+          // Reservado: solo lo factura el cliente que lo reservó (una reserva vencida se libera aquí mismo).
+          let unitStatus = unit.status;
+          if (unitStatus === 'reservado') {
+            require('./lib/unit-reservations').assertSellable(db, { unitId: unit.id, customerId: Number(customer.id) });
+            unitStatus = db.prepare('SELECT status FROM product_units WHERE id=?').get(unit.id).status;
+            if (unitStatus === 'reservado' && !db.prepare("SELECT 1 FROM unit_reservations WHERE unit_id=? AND status='activa'").get(unit.id)) unitStatus = 'bloqueado';
+          }
+          if (unitStatus !== 'en_stock' && unitStatus !== 'reservado') throw new Error(`El equipo ${unit.imei || unit.serial || ('#' + unit.id)} ya no está disponible`);
           if (tableExists('inventory_unit_missing') && db.prepare(
             'SELECT 1 FROM inventory_unit_missing WHERE unit_id=? AND active=1'
           ).get(unit.id)) throw new Error(`El equipo ${unit.imei || unit.serial || ('#' + unit.id)} está marcado como faltante`);
@@ -6699,7 +6706,10 @@ const salesRepo = {
           if (item._serialized && item.product_unit_id) {
             const unitBranchOpts = require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, session?.terminal_id);
             if (unitBranchOpts.branchId) require('./lib/inventory-branch-units').requireUnitInBranch(db, Number(item.product_unit_id), unitBranchOpts.branchId);
+            // Un equipo reservado solo se factura al cliente que lo reservó.
+            require('./lib/unit-reservations').assertSellable(db, { unitId: Number(item.product_unit_id), customerId: Number(customer.id) });
             productUnitsRepo.markSold(item.product_unit_id, saleId);
+            require('./lib/unit-reservations').markConverted(db, { unitId: Number(item.product_unit_id), saleId });
             const warrantyDays = Math.max(0, Math.min(3650, Number.parseInt(payment.warrantyDays, 10) || 0));
             if (warrantyDays > 0) productUnitsRepo.applySaleWarranty(item.product_unit_id, warrantyDays);
           } else {

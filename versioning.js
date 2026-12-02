@@ -2596,6 +2596,11 @@ const MIGRATIONS = [
     },
   },
   {
+    version: '1.67.5-unit-reservations',
+    description: 'Reservas de equipos por cliente con vencimiento y una sola reserva activa por equipo. Aditiva.',
+    run(db) { require('./lib/unit-reservations').ensureSchema(db); },
+  },
+  {
     version: '1.67.4-inventory-table-prefs',
     description: 'Preferencias de tabla y vistas guardadas de inventario por usuario. Aditiva.',
     run(db) { require('./lib/inventory-table-prefs').ensureSchema(db); },
