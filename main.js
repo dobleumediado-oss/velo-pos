@@ -2299,6 +2299,49 @@ ipcMain.handle('productUnits:profile', async (_, { requestUserId, unitId } = {})
   } catch (e) { return { ok: false, error: e.message }; }
 });
 // QR interno y etiquetas de equipos: solo administradores de inventario (TECH); sin costos.
+// Importación de equipos desde CSV/Excel: la vista previa no escribe nada; confirmar usa EXACTAMENTE lo previsualizado.
+const _unitImportPreviews = new Map();   // token → { userId, preview, file, createdAt }
+const _importPreviewTTL = 15 * 60 * 1000;
+ipcMain.handle('unitImport:template', async (_, { requestUserId } = {}) => {
+  try {
+    const { canViewCosts } = _inventoryTableCtx(requestUserId);
+    const imp = require('./lib/unit-import');
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, { title: 'Guardar plantilla de importación', defaultPath: 'Plantilla-importacion-equipos.xlsx', filters: [{ name: 'Libro de Excel', extensions: ['xlsx'] }] });
+    if (canceled || !filePath) return { ok: false, canceled: true };
+    fs.writeFileSync(filePath, await require('./src/main/excel-report').createExcelReportBuffer({ title: 'Plantilla de importación de equipos', sheets: imp.templateSheets({ canViewCosts }) }));
+    return { ok: true, path: filePath };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('unitImport:preview', async (_, { requestUserId, createModels } = {}) => {
+  try {
+    const { reqUser, canViewCosts } = _inventoryTableCtx(requestUserId);
+    const imp = require('./lib/unit-import');
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, { title: 'Elegir archivo de equipos', properties: ['openFile'], filters: [{ name: 'Excel o CSV', extensions: ['xlsx', 'csv'] }] });
+    if (canceled || !filePaths?.length) return { ok: false, canceled: true };
+    const file = filePaths[0]; const size = fs.statSync(file).size;
+    if (size > imp.MAX_BYTES) throw new Error('El archivo supera 5 MB');
+    const table = await imp.readTable(fs.readFileSync(file), path.extname(file));
+    const preview = imp.validate(db, table, { createModels: createModels === true, canViewCosts, findUnit: id => productUnitsRepo.findByImei(id) });
+    for (const [token, p] of _unitImportPreviews) if (Date.now() - p.createdAt > _importPreviewTTL) _unitImportPreviews.delete(token);
+    const token = require('crypto').randomBytes(16).toString('hex');
+    _unitImportPreviews.set(token, { userId: reqUser.id, preview, file: path.basename(file), createdAt: Date.now() });
+    return { ok: true, data: { token, file: path.basename(file), columns: preview.columns, counts: preview.counts, createModels: createModels === true,
+      rows: preview.rows.map(r => ({ line: r.line, status: r.status, errors: r.errors, warnings: r.warnings, marca: r.data.marca, modelo: r.data.modelo, imei: r.data.imei, serial: r.data.serial, newModel: !!r.product?.isNew })) } };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('unitImport:confirm', async (_, { requestUserId, token, onlyValid } = {}) => {
+  try {
+    const { reqUser, canViewCosts } = _inventoryTableCtx(requestUserId);
+    const entry = _unitImportPreviews.get(String(token || ''));
+    if (!entry || entry.userId !== reqUser.id || Date.now() - entry.createdAt > _importPreviewTTL) throw new Error('La vista previa venció; vuelve a elegir el archivo');
+    const result = require('./lib/unit-import').execute(db, entry.preview, {
+      repos: { productsRepo, productUnitsRepo }, userId: Number(reqUser.id), onErrors: onlyValid === true ? 'omitir' : 'cancelar', canViewCosts,
+      branchOptions: require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, _reqTerminalId()), defaultTax: Number(settingsRepo.get('itbis')) || 18 });
+    _unitImportPreviews.delete(String(token));
+    audit(reqUser.id, reqUser.name, 'inventario_importado', 'product_units', 0, `${result.created} equipo(s), ${result.modelsCreated} modelo(s) nuevo(s), ${result.skipped} fila(s) omitida(s) | ${entry.file}`);
+    return { ok: true, data: { created: result.created, modelsCreated: result.modelsCreated, skipped: result.skipped } };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('unitQr:labelData', async (_, { requestUserId, unitIds } = {}) => {
   try {
     _unitLifecycleUser(requestUserId);

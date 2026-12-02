@@ -66,7 +66,7 @@
     const items = [
       ['Buscar IMEI', call('openBuscarImeiModal')], ['Descripciones guardadas', call('openTechDescriptionTemplates')], ['Entrada de mercancía', call('openEntradaMercanciaModal')],
       ['Mover categoría', call('openMoverCategoriaModal')], ['Exportar PDF', call('exportInventarioPDF')], ['Exportar Excel', () => { if (typeof guardarDocumentoExcel === 'function') guardarDocumentoExcel(globalThis.exportInventarioPDF, 'Inventario', 'Inventario'); }],
-      ['Reservas de equipos', () => window.openReservationsList?.()], ['Recomendaciones', () => window.openInventoryRecommendations?.()], ...(isAdmin ? [['Sucursales y traslados', () => window.openInvBranchPanel?.()]] : []),
+      ['Reservas de equipos', () => window.openReservationsList?.()], ['Importar equipos (Excel/CSV)', () => window.openUnitImport?.()], ['Recomendaciones', () => window.openInventoryRecommendations?.()], ...(isAdmin ? [['Sucursales y traslados', () => window.openInvBranchPanel?.()]] : []),
     ];
     // Estado de la terminal y alertas (asíncronos: no bloquean el encabezado).
     setTimeout(() => {

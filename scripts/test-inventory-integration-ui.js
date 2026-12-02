@@ -37,7 +37,7 @@ app.whenReady().then(async () => {
       };
       window.api = new Proxy({}, { get: (t, ns) => new Proxy({}, { get: (t2, fn) => async d => { window.__api.push(ns + ':' + fn); return respond(ns, fn, d); } }) });
       true;`);
-    for (const f of ['icons.js', 'device-reference.js', 'inventory-intelligence.js', 'inventario.js', 'inventario-sucursales.js', 'inventario-ciclo.js', 'inventario-ficha.js', 'inventario-inteligencia.js', 'inventario-recomendaciones.js', 'inventario-reservas.js', 'inventario-etiquetas.js', 'inventario-tabla.js', 'inventario-areas.js'])
+    for (const f of ['icons.js', 'device-reference.js', 'inventory-intelligence.js', 'inventario.js', 'inventario-sucursales.js', 'inventario-ciclo.js', 'inventario-ficha.js', 'inventario-inteligencia.js', 'inventario-recomendaciones.js', 'inventario-reservas.js', 'inventario-etiquetas.js', 'inventario-importar.js', 'inventario-tabla.js', 'inventario-areas.js'])
       await win.webContents.executeJavaScript(SRC(f) + '\n;true;');
     const r = await win.webContents.executeJavaScript(`(async () => {
       const wait = (ms = 40) => new Promise(res => setTimeout(res, ms)); const el = document.getElementById('page');

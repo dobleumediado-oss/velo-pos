@@ -73,6 +73,11 @@ const api = {
   inventoryFinance: {
     overview: (data) => ipcRenderer.invoke('inventoryFinance:overview', data),
   },
+  unitImport: {
+    template: (data) => ipcRenderer.invoke('unitImport:template', data),
+    preview:  (data) => ipcRenderer.invoke('unitImport:preview', data),
+    confirm:  (data) => ipcRenderer.invoke('unitImport:confirm', data),
+  },
   unitQr: {
     labelData: (data) => ipcRenderer.invoke('unitQr:labelData', data),
     resolve:   (data) => ipcRenderer.invoke('unitQr:resolve', data),
