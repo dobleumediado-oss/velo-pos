@@ -1,5 +1,9 @@
 # Historial de versiones
 
+## 1.68.1
+
+- El selector de entrada consulta el negocio activo tras reiniciar.
+
 ## 1.68.0
 
 - Inventario TECH ordenado en 8 áreas: Resumen, Dispositivos, Accesorios e insumos,
