@@ -10,7 +10,11 @@
 - Ficha completa de cada equipo con IMEI: historial, ciclo de vida (13 estados) y
   cambios manuales con motivo. El estado de venta de siempre sigue mandando.
 - Nuevo permiso «Ver costos»: sin él, costos, márgenes y beneficios aparecen ocultos
-  en pantalla, exportaciones y movimientos. El administrador siempre los ve.
+  en Inventario (listas, ficha del equipo, inteligencia, recomendaciones, movimientos
+  y exportación). El administrador siempre los ve. Reportes, Compras, Ventas y
+  Contabilidad todavía muestran costos; se cubrirán en una próxima versión.
+- Con inventario por sucursal, un producto nuevo con existencia inicial la registra
+  como entrada en la sucursal de la terminal.
 - Inteligencia de inventario: capital invertido, valor comercial, beneficio potencial,
   antigüedad, rotación, cobertura y ventas bajo costo. Los cálculos usan datos reales
   y no cambian precios ni existencias por sí solos.

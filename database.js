@@ -3420,13 +3420,19 @@ const productsRepo = {
     // Sin código de barras propio → usar el código del artículo como barcode.
     // Así toda etiqueta impresa es escaneable en el POS sin configurar nada.
     const barcode = String(p.barcode || '').trim() || String(p.code || '').trim();
+    // Con inventario por sucursal el stock inicial entra como un movimiento en la sucursal de la
+    // terminal: así la suma de sucursales siempre coincide con el stock global.
+    const initialStock = p.serialized ? 0 : (Number(p.stock) || 0);
+    const branchStock = initialStock > 0 && require('./lib/inventory-terminal-branch').branchModeActive(db);
+    if (branchStock && !Number.isInteger(options.branchId)) throw new Error('El stock inicial requiere una sucursal de inventario asignada');
     const r = db.prepare(`
       INSERT INTO products(code,barcode,name,brand,category,description,model,cost,price,wholesale,taxable,tax_pct,stock,stock_min,unit,condition,serialized)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run(p.code,barcode,p.name,p.brand||'',p.category||'',p.description||'',
            p.model||'',p.cost,p.price,p.wholesale||p.price,
            normalizeTaxable(p.taxable, 1), normalizeTaxPct(p.tax_pct, 18),
-           p.serialized ? 0 : (p.stock||0),p.stock_min||5,p.unit||'und', p.condition||'nuevo', p.serialized ? 1 : 0);
+           branchStock ? 0 : (p.serialized ? 0 : (p.stock||0)),p.stock_min||5,p.unit||'und', p.condition||'nuevo', p.serialized ? 1 : 0);
+    if (branchStock) require('./lib/inventory-branch-stock').applyBranchStockDelta(db, { productId:Number(r.lastInsertRowid), branchId:options.branchId, delta:initialStock, type:'entrada', reason:'Stock inicial del producto', userId:Number(options.userId) || null });
     if (p.first_unit) productUnitsRepo.create({ ...p.first_unit, product_id:r.lastInsertRowid, status:'en_stock' }, options);
     return r.lastInsertRowid;
     })();
