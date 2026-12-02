@@ -29,4 +29,4 @@ try {
  assert.equal(Q.labelData(dbA,[a],{showPrice:false})[0].price,null); assert.equal(Q.labelData(dbA,Array.from({length:500},(_, i)=>i+1)).length<=200,true);
  assert.equal(dbA.pragma('integrity_check',{simple:true}),'ok'); console.log('QR interno de equipos correcto');
  dbB.close();
-} finally { if(dbA) dbA.close(); fs.rmSync(dirA,{recursive:true,force:true}); fs.rmSync(dirB,{recursive:true,force:true}); }
+} finally { if(dbA) dbA.close(); const rm={recursive:true,force:true,maxRetries:10,retryDelay:200}; fs.rmSync(dirA,rm); fs.rmSync(dirB,rm); }   // Windows suelta el archivo de la base con un pequeño retraso
