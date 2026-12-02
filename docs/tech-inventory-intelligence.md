@@ -43,6 +43,15 @@ esta rama v1.67.0.
 - **Servicio técnico:** al cerrar una orden de un equipo que estaba en un estado interno, ese estado se conserva (antes caía en «vendido»).
 - **IPC y pantalla:** `productUnits:lifecycle` y `productUnits:transition` (solo VELO TECH POS, administradores de inventario); botón «Estado» en la lista de equipos (`src/js/inventario-ciclo.js`). Pruebas: `npm run test:unit-lifecycle`, `npm run test:unit-lifecycle-ui`.
 
+## Ficha 360° del equipo
+
+- **Dónde:** Inventario → Equipos → botón «Ficha» (o «Ver ficha completa» al buscar por IMEI). Solo VELO TECH POS, solo administradores de inventario. IPC `productUnits:profile`; datos en `lib/unit-profile.js`; pantalla `src/js/inventario-ficha.js`.
+- **Pestañas (todas con datos reales):** Resumen (estado, sucursal, proveedor, última venta, «Cambiar estado»), Especificaciones, Diagnóstico y reparaciones (órdenes de servicio del equipo), Costos y rentabilidad, Movimientos (cambios de estado y traslados), Garantía, Historial comercial (compra, trade-in y todas las ventas del IMEI) y Auditoría.
+- **Costos:** solo si el usuario tiene «Ver costos y márgenes»; el servidor ni siquiera envía los montos. Se distingue beneficio **potencial** (sobre el precio de lista sin impuestos) de ganancia **realizada** (por venta, con el costo del momento). Margen = beneficio / precio neto; markup = beneficio / costo.
+- **Sin inventar:** lo no registrado se muestra «—», nunca 0. No hay pestaña de fotografías ni documentos porque esa función no existe todavía.
+- **Corrección hallada al hacerla:** al activar el inventario por sucursal, los equipos en taller o devueltos no recibían sucursal y después no se habrían podido vender; ahora la apertura también les asigna la sucursal principal (los vendidos no).
+- **Pruebas:** `npm run test:unit-profile`, `npm run test:unit-profile-ui`.
+
 ## Verificación
 
 `node scripts/test-inventory-intelligence.js` comprueba conteos, mínimos,
@@ -91,7 +100,7 @@ Estados: **F** existente y funcional · **M** existe, necesita mejoras · **P** 
 | 7, 26 | Ocultar costos/márgenes por permiso | P | Permiso `ver_costos` (ver sección siguiente). Cubre el catálogo de inventario; **no** cubre todavía reportes, compras, ventas ni contabilidad. |
 | 8 | Modelo → variante → unidad | P | `product_units` tiene IMEI, serial, condición, grado, batería, color, capacidad, proveedor, compra, garantía. Faltan IMEI2 en unidades, SKU/ubicación/vitrina, SIM/eSIM, región, fotos, documentos, costos atribuibles y precios por unidad. `catalogo-dispositivos.md` cubre el catálogo de modelos. |
 | 9 | Ciclo de vida (13 estados) | P | Implementado de forma aditiva (ver sección «Ciclo de vida de equipos»): 13 estados, transiciones manuales validadas, historial inmutable y pantalla de estado. Falta: reserva de equipos por cliente (`reservado`) y traslado «en transferencia» (hoy el traslado es inmediato), y el campo de registro avanzado en el asistente de ingreso. |
-| 10 | Ficha 360° | N | Sin ficha individual por dispositivo. |
+| 10 | Ficha 360° | P | Implementada (ver sección «Ficha 360° del equipo»): 8 pestañas con datos reales, abre desde la lista de equipos y desde la búsqueda por IMEI. Faltan fotografías y documentos, diagnóstico por checklist ligado a la unidad, acciones de precio/reserva/etiqueta/QR y abrir por QR. |
 | 11–12 | Tabla inteligente, vistas guardadas, filtros, paginación servidor | P | Desktop: existe listado con filtros básicos; sin columnas configurables ni vistas guardadas. Cloud: selector de columnas con `localStorage` (no persiste en servidor). |
 | 13–14 | Motor financiero, antigüedad, rotación, ABC | N | No existe. |
 | 15 | Motor de recomendaciones con estado | P | Solo alertas de agotado/bajo (`8b0a03e`); sin severidad/estado/descartar. |

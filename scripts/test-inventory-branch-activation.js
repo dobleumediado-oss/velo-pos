@@ -18,6 +18,10 @@ try {
  const phone=Number(DB.productsRepo.create({code:'AC-2',name:'Equipo ficticio',cost:100,price:200,wholesale:200,stock:0,taxable:0,tax_pct:0,serialized:1}));
  DB.productUnitsRepo.setSerialized(phone,true);
  const unit=Number(DB.productUnitsRepo.create({product_id:phone,imei:'390000000000001',status:'en_stock',unit_cost:100}));
+ // Equipos en taller o devueltos al activar también quedan en la sucursal; los vendidos no.
+ const held=Number(DB.productUnitsRepo.create({product_id:phone,imei:'390000000000002',status:'servicio',unit_cost:100}));
+ const returned=Number(DB.productUnitsRepo.create({product_id:phone,imei:'390000000000003',status:'devuelto',unit_cost:100}));
+ const soldUnit=Number(DB.productUnitsRepo.create({product_id:phone,imei:'390000000000004',status:'vendido',unit_cost:100}));
  // Una reserva de preventa ANTES de activar (sin sucursal) y una caja de otra terminal.
  const order=DB.checkoutOrdersRepo.create({items:[{product_id:part,qty:4,unit_price:10}],terminalId:'terminal-previa-01',createdBy:user.id,createdByName:user.name,customer:{id:1}});
  DB.cashRepo.open({userId:user.id,cajero:user.name,openAmount:100,openBills:{},terminalId:'terminal-caja-0002'});
@@ -43,6 +47,8 @@ try {
  assert.equal(result.reservations,1); assert.equal(result.terminals,2); assert.equal(branchModeActive(db),true);
  assert.equal(db.prepare('SELECT quantity FROM inventory_branch_opening WHERE product_id=? AND branch_id=?').get(part,branch).quantity,10);
  assert.equal(db.prepare('SELECT branch_id FROM inventory_branch_opening_unit WHERE unit_id=?').get(unit).branch_id,branch);
+ for (const id of [held,returned]) assert.equal(db.prepare('SELECT branch_id FROM inventory_branch_opening_unit WHERE unit_id=?').get(id).branch_id,branch);
+ assert.equal(db.prepare('SELECT 1 FROM inventory_branch_opening_unit WHERE unit_id=?').get(soldUnit),undefined);
  assert.equal(db.prepare("SELECT branch_id FROM inventory_branch_reservation WHERE kind='checkout'").get().branch_id,branch);
  assert.ok(db.prepare("SELECT 1 FROM audit_logs WHERE action='inventario_sucursal_activado'").get());
  // La reserva previa se cobra desde cualquiera de las terminales asignadas y consume su reserva.

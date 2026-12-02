@@ -1068,7 +1068,7 @@ window.abrirRegistroEquipos = async function (p) {
         <td style="padding:6px">${esc(u.condition || '')}${u.color ? (' · ' + esc(u.color)) : ''}${u.capacity ? (' · ' + esc(u.capacity)) : ''}${u.battery_health!=null?` · Batería ${Number(u.battery_health)}%`:''}${u.battery_capacity_mah?` · ${Number(u.battery_capacity_mah)} mAh`:''}<div class="ts">${esc(u.sale_description||'')}</div></td>
         <td style="padding:6px;text-align:right;font-family:var(--mono)">${u.unit_cost == null ? INV_LOCKED : money(u.unit_cost)}</td>
         <td style="padding:6px">${u.warranty_until ? esc(u.warranty_until) : '—'} <button class="btn btn-ghost btn-sm" data-warranty-unit="${u.id}" data-warranty-date="${esc(u.warranty_until||'')}" title="Editar garantía">${svg('edit')}</button> <button class="btn btn-ghost btn-sm" data-detail-unit="${u.id}" title="Editar datos del equipo">Detalles</button></td>
-        <td style="padding:6px">${badge(u.status, u.inventory_missing, u.lifecycle_label)}${typeof window.openUnitLifecycle === 'function' ? ` <button class="btn btn-ghost btn-sm" data-lifecycle-unit="${u.id}" title="Estado y línea de tiempo">Estado</button>` : ''}</td></tr>`).join('')
+        <td style="padding:6px">${badge(u.status, u.inventory_missing, u.lifecycle_label)}${typeof window.openUnitProfile === 'function' ? ` <button class="btn btn-ghost btn-sm" data-profile-unit="${u.id}" title="Ficha completa del equipo">Ficha</button>` : ''}${typeof window.openUnitLifecycle === 'function' ? ` <button class="btn btn-ghost btn-sm" data-lifecycle-unit="${u.id}" title="Estado y línea de tiempo">Estado</button>` : ''}</td></tr>`).join('')
       : `<tr><td colspan="5" style="padding:10px;color:var(--muted2);text-align:center">Sin equipos registrados</td></tr>`;
     return `
       <div class="modal-title">Equipos — ${esc(p.name)}</div>
@@ -1159,6 +1159,12 @@ window.abrirRegistroEquipos = async function (p) {
       const list=document.getElementById('eq-description-list');
       if(list&&res?.ok)list.innerHTML=(res.data||[]).map(row=>`<option value="${esc(row.description)}">${esc(row.name)}</option>`).join('');
     }).catch(()=>{});
+    document.querySelectorAll('[data-profile-unit]').forEach(btn => {
+      btn.onclick = () => {
+        const unit = units.find(row => Number(row.id) === Number(btn.dataset.profileUnit));
+        if (unit) window.openUnitProfile({ unitId: unit.id, title: unit.imei || unit.serial || ('#' + unit.id), onClose: () => window.abrirRegistroEquipos(p) });
+      };
+    });
     document.querySelectorAll('[data-lifecycle-unit]').forEach(btn => {
       btn.onclick = () => {
         const unit = units.find(row => Number(row.id) === Number(btn.dataset.lifecycleUnit));
@@ -1232,8 +1238,10 @@ window.openBuscarImeiModal = function () {
           </div>
           ${u.sale_id ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:12px"><strong>Venta:</strong> ${esc(u.numero_factura || ('#' + u.sale_id))} · ${esc(u.customer_name || 'Consumidor Final')}</div>` : ''}
           ${u.trade_in_id ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:12px"><strong>Procedencia:</strong> Recibido como parte de pago · ${esc(u.origin_seller_name || 'Persona identificada')}<div style="font-size:11px;color:var(--muted2);margin-top:3px">Documento: ${esc(u.origin_seller_document || '—')} · Tel.: ${esc(u.origin_seller_phone || '—')}</div>${u.origin_seller_address ? `<div style="font-size:11px;color:var(--muted2);margin-top:2px">Dirección: ${esc(u.origin_seller_address)}</div>` : ''}</div>` : ''}
+          ${typeof window.openUnitProfile === 'function' && u.id ? `<div style="margin-top:12px"><button class="btn btn-out btn-sm" id="imei-open-profile">Ver ficha completa</button></div>` : ''}
           ${u.warranty_until ? `<div style="margin-top:7px;font-size:12px"><strong>Garantía:</strong> ${esc(u.warranty_until)} · ${String(u.warranty_until) >= today() ? '<span style="color:var(--green)">Vigente</span>' : '<span style="color:var(--red)">Vencida</span>'}</div>` : '<div style="margin-top:7px;font-size:12px;color:var(--muted2)">Sin garantía registrada</div>'}
         </div>`;
+      document.getElementById('imei-open-profile')?.addEventListener('click', () => window.openUnitProfile({ unitId: u.id, title: u.imei || u.serial || ('#' + u.id), onClose: () => window.openBuscarImeiModal() }));
     } catch (e) {
       if (out) out.innerHTML = `<div class="alrt r"><div class="alrt-dot r"></div><div>${esc(e.message || 'Error al consultar')}</div></div>`;
     }

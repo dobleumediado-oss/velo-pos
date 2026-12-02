@@ -2156,6 +2156,13 @@ function _unitLifecycleUser(requestUserId) {
   if (require('./src/verticals').activeVerticalId() !== 'tech') throw new Error('El ciclo de vida de equipos solo está disponible en VELO TECH POS');
   return _inventoryAuthorizedUser(requestUserId);
 }
+ipcMain.handle('productUnits:profile', async (_, { requestUserId, unitId } = {}) => {
+  try {
+    const reqUser = _unitLifecycleUser(requestUserId);
+    const canViewCosts = require('./lib/user-operational-permissions').canViewCosts(reqUser);
+    return { ok: true, data: require('./lib/unit-profile').getUnitProfile(db, { unitId: Number(unitId), canViewCosts }) };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('productUnits:lifecycle', async (_, { requestUserId, unitId } = {}) => {
   try {
     _unitLifecycleUser(requestUserId);

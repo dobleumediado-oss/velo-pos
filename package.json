@@ -98,6 +98,8 @@
     "test:inventory-branch-ui": "electron --no-sandbox scripts/test-inventory-branch-ui.js",
     "test:unit-lifecycle": "node scripts/run-electron-node.js scripts/test-unit-lifecycle.js",
     "test:unit-lifecycle-ui": "electron --no-sandbox scripts/test-unit-lifecycle-ui.js",
+    "test:unit-profile": "node scripts/run-electron-node.js scripts/test-unit-profile.js",
+    "test:unit-profile-ui": "electron --no-sandbox scripts/test-unit-profile-ui.js",
     "test:inventory-count-ui": "electron --no-sandbox scripts/test-inventory-count-ui.js",
     "test:service-orders": "node scripts/run-electron-node.js scripts/test-service-orders.js",
     "test:tech-premium": "node scripts/run-electron-node.js scripts/test-tech-premium-operations.js",
