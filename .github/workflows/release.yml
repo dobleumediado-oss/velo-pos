@@ -34,40 +34,51 @@ jobs:
       - name: Pruebas y validaciones
         run: npm run test:tech-readiness
 
-      # Pre-crear el release ANTES de compilar evita la race conocida: si no
-      # existe, cada invocación de electron-builder (Terminal, TECH y servidores) crea su
-      # propio release para el mismo tag → assets partidos en dos (o 422
-      # already_exists). Pre-creándolo, las cuatro ediciones suben al MISMO release.
-      # Se publica en velo-pos-releases, el repositorio público de descargas.
-      # Si el token no tiene permiso allí, el paso falla antes de compilar.
-      - name: Pre-crear release en velo-pos-releases
+      # Las cuatro ediciones se compilan SIN publicar y el release se crea y se llena aquí con
+      # `gh`. Antes cada invocación de electron-builder buscaba el release en el listado de la
+      # API REST de GitHub, que no devuelve los releases recién creados (1.68.0: «release doesn't
+      # exist» → 422 already_exists y un release a medias). `gh` crea y sube por id/etiqueta y no
+      # depende de ese listado. Si falta cualquiera de los cuatro instaladores o de sus .yml, el
+      # paso falla ANTES de crear el release en velo-pos-releases, el repositorio público de descargas.
+      - name: Compilar Terminal Windows
+        run: npx electron-builder --config build/electron-builder-terminal.js --win --publish never
+
+      - name: Compilar VELO TECH POS Windows
+        run: npx electron-builder --config build/electron-builder-tech.js --win --publish never
+
+      - name: Compilar Servidor Windows
+        run: |
+          npm run prepare:server-service
+          npx electron-builder --config build/electron-builder-server.js --win --publish never
+
+      - name: Compilar VELO TECH POS Server Windows
+        run: |
+          npm run prepare:server-service
+          npx electron-builder --config build/electron-builder-tech-server.js --win --publish never
+
+      # Instaladores y .blockmap primero; los .yml (que activan la actualización automática) al final,
+      # para que ningún cliente vea un canal que apunte a un instalador aún no subido.
+      - name: Publicar el release en velo-pos-releases
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
         run: |
-          gh release view "${{ github.ref_name }}" --repo dobleumediado-oss/velo-pos-releases >/dev/null 2>&1 \
-            || gh release create "${{ github.ref_name }}" --repo dobleumediado-oss/velo-pos-releases \
-                 --target main --title "${{ github.ref_name }}" --notes "Velo POS ${{ github.ref_name }}"
-
-      - name: Compilar y publicar Terminal Windows
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: npm run release:win:terminal
-
-      - name: Compilar y publicar VELO TECH POS Windows
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: npm run release:win:tech
-
-      - name: Compilar y publicar Servidor Windows
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: npm run release:win:server
-
-      - name: Compilar y publicar VELO TECH POS Server Windows
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: npm run release:win:tech-server
+          set -euo pipefail
+          tag="${{ github.ref_name }}"; repo="dobleumediado-oss/velo-pos-releases"
+          mapfile -t exes < <(find dist -type f -name '*Setup-*.exe' | sort)
+          mapfile -t maps < <(find dist -type f -name '*Setup-*.exe.blockmap' | sort)
+          mapfile -t ymls < <(find dist -type f \( -name latest.yml -o -name latest-tech.yml -o -name server.yml -o -name server-tech.yml \) | sort)
+          echo "Instaladores: ${#exes[@]} · blockmap: ${#maps[@]} · yml: ${#ymls[@]}"
+          printf '%s\n' "${exes[@]}" "${ymls[@]}"
+          [ "${#exes[@]}" -eq 4 ] || { echo "Se esperaban 4 instaladores"; exit 1; }
+          [ "${#ymls[@]}" -eq 4 ] || { echo "Se esperaban 4 archivos .yml de canal"; exit 1; }
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            echo "Ya existe un release $tag en $repo; se detiene para no mezclar archivos."; exit 1
+          fi
+          gh release create "$tag" --repo "$repo" --target main --title "$tag" --notes "Velo POS $tag" --latest \
+            "${exes[@]}" "${maps[@]}"
+          gh release upload "$tag" --repo "$repo" --clobber "${ymls[@]}"
+          gh release view "$tag" --repo "$repo" --json assets --jq '[.assets[].name]|join("\n")'
 
       # Transición: los programas anteriores a 1.60.0 todavía buscan
       # actualizaciones en velo-pos. Se copia ahí el mismo release, con los
