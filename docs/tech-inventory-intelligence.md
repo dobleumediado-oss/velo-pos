@@ -37,8 +37,8 @@ Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **
 | Correcciones de factura | P | Conectado a la sucursal de la salida original (`test:sale-corrections` 189 OK sin modo sucursal). **Sin prueba específica en modo sucursal.** |
 | Conteo físico | B | Bloqueado a propósito en modo sucursal (escribe stock global). Falta conteo por sucursal. |
 | Importación histórica con existencias | B | Bloqueada en modo sucursal; usar recepción de compra. |
-| Reservas de taller (nuevas) | N | Las reservas de servicio no registran sucursal al crearse; el modo sucursal bloquearía salidas de ese producto. Pendiente. |
-| Equipos serializados (venta, compra, devolución, traslado) | N | `applyBranchStockDelta` rechaza serializados; solo existe la apertura por unidad. |
+| Reservas de taller | F (en modo sucursal) | `test-inventory-branch-service.js`: reserva por sucursal al aprobar y consumo en la entrega. |
+| Equipos serializados | P (en modo sucursal) | `test-inventory-branch-units.js`: cada unidad tiene sucursal (apertura o ingreso por terminal); venta solo desde su sucursal; alta sin sucursal, lote con duplicado y anulación de equipo sin sucursal verificable se rechazan. Ingresos cubiertos: alta manual, producto con primer equipo, recepción de compra, compra a particular, trade-in. **Falta:** traslado entre sucursales, conteo de equipos por sucursal, reserva de equipo por cliente. |
 | Traslados entre sucursales en Desktop | N | Solo en Cloud. |
 | Pantalla/flujo de apertura y asignación terminal→sucursal | N | Existe la función, sin UI. |
 
@@ -106,8 +106,8 @@ Estados: **F** existente y funcional · **M** existe pero necesita mejoras · **
 | Correcciones de factura | P | Conectado a la sucursal de la salida original (`test:sale-corrections` 189 OK sin modo sucursal). **Sin prueba específica en modo sucursal.** |
 | Conteo físico | B | Bloqueado a propósito en modo sucursal (escribe stock global). Falta conteo por sucursal. |
 | Importación histórica con existencias | B | Bloqueada en modo sucursal; usar recepción de compra. |
-| Reservas de taller (nuevas) | N | Las reservas de servicio no registran sucursal al crearse; el modo sucursal bloquearía salidas de ese producto. Pendiente. |
-| Equipos serializados (venta, compra, devolución, traslado) | N | `applyBranchStockDelta` rechaza serializados; solo existe la apertura por unidad. |
+| Reservas de taller | F (en modo sucursal) | `test-inventory-branch-service.js`: reserva por sucursal al aprobar y consumo en la entrega. |
+| Equipos serializados | P (en modo sucursal) | `test-inventory-branch-units.js`: cada unidad tiene sucursal (apertura o ingreso por terminal); venta solo desde su sucursal; alta sin sucursal, lote con duplicado y anulación de equipo sin sucursal verificable se rechazan. Ingresos cubiertos: alta manual, producto con primer equipo, recepción de compra, compra a particular, trade-in. **Falta:** traslado entre sucursales, conteo de equipos por sucursal, reserva de equipo por cliente. |
 | Traslados entre sucursales en Desktop | N | Solo en Cloud. |
 | Pantalla/flujo de apertura y asignación terminal→sucursal | N | Existe la función, sin UI. |
 

@@ -2040,7 +2040,7 @@ ipcMain.handle('products:create', async (_, { data, requestUserId }) => {
     if (require('./src/verticals').activeVerticalId() === 'auto_parts' && data.condition === 'consignacion') {
       throw new Error('Registra artículos consignados en la pestaña Consignados para control físico');
     }
-    const id = productsRepo.create(data);
+    const id = productsRepo.create(data, require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, _reqTerminalId()));
     audit(requestUserId, reqUser.name, 'producto_creado', 'products', id, data.name);
     return { ok: true, id, product: productsRepo.getAll().find(row => Number(row.id) === Number(id)) };
   } catch (e) {
@@ -2242,7 +2242,7 @@ ipcMain.handle('productUnits:create', async (_, { productId, units, requestUserI
     if (!prod) return { ok: false, error: 'Producto no encontrado' };
     // El alta del lote y la activación por IMEI se confirman juntas en el repositorio.
     const list = (Array.isArray(units) ? units : [units]).filter(Boolean);
-    const created = productUnitsRepo.createMany(productId, list);
+    const created = productUnitsRepo.createMany(productId, list, require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, _reqTerminalId()));
     audit(requestUserId, reqUser.name, 'equipos_registrados', 'products', productId, `${created.length} unidad(es)`);
     return { ok: true, created: created.length, ids: created };
   } catch (e) { return { ok: false, error: e.message }; }
@@ -7272,7 +7272,7 @@ ipcMain.handle('techPrivatePurchases:getById', async (_, data = {}) => {
 ipcMain.handle('techPrivatePurchases:create', async (_, data = {}) => {
   try {
     const reqUser = _techPurchasesUser(data.requestUserId);
-    const result = techPrivatePurchasesRepo.create(data.data || {}, reqUser, cashRepo.getOpen(_reqTerminalId()));
+    const result = techPrivatePurchasesRepo.create(data.data || {}, reqUser, cashRepo.getOpen(_reqTerminalId()), { terminalId:_reqTerminalId() });
     return { ok:true,...result };
   } catch (e) { return { ok:false,error:e.message }; }
 });

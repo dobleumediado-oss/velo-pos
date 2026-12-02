@@ -3396,7 +3396,7 @@ function inventoryBranchOptionsForSale(saleId, productId) {
 const productsRepo = {
   getAll: productCatalogReadRepo.getAll,
   getById: productCatalogReadRepo.getById,
-  create(p) {
+  create(p, options = {}) {
     return db.transaction(() => {
     if (p.first_unit && !p.serialized) throw new Error('El primer equipo requiere control por IMEI/serial');
     // Verificar si ya existe un producto con el mismo nombre (case-insensitive) y código
@@ -3427,7 +3427,7 @@ const productsRepo = {
            p.model||'',p.cost,p.price,p.wholesale||p.price,
            normalizeTaxable(p.taxable, 1), normalizeTaxPct(p.tax_pct, 18),
            p.serialized ? 0 : (p.stock||0),p.stock_min||5,p.unit||'und', p.condition||'nuevo', p.serialized ? 1 : 0);
-    if (p.first_unit) productUnitsRepo.create({ ...p.first_unit, product_id:r.lastInsertRowid, status:'en_stock' });
+    if (p.first_unit) productUnitsRepo.create({ ...p.first_unit, product_id:r.lastInsertRowid, status:'en_stock' }, options);
     return r.lastInsertRowid;
     })();
   },
@@ -6694,6 +6694,8 @@ const salesRepo = {
         //    siempre (auto-repuestos idéntico).
         if (afectaStock && !item._nonStock) {
           if (item._serialized && item.product_unit_id) {
+            const unitBranchOpts = require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, session?.terminal_id);
+            if (unitBranchOpts.branchId) require('./lib/inventory-branch-units').requireUnitInBranch(db, Number(item.product_unit_id), unitBranchOpts.branchId);
             productUnitsRepo.markSold(item.product_unit_id, saleId);
             const warrantyDays = Math.max(0, Math.min(3650, Number.parseInt(payment.warrantyDays, 10) || 0));
             if (warrantyDays > 0) productUnitsRepo.applySaleWarranty(item.product_unit_id, warrantyDays);
@@ -6730,7 +6732,7 @@ const salesRepo = {
           condition: 'usado', status: 'en_stock', unit_cost: tradeInAmount,
           color: tradeIn.color, capacity: tradeIn.capacity,
           notes: `Trade-in venta #${saleId}${tradeIn.notes ? ` · ${tradeIn.notes}` : ''}`,
-        });
+        }, require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, session?.terminal_id));
         db.prepare('UPDATE sales SET trade_in_unit_id=? WHERE id=?').run(unitId, saleId);
         db.prepare(`INSERT INTO trade_ins(
           sale_id,customer_id,product_id,product_unit_id,allowance,
@@ -8158,6 +8160,12 @@ const salesRepo = {
       for (const item of items) {
         if (sale.type === 'factura' || sale.payment_method === 'credito') {
           if (item.product_unit_id) {
+            // Con inventario por sucursal el equipo vuelve a su sucursal registrada; si
+            // nunca tuvo una (venta anterior a la apertura) no se adivina y se rechaza.
+            if (require('./lib/inventory-terminal-branch').branchModeActive(db)
+                && !require('./lib/inventory-branch-units').unitBranch(db, Number(item.product_unit_id))) {
+              throw new Error('El equipo vendido no tiene sucursal de inventario verificable; no se puede reponer');
+            }
             db.prepare(`UPDATE product_units SET status='en_stock',sale_id=NULL,sold_at=NULL,warranty_until=NULL WHERE id=? AND sale_id=?`)
               .run(item.product_unit_id, id);
           } else if (item.product_id) {
@@ -9007,7 +9015,7 @@ const purchasesRepo = {
                 purchase_item_id:Number(item.id),
                 supplier_id:Number(po.supplier_id) || null,
                 notes:[unit.notes, `Recibido en OC #${id}`].filter(Boolean).join(' · '),
-              });
+              }, require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, terminalId));
             }
           } else {
             productsRepo.adjustStock(
@@ -9139,7 +9147,7 @@ const techPrivatePurchasesRepo = {
       LEFT JOIN cash_sessions cs ON cs.id=tp.cash_session_id
       WHERE tp.id=?`).get(Number(id)) || null;
   },
-  create(data = {}, user = {}, cashSession = null) {
+  create(data = {}, user = {}, cashSession = null, options = {}) {
     const sellerName = String(data.seller_name || '').trim();
     const sellerDocument = String(data.seller_document || '').trim();
     const sellerPhone = String(data.seller_phone || '').trim();
@@ -9183,7 +9191,7 @@ const techPrivatePurchasesRepo = {
         battery_health:data.battery_health, battery_capacity_mah:data.battery_capacity_mah,
         sale_description:String(data.sale_description || '').trim(),
         notes:`COMPRA DIRECTA A ${sellerName} · DOC. ${sellerDocument}`,
-      }));
+      }, require('./lib/inventory-terminal-branch').branchOptionsForTerminal(db, options.terminalId)));
       const next = Number(db.prepare('SELECT COALESCE(MAX(id),0)+1 n FROM tech_private_purchases').get().n || 1);
       const number = `CPU-${String(next).padStart(6,'0')}`;
       const info = db.prepare(`INSERT INTO tech_private_purchases(
@@ -12049,7 +12057,9 @@ const crmRepo = createCrmRepo({ getDb: () => db });
 // usando el campo numérico products.stock. Lo consume VELO TECH POS (R5+).
 const productUnitsRepo = {
   // Alta de una unidad física de un producto serializado.
-  create(u = {}) {
+  create(u = {}, options = {}) {
+    const branchMode = require('./lib/inventory-terminal-branch').branchModeActive(db);
+    if (branchMode && !Number.isInteger(options.branchId)) throw new Error('El ingreso del equipo requiere una sucursal de inventario asignada');
     const imei = String(u.imei || '').trim();
     const serial = String(u.serial || '').trim();
     if (!imei && !serial) throw new Error('Cada equipo necesita IMEI o serial');
@@ -12088,11 +12098,12 @@ const productUnitsRepo = {
       refurb_status: String(u.refurb_status || '').trim(),
       notes:          u.notes || '',
     });
+    if (branchMode) require('./lib/inventory-branch-units').assignUnitBranch(db, Number(info.lastInsertRowid), options.branchId);
     return info.lastInsertRowid;
   },
   // Recepción masiva atómica: o entra el lote completo o no entra ninguna
   // unidad. Evita dejar compras/recepciones a medias ante un duplicado.
-  createMany(productId, units = []) {
+  createMany(productId, units = [], options = {}) {
     const product = db.prepare('SELECT id FROM products WHERE id=?').get(Number(productId));
     if (!product) throw new Error('Producto no encontrado');
     const list = (Array.isArray(units) ? units : [units]).filter(Boolean);
@@ -12112,7 +12123,7 @@ const productUnitsRepo = {
     });
     return db.transaction(rows => {
       this.setSerialized(productId, true);
-      return rows.map(unit => this.create(unit));
+      return rows.map(unit => this.create(unit, options));
     })(clean);
   },
   // Unidades de un producto (opcionalmente filtradas por estado).
