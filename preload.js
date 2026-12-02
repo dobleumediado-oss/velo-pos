@@ -48,6 +48,9 @@ const api = {
     getPriceHistory: (data)  => ipcRenderer.invoke('products:getPriceHistory', data),
   },
 
+  inventoryFinance: {
+    overview: (data) => ipcRenderer.invoke('inventoryFinance:overview', data),
+  },
   productUnitProfile: {
     get: (data) => ipcRenderer.invoke('productUnits:profile', data),
   },

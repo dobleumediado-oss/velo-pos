@@ -52,6 +52,19 @@ esta rama v1.67.0.
 - **Corrección hallada al hacerla:** al activar el inventario por sucursal, los equipos en taller o devueltos no recibían sucursal y después no se habrían podido vender; ahora la apertura también les asigna la sucursal principal (los vendidos no).
 - **Pruebas:** `npm run test:unit-profile`, `npm run test:unit-profile-ui`.
 
+## Motor financiero, antigüedad y rotación
+
+- **Dónde:** `lib/inventory-finance.js` (solo lee). IPC `inventoryFinance:overview` (VELO TECH POS, administradores de inventario); pantalla `src/js/inventario-inteligencia.js` (botón «Inteligencia»). Pruebas: `npm run test:inventory-finance`, `npm run test:inventory-finance-ui`.
+- **Fórmulas:** precio neto = precio / (1 + ITBIS) si el producto lleva impuesto; beneficio potencial = neto − costo registrado; margen = beneficio / neto; markup = beneficio / costo (son distintos). El costo es el registrado de adquisición: **no** incluye reparaciones ni gastos atribuibles. Lo potencial nunca se presenta como ganancia realizada.
+- **Permisos:** sin «Ver costos y márgenes» el servidor no calcula ni envía capital, valor, márgenes, marcas, costos de antigüedad ni ventas bajo costo; sí envía conteos (referencias, unidades, sin rotación, antigüedad por equipo).
+- **Referencias ≠ unidades:** referencias = productos con existencias; unidades = piezas por cantidad + equipos con IMEI disponibles.
+- **Calidad de datos:** costo incompleto (existencias con costo 0), sin precio, margen negativo, sin margen. «Por debajo del margen objetivo» devuelve «información insuficiente» porque no hay un objetivo configurado; no se inventa uno.
+- **Antigüedad:** por equipo con IMEI (días desde el ingreso; rangos 0-30, 31-60, 61-90, 91-180, más de 180). Los productos por cantidad no se controlan por lote: se declara información insuficiente en vez de estimarla.
+- **Rotación (período 30–365 días):** ventas netas de devoluciones y sin facturas anuladas; velocidad por día, cobertura en días, sell-through, días desde la última venta, sin rotación, alta rotación y clasificación ABC (80/15/5 sobre ventas netas). Si el negocio tiene menos días de ventas que el período, se usan los días reales y se avisa. La rotación contable y el GMROI quedan como «información insuficiente» (no hay inventario promedio histórico).
+- **Ventas bajo costo:** facturas del período con precio neto menor que el costo al vender; los regalos de oferta se excluyen.
+- **Sucursales:** el motor admite filtrar existencias por sucursal; las ventas históricas no tienen sucursal y se cuentan completas. La pantalla aún no ofrece ese filtro.
+- **Es solo lectura:** no cambia precios, costos ni existencias; las recomendaciones automáticas con estado (resolver/descartar) y la reposición siguen pendientes.
+
 ## Verificación
 
 `node scripts/test-inventory-intelligence.js` comprueba conteos, mínimos,
@@ -96,13 +109,13 @@ Estados: **F** existente y funcional · **M** existe, necesita mejoras · **P** 
 | --- | --- | --- | --- |
 | 5–6 | Navegación por áreas (Resumen, Dispositivos, Accesorios, Servicios, Movimientos, Reposición, Auditoría, Inteligencia) y encabezado rediseñado | N | `src/js/inventario.js` (2871 líneas, supera el objetivo de 1000) es una sola pantalla; sin las ocho áreas. |
 | 6 | Estilo VELO Experience premium | N | Sin trabajo visual en inventario. |
-| 7 | Dashboard financiero (capital, valor, margen, inmovilizado) | N | `inventory-intelligence.js` solo cuenta referencias, unidades, agotados y stock bajo; sin costos ni márgenes. |
-| 7, 26 | Ocultar costos/márgenes por permiso | P | Permiso `ver_costos` (ver sección siguiente). Cubre el catálogo de inventario; **no** cubre todavía reportes, compras, ventas ni contabilidad. |
+| 7 | Dashboard financiero (capital, valor, margen, inmovilizado) | P | Panel «Inteligencia» (Inventario → Inteligencia): capital invertido, valor comercial neto, beneficio y margen potenciales, referencias vs unidades, sin rotación, ventas bajo costo, calidad de datos, antigüedad, rotación y concentración por marca, con jerarquía principal/secundaria/expandible. Falta: capital inmovilizado como cifra propia, garantías por vencer, discrepancias de conteo y filtro por sucursal/almacén en pantalla. |
+| 7, 26 | Ocultar costos/márgenes por permiso | P |
 | 8 | Modelo → variante → unidad | P | `product_units` tiene IMEI, serial, condición, grado, batería, color, capacidad, proveedor, compra, garantía. Faltan IMEI2 en unidades, SKU/ubicación/vitrina, SIM/eSIM, región, fotos, documentos, costos atribuibles y precios por unidad. `catalogo-dispositivos.md` cubre el catálogo de modelos. |
 | 9 | Ciclo de vida (13 estados) | P | Implementado de forma aditiva (ver sección «Ciclo de vida de equipos»): 13 estados, transiciones manuales validadas, historial inmutable y pantalla de estado. Falta: reserva de equipos por cliente (`reservado`) y traslado «en transferencia» (hoy el traslado es inmediato), y el campo de registro avanzado en el asistente de ingreso. |
 | 10 | Ficha 360° | P | Implementada (ver sección «Ficha 360° del equipo»): 8 pestañas con datos reales, abre desde la lista de equipos y desde la búsqueda por IMEI. Faltan fotografías y documentos, diagnóstico por checklist ligado a la unidad, acciones de precio/reserva/etiqueta/QR y abrir por QR. |
 | 11–12 | Tabla inteligente, vistas guardadas, filtros, paginación servidor | P | Desktop: existe listado con filtros básicos; sin columnas configurables ni vistas guardadas. Cloud: selector de columnas con `localStorage` (no persiste en servidor). |
-| 13–14 | Motor financiero, antigüedad, rotación, ABC | N | No existe. |
+| 13–14 | Motor financiero, antigüedad, rotación, ABC | P | `lib/inventory-finance.js` (ver sección «Motor financiero»). Faltan: rotación contable y GMROI (sin inventario promedio histórico), antigüedad de productos por cantidad (sin lotes), depreciación configurable, historial de costos/precios, rentabilidad por proveedor/categoría y precio de equilibrio. |
 | 15 | Motor de recomendaciones con estado | P | Solo alertas de agotado/bajo (`8b0a03e`); sin severidad/estado/descartar. |
 | 16 | Reposición inteligente | N | `reposici` no aparece en la UI; sin velocidad de venta ni integración con compras. |
 | 17 | Trazabilidad por IMEI (línea de tiempo) | P | `product_unit_events` registra ingreso, venta, anulación y cambios de estado con usuario y motivo; se ve en la pantalla de estado. Faltan cambios de precio/costo, traslados, diagnósticos y reservas dentro de la misma línea. |
