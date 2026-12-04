@@ -165,6 +165,10 @@ const _REP_NCF_LABELS = {
   B16: 'B16 · Exportaciones',
   E31: 'E31 · e-CF Crédito Fiscal',
   E32: 'E32 · e-CF Consumo',
+  E33: 'E33 · e-CF Nota de Débito',
+  E34: 'E34 · e-CF Nota de Crédito',
+  E44: 'E44 · e-CF Régimen Especial',
+  E45: 'E45 · e-CF Gubernamental',
 };
 function _repNcfTypeLabel(ncf) {
   const value = String(ncf || '').trim().toUpperCase();

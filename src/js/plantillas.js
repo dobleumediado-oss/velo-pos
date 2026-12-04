@@ -417,7 +417,7 @@ function _tipoComprobante(ncf) {
     B14: 'B14 Régimen Especial', B15: 'B15 Gubernamental',
     B16: 'B16 Exportaciones', B17: 'B17 Pagos al Exterior',
     E31: 'E31 e-CF Crédito Fiscal', E32: 'E32 e-CF Consumo',
-    E34: 'E34 e-CF Nota de Crédito', E44: 'E44 e-CF Régimen Especial',
+    E33: 'E33 e-CF Nota de Débito', E34: 'E34 e-CF Nota de Crédito', E44: 'E44 e-CF Régimen Especial',
     E45: 'E45 e-CF Gubernamental',
   };
   return MAP[p] || (n.startsWith('E') ? `${p} e-CF` : p);

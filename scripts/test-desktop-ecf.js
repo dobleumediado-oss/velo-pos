@@ -171,6 +171,64 @@ async function test() {
   }]);
   assert.throws(() => desktopEcf.providerResult({ ncf: e32.ncf }, e31.ncf), /mismo e-NCF/);
   assert.throws(() => desktopEcf.providerResult({ ncf: e31.ncf, rnc: '101000003' }, e31.ncf, '101000002'), /otro emisor/);
+
+  // ── E44 / E45 y rangos de notas (F3) ──
+  const issuer = { rnc: '101000002', name: 'EMISOR', address: 'Calle 1', incomeType: '01' };
+  const day = todayStr();
+  const mkSale = (total, tax, extra = {}) => ({ total, tax_amt: tax, payment_method: 'efectivo', customer_rnc: '', customer_name: '', ...extra });
+  const exempt = [{ product_name: 'ARTÍCULO', qty: 1, unit_price: 100, net_subtotal: 100, tax_pct: 0, taxable: 0 }];
+  const doc44 = desktopEcf.buildDocument({ ncf: 'E440000000001', expiry: day, date: day, sale: mkSale(100, 0, { customer_name: 'COMPRADOR' }), items: exempt, charges: [], issuer }).ECF;
+  assert.equal(doc44.Encabezado.IdDoc.IndicadorMontoGravado, undefined);
+  assert.ok(doc44.Encabezado.IdDoc.FechaVencimientoSecuencia);
+  assert.deepEqual(doc44.Encabezado.Comprador, { RazonSocialComprador: 'COMPRADOR' });
+  assert.equal(doc44.DetallesItems.Item[0].IndicadorFacturacion, 4);
+  assert.equal(doc44.Encabezado.Totales.MontoExento, 100);
+  assert.equal(doc44.Encabezado.Totales.TotalITBIS, undefined);
+  assert.throws(() => desktopEcf.buildDocument({ ncf: 'E440000000001', expiry: day, date: day, sale: mkSale(100, 0), items: exempt, charges: [], issuer }), /E44/);
+  const taxed = [{ product_name: 'ARTÍCULO', qty: 1, unit_price: 118, net_subtotal: 100, tax_pct: 18, taxable: 1 }];
+  assert.throws(() => desktopEcf.buildDocument({ ncf: 'E440000000001', expiry: day, date: day, sale: mkSale(118, 18, { customer_name: 'X' }), items: taxed, charges: [], issuer }), /no lleva ITBIS/);
+  assert.throws(() => desktopEcf.buildDocument({ ncf: 'E450000000001', expiry: day, date: day, sale: mkSale(118, 18), items: taxed, charges: [], issuer }), /Gubernamental/);
+  const doc45 = desktopEcf.buildDocument({ ncf: 'E450000000001', expiry: day, date: day, sale: mkSale(118, 18, { customer_rnc: '401000001', customer_name: 'MINISTERIO' }), items: taxed, charges: [], issuer }).ECF;
+  assert.equal(doc45.Encabezado.IdDoc.TipoeCF, 45);
+  assert.ok(doc45.Encabezado.IdDoc.FechaVencimientoSecuencia);
+  assert.equal(doc45.Encabezado.Totales.MontoGravadoI1, 100);
+  assert.throws(() => desktopEcf.buildDocument({ ncf: 'E330000000001', expiry: day, date: day, sale: mkSale(118, 18), items: taxed, charges: [], issuer }), /e-NCF/);
+
+  // Los rangos admiten los seis tipos; las notas no aparecen como comprobante de venta.
+  for (const type of ['E33', 'E34', 'E44', 'E45']) {
+    ecfRepo.addRange({ ...range, environment: settingsRepo.get('ecf_environment'), from: type + '0000000001', to: type + '0000000005' });
+  }
+  const available = ecfRepo.available();
+  assert.ok(available.includes('E44') && available.includes('E45'));
+  assert.ok(!available.includes('E33') && !available.includes('E34'));
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM ecf_sequences WHERE type IN ('E33','E34')").get().n, 2);
+  assert.throws(() => ecfRepo.addRange({ ...range, environment: settingsRepo.get('ecf_environment'), from: 'E410000000001', to: 'E410000000005' }), /rango válido/);
+
+  // Migración: una base con el esquema anterior conserva filas, ids y documentos.
+  const Database = require('better-sqlite3');
+  const legacy = new Database(':memory:');
+  legacy.pragma('foreign_keys = ON');
+  legacy.exec(`
+    CREATE TABLE ecf_sequences (id INTEGER PRIMARY KEY AUTOINCREMENT, environment TEXT NOT NULL CHECK(environment IN ('test','production')),
+      type TEXT NOT NULL CHECK(type IN ('E31','E32')), issuer_rnc TEXT NOT NULL, first_ncf TEXT NOT NULL, last_ncf TEXT NOT NULL,
+      next_number INTEGER NOT NULL, expiry_date TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE ecf_documents (sale_id INTEGER PRIMARY KEY, sequence_id INTEGER NOT NULL REFERENCES ecf_sequences(id), encf TEXT NOT NULL UNIQUE);
+    INSERT INTO ecf_sequences(environment,type,issuer_rnc,first_ncf,last_ncf,next_number,expiry_date,active) VALUES
+      ('production','E31','101000002','E310000000001','E310000000100',7,'2027-01-01',1),
+      ('test','E32','101000002','E320000000001','E320000000010',3,'2027-01-01',0);
+    INSERT INTO ecf_documents VALUES (10, 1, 'E310000000006');
+  `);
+  const schema = require('../lib/ecf-sequences-schema');
+  assert.throws(() => schema.ensureSequenceTypes(legacy), /transacción/);
+  assert.equal(legacy.transaction(() => schema.ensureSequenceTypes(legacy))().rebuilt, true);
+  assert.deepEqual(legacy.prepare('SELECT id,type,next_number,active FROM ecf_sequences ORDER BY id').all(),
+    [{ id: 1, type: 'E31', next_number: 7, active: 1 }, { id: 2, type: 'E32', next_number: 3, active: 0 }]);
+  assert.equal(legacy.prepare('SELECT sequence_id FROM ecf_documents').get().sequence_id, 1);
+  legacy.prepare("INSERT INTO ecf_sequences(environment,type,issuer_rnc,first_ncf,last_ncf,next_number,expiry_date) VALUES('test','E34','1','E340000000001','E340000000002',1,'2027-01-01')").run();
+  assert.equal(legacy.prepare('PRAGMA foreign_key_check').all().length, 0);
+  assert.equal(legacy.transaction(() => schema.ensureSequenceTypes(legacy))().rebuilt, false);
+  legacy.close();
+
   console.log('✓ E31/E32: reserva transaccional, descuentos, límites, envío único, consulta, rechazo y aislamiento fiscal de TesteCF.');
 }
 

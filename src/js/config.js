@@ -3029,7 +3029,7 @@ async function renderECFConfig(container) {
           <option value="06">06 · Otros ingresos</option>
         </select>
       </div>
-      <label><input type="checkbox" id="ecf-enabled" ${cfg.enabled ? 'checked' : ''}> Habilitar cobro con E31 y E32</label>
+      <label><input type="checkbox" id="ecf-enabled" ${cfg.enabled ? 'checked' : ''}> Habilitar cobro con e-CF (E31, E32, E44 y E45)</label>
       <div style="display:flex;gap:8px;margin:10px 0">
         <button class="btn btn-dark btn-sm" id="btn-save-ecf">Guardar configuración</button>
         <button class="btn btn-out btn-sm" id="btn-test-ecf">Probar conexión guardada</button>

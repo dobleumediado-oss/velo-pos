@@ -2636,6 +2636,11 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    version: '1.68.2-ecf-sequence-types',
+    description: 'Rangos e-NCF para E33, E34, E44 y E45. Recrea ecf_sequences conservando cada fila y su id.',
+    run(db) { require('./lib/ecf-sequences-schema').ensureSequenceTypes(db); },
+  },
 ];
 
 // ══════════════════════════════════════════════

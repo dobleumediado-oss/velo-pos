@@ -2457,6 +2457,8 @@ const NCF_TYPE_LABELS = {
   B16: 'B16 · Exportaciones',
   E31: 'E31 · Crédito fiscal electrónico',
   E32: 'E32 · Consumo electrónico',
+  E44: 'E44 · Régimen especial electrónico',
+  E45: 'E45 · Gubernamental electrónico',
 };
 
 function posNcfSequenceAvailable(sequence) {
@@ -2493,7 +2495,7 @@ function cbrPopulateNcfTypes(availSet) {
     : inv?.ncfTypeChosen ? (inv.ncfType || '')
       : (inv?.ncfType || DB.settings?.default_ncf_type || '');
   const opts = ['<option value="">Sin comprobante</option>'];
-  ['B01', 'B02', 'B14', 'B15', 'B16', 'E31', 'E32'].forEach(t => {
+  ['B01', 'B02', 'B14', 'B15', 'B16', 'E31', 'E32', 'E44', 'E45'].forEach(t => {
     if (avail.has(t)) opts.push(`<option value="${t}">${NCF_TYPE_LABELS[t]}</option>`);
   });
   sel.innerHTML = opts.join('');
@@ -3064,7 +3066,7 @@ async function finalizarVenta() {
     // Venta exitosa
     closeModal();
     const savedDocumentLabel = result.documentNumberFmt || `#${result.saleId}`;
-    if (/^E(?:31|32)/.test(result.ncf || '')) toast('e-NCF reservado. Envía el comprobante desde Ventas.', 'w');
+    if (/^E(?:31|32|44|45)/.test(result.ncf || '')) toast('e-NCF reservado. Envía el comprobante desde Ventas.', 'w');
     toast(inv.reuseNcfOfSaleId && result.ncf
       ? `✓ ${savedDocumentLabel} registrada con el NCF ${result.ncf} de ${inv.reuseNcfNumber || 'la factura anulada'}${Number(result.favorApplication?.applied) > 0 ? ` · ${fmt(result.favorApplication.applied)} a favor aplicados` : ''}`
       : result.substitution
@@ -3160,7 +3162,7 @@ async function finalizarVenta() {
       total:     result.total,
       pay:       pmeth,
       cajero:    user.name,
-      ncf:       /^E(?:31|32)/.test(result.ncf || '') ? '' : (result.ncf || ''),
+      ncf:       /^E(?:31|32|44|45)/.test(result.ncf || '') ? '' : (result.ncf || ''),
       // Con e-NCF reservado, el ticket y el PDF salen como copia interna sin
       // valor fiscal, igual que la reimpresión desde Ventas.
       ecf_environment: savedSale?.ecf_environment || '',

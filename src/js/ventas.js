@@ -1394,7 +1394,7 @@ async function confirmarAnulacionAbono(paymentId) {
 
 // ── Facturación electrónica ─────────────────
 function ventasEcfAction(sale) {
-  if (!/^E(?:31|32)\d{10}$/.test(sale.ncf || '')) return '';
+  if (!/^E(?:31|32|44|45)\d{10}$/.test(sale.ncf || '')) return '';
   if (sale.ecf_status === 'Reservado') return 'Enviar e-CF';
   return ['Por confirmar', 'Enviado', 'En Cola', 'Enviado a la DGII', 'En Proceso', 'Error', 'No encontrado']
     .includes(sale.ecf_status) ? 'Consultar e-CF' : '';

@@ -1482,7 +1482,7 @@ function createTables() {
     CREATE TABLE IF NOT EXISTS ecf_sequences (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       environment TEXT NOT NULL CHECK(environment IN ('test','production')),
-      type TEXT NOT NULL CHECK(type IN ('E31','E32')),
+      type TEXT NOT NULL CHECK(type IN ('E31','E32','E33','E34','E44','E45')),
       issuer_rnc TEXT NOT NULL,
       first_ncf TEXT NOT NULL,
       last_ncf TEXT NOT NULL,
@@ -9992,11 +9992,12 @@ const ecfRepo = {
   available() {
     const environment = settingsRepo.get('ecf_environment') || 'test';
     if (settingsRepo.get('fiscal_enabled') !== '1' || settingsRepo.get('ecf_enabled') !== '1') return [];
+    // Solo comprobantes de venta: E33 y E34 (notas) no se eligen al cobrar.
     return db.prepare(`
       SELECT DISTINCT type FROM ecf_sequences WHERE environment=? AND issuer_rnc=? AND active=1
         AND expiry_date>=date('now','localtime') AND next_number<=CAST(substr(last_ncf,4) AS INTEGER)
       ORDER BY type
-    `).all(environment, ecfIssuerRnc()).map(row => row.type);
+    `).all(environment, ecfIssuerRnc()).map(row => row.type).filter(type => desktopEcf.TYPES.has(type));
   },
 
   ranges(environment) {
