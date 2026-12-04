@@ -55,6 +55,14 @@ async function test() {
   assert.equal(snapshot.Encabezado.Totales.MontoGravadoI1, 90);
   assert.equal(snapshot.Encabezado.Totales.TotalITBIS, 16.2);
   assert.equal(snapshot.Encabezado.Totales.MontoTotal, 106.2);
+  // Orden XSD de la DGII: MSeller arma el XML en el orden de las claves.
+  const keysOf = value => Object.keys(value);
+  assert.deepEqual(keysOf(snapshot.Encabezado.IdDoc).slice(0, 4), ['TipoeCF', 'eNCF', 'FechaVencimientoSecuencia', 'IndicadorMontoGravado']);
+  assert.equal(keysOf(snapshot.Encabezado.Totales).at(-1), 'MontoTotal');
+  assert.equal(keysOf(snapshot.DetallesItems.Item[0]).at(-1), 'MontoItem');
+  assert.ok(keysOf(snapshot.DetallesItems.Item[0]).indexOf('DescuentoMonto') < keysOf(snapshot.DetallesItems.Item[0]).indexOf('MontoItem'));
+  assert.deepEqual(desktopEcf.dgiiOrdered({ MontoTotal: 1, Extra: 2, MontoExento: 3 }, 'Totales'), { MontoExento: 3, MontoTotal: 1, Extra: 2 });
+  assert.deepEqual(keysOf(desktopEcf.dgiiOrdered({ MontoTotal: 1, Extra: 2, MontoExento: 3 }, 'Totales')), ['MontoExento', 'MontoTotal', 'Extra']);
 
   // El ticket del cobro sale de la venta recién guardada: debe llevar ambiente
   // y estado del e-CF para imprimirse como copia interna sin valor fiscal.
