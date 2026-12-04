@@ -13,6 +13,7 @@ const { app }  = require('electron');
 const { todayStr, nowStr, addDaysStr } = require('./lib/dates');
 const { searchNorm: _searchNorm, digitsOf: _digitsOf } = require('./lib/text-normalize');
 const desktopEcf = require('./lib/desktop-ecf');
+const ecfNotes = require('./lib/ecf-notes');
 const { round2 } = require('./lib/money');
 const { calculate: calculateOfferAllocation } = require('./src/js/offer-allocation');
 const { getPendingInvoices } = require('./lib/pending-invoices');
@@ -7875,8 +7876,12 @@ const salesRepo = {
     }
     const sale = db.prepare('SELECT * FROM sales WHERE id=?').get(id);
     if (!sale) throw new Error('Venta no encontrada');
-    if (db.prepare('SELECT 1 FROM ecf_documents WHERE sale_id=?').get(id)) {
-      throw new Error('Gestiona la anulación del comprobante electrónico con el proveedor fiscal.');
+    // Un e-CF aceptado se anula con su nota de crédito E34 (se emite al terminar). Uno que la DGII
+    // nunca aceptó (sin enviar o rechazado) se anula sin nota: su número queda sin usar. Uno
+    // enviado y sin respuesta final se consulta primero, para no acreditar algo que quizá no existe.
+    const ecfStatus = ecfNotesRepo.originalStatus(id);
+    if (ecfStatus && !['Reservado', 'Rechazado', 'Aceptado', 'Aceptado Condicional'].includes(ecfStatus)) {
+      throw new Error('Este e-CF se envió y aún no tiene respuesta final. Consulta su estado antes de anularlo.');
     }
     if (sale.status === 'cancelled') throw new Error('Venta ya está cancelada');
     if (sale.status === 'returned')  throw new Error('No se puede anular una venta con devolución procesada');
@@ -8341,6 +8346,9 @@ const returnsRepo = {
     reason = '',
     monetaryAmount = null,
     monetaryLabel = 'Descuento o ajuste monetario posterior',
+    // Solo la devolución y la nota de crédito monetaria emiten la nota E34 de un e-CF.
+    // Las demás correcciones siguen bloqueadas sobre un e-CF.
+    allowEcfNote = false,
   }) {
     const createReturnTx = db.transaction(() => {
       const isMonetaryCredit = monetaryAmount !== null && monetaryAmount !== undefined;
@@ -8348,8 +8356,13 @@ const returnsRepo = {
       const original = db.prepare('SELECT * FROM sales WHERE id=?').get(originalSaleId);
       if (!original) throw new Error('Venta original no encontrada');
       if (original.status === 'cancelled') throw new Error('La venta ya está anulada');
-      if (db.prepare('SELECT 1 FROM ecf_documents WHERE sale_id=?').get(originalSaleId)) {
-        throw new Error('Gestiona la nota de crédito electrónica con el proveedor fiscal.');
+      // Sobre un e-CF solo se devuelve cuando la DGII ya lo aceptó: la nota E34 se emite al terminar.
+      const originalEcfStatus = ecfNotesRepo.originalStatus(originalSaleId);
+      if (originalEcfStatus && !allowEcfNote) {
+        throw new Error('Esta corrección no está disponible sobre un e-CF. Usa una devolución o una nota de crédito.');
+      }
+      if (originalEcfStatus && !ecfNotes.ACCEPTED.has(originalEcfStatus)) {
+        throw new Error('El e-CF aún no está aceptado por la DGII. Consulta su estado o anula la factura.');
       }
       // Blindaje: solo se devuelven facturas/ventas a crédito (las que descontaron
       // stock). Las cotizaciones nunca movieron inventario ni dinero.
@@ -8672,7 +8685,8 @@ const returnsRepo = {
       // secuencia registrada; nunca se fabrica con contador interno. Sin secuencia
       // B04 registrada, la nota de crédito sale sin NCF (documento interno).
       let ncfNota = '';
-      if (original.ncf && String(original.ncf).trim()) {
+      // Un e-CF no lleva B04: su nota de crédito es el E34 que se reserva al terminar.
+      if (original.ncf && String(original.ncf).trim() && !originalEcfStatus) {
         const fiscalOn = db.prepare("SELECT value FROM settings WHERE key='fiscal_enabled'").get()?.value === '1';
         if (fiscalOn) {
           ensureNcfAvailableNumbersTable();
@@ -10082,6 +10096,137 @@ const ecfRepo = {
       }
     }
     throw new Error('No quedan e-NCF disponibles para este tipo de comprobante.');
+  },
+};
+
+// Notas electrónicas E33/E34 sobre un e-CF aceptado (ver lib/ecf-notes.js).
+const ecfNotesRepo = {
+  // Estado del e-CF de una venta: null si no es electrónica.
+  originalStatus(saleId) {
+    return db.prepare('SELECT status FROM ecf_documents WHERE sale_id=?').get(saleId)?.status || null;
+  },
+
+  forSale(saleId) {
+    return db.prepare('SELECT * FROM ecf_notes WHERE sale_id=? ORDER BY id').all(saleId);
+  },
+
+  get(id) {
+    return db.prepare(`
+      SELECT n.*,q.environment,q.expiry_date,q.issuer_rnc
+      FROM ecf_notes n JOIN ecf_sequences q ON q.id=n.sequence_id WHERE n.id=?
+    `).get(Number(id));
+  },
+
+  // Reserva el e-NCF de la nota y guarda el documento que se enviará. Es idempotente por
+  // origen: una anulación o devolución produce una sola nota.
+  reserve({ saleId, sourceKind, sourceSaleId = null, type, code, amount = 0, reason = '', userId = null }) {
+    const run = () => {
+      if (!['E33', 'E34'].includes(type)) throw new Error('Tipo de nota no válido.');
+      if (['void', 'return', 'debit'].includes(sourceKind)) {
+        const existing = db.prepare(`
+          SELECT * FROM ecf_notes WHERE source_kind=? AND COALESCE(source_sale_id,sale_id)=?
+        `).get(sourceKind, sourceSaleId ?? saleId);
+        if (existing) return { note: existing, existing: true };
+      }
+      const doc = db.prepare(`
+        SELECT e.*,q.environment FROM ecf_documents e JOIN ecf_sequences q ON q.id=e.sequence_id
+        WHERE e.sale_id=?
+      `).get(saleId);
+      if (!doc) throw new Error('La venta no tiene un e-CF.');
+      if (!ecfNotes.ACCEPTED.has(doc.status)) throw new Error('Solo se emiten notas sobre un e-CF aceptado.');
+      const sale = db.prepare('SELECT * FROM sales WHERE id=?').get(saleId);
+      const header = JSON.parse(doc.payload).ECF.Encabezado;
+      const issuedOn = String(header.Emisor.FechaEmision).split('-').reverse().join('-');
+      const sums = db.prepare(`
+        SELECT document_type,COALESCE(SUM(amount),0) AS total FROM ecf_notes
+        WHERE sale_id=? AND status NOT IN ('Rechazado','Error','Anulado') GROUP BY document_type
+      `).all(saleId);
+      const sumOf = kind => sums.find(row => row.document_type === kind)?.total || 0;
+      const plan = ecfNotes.planNote({
+        type: type.slice(1), code, amount, total: sale.total, tax: sale.tax_amt || 0,
+        credited: sumOf('E34'), debited: sumOf('E33'), issuedOn, today: todayStr(),
+      });
+      const issuerRnc = ecfIssuerRnc();
+      const ranges = db.prepare(`
+        SELECT * FROM ecf_sequences WHERE environment=? AND type=? AND issuer_rnc=? AND active=1
+          AND expiry_date>=date('now','localtime') AND next_number<=CAST(substr(last_ncf,4) AS INTEGER)
+        ORDER BY expiry_date,first_ncf
+      `).all(doc.environment, type, issuerRnc);
+      const occupied = db.prepare(`
+        SELECT 1 FROM sales WHERE UPPER(TRIM(ncf))=?
+        UNION ALL SELECT 1 FROM ncf_log WHERE UPPER(TRIM(ncf))=?
+        UNION ALL SELECT 1 FROM ecf_log WHERE UPPER(TRIM(encf))=?
+        UNION ALL SELECT 1 FROM ecf_notes WHERE encf=?
+        LIMIT 1
+      `);
+      for (const range of ranges) {
+        const last = Number(range.last_ncf.slice(3));
+        for (let sequence = range.next_number; sequence <= last; sequence++) {
+          const encf = type + String(sequence).padStart(10, '0');
+          if (occupied.get(encf, encf, encf, encf)) continue;
+          const payload = ecfNotes.buildNoteDocument({
+            ncf: encf, expiry: range.expiry_date, date: todayStr(),
+            modifiedNcf: doc.encf, modifiedDate: issuedOn, code, reason,
+            buyer: { rnc: header.Comprador?.RNCComprador || '', name: header.Comprador?.RazonSocialComprador || '' },
+            issuer: {
+              rnc: range.issuer_rnc,
+              name: settingsRepo.get('biz_name') || settingsRepo.get('biz'),
+              address: settingsRepo.get('biz_addr') || settingsRepo.get('addr'),
+              incomeType: settingsRepo.get('ecf_income_type'),
+            },
+            ...plan,
+          });
+          db.prepare('UPDATE ecf_sequences SET next_number=? WHERE id=?').run(sequence + 1, range.id);
+          const id = db.prepare(`
+            INSERT INTO ecf_notes(sale_id,source_sale_id,source_kind,document_type,sequence_id,encf,
+              modification_code,amount,net,tax,reason,payload,created_by)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+          `).run(saleId, sourceSaleId, sourceKind, type, range.id, encf, code, plan.amount, plan.net, plan.tax,
+            String(reason || '').slice(0, 90), JSON.stringify(payload), userId).lastInsertRowid;
+          db.prepare('INSERT INTO ecf_log(sale_id,encf,tipo,estado) VALUES(?,?,?,?)')
+            .run(saleId, encf, type.slice(1), 'Reservado');
+          // El documento local (la devolución) lleva el e-NCF de la nota.
+          if (sourceSaleId) db.prepare("UPDATE sales SET ncf=?,ecf_status='Reservado' WHERE id=?").run(encf, sourceSaleId);
+          return { note: db.prepare('SELECT * FROM ecf_notes WHERE id=?').get(id), existing: false };
+        }
+      }
+      throw new Error(`No quedan e-NCF ${type} disponibles. Registra un rango ${type} en la configuración de e-CF.`);
+    };
+    return db.inTransaction ? run() : db.transaction(run).immediate();
+  },
+
+  // Toma la nota para enviarla: solo una vez, igual que el e-CF de venta.
+  claim(id) {
+    return db.prepare("UPDATE ecf_notes SET status='Por confirmar',error_message='' WHERE id=? AND status='Reservado'")
+      .run(Number(id)).changes === 1;
+  },
+
+  release(id, message = '') {
+    db.prepare("UPDATE ecf_notes SET status='Reservado',error_message=? WHERE id=? AND status='Por confirmar'")
+      .run(String(message).slice(0, 300), Number(id));
+  },
+
+  saveResult(id, result) {
+    return db.transaction(() => {
+      const note = db.prepare('SELECT * FROM ecf_notes WHERE id=?').get(Number(id));
+      if (desktopEcf.TERMINAL_STATES.has(note.status)) return note.status;
+      db.prepare(`
+        UPDATE ecf_notes SET status=?,qr_url=COALESCE(NULLIF(?,''),qr_url),
+          security_code=COALESCE(NULLIF(?,''),security_code),
+          signed_date=COALESCE(NULLIF(?,''),signed_date),error_message='' WHERE id=?
+      `).run(result.status, result.qr, result.code, result.signedDate, note.id);
+      if (note.source_sale_id) {
+        db.prepare(`UPDATE sales SET ecf_status=?,ecf_qr=COALESCE(NULLIF(?,''),ecf_qr) WHERE id=?`)
+          .run(result.status, result.qr, note.source_sale_id);
+      }
+      db.prepare("UPDATE ecf_log SET estado=?,qr_code=COALESCE(NULLIF(?,''),qr_code) WHERE sale_id=? AND encf=?")
+        .run(result.status, result.qr, note.sale_id, note.encf);
+      return result.status;
+    }).immediate();
+  },
+
+  setMessage(id, message) {
+    db.prepare('UPDATE ecf_notes SET error_message=? WHERE id=?').run(String(message).slice(0, 300), Number(id));
   },
 };
 
@@ -13502,6 +13647,7 @@ module.exports = {
   deliveriesRepo,
   ncfRepo,
   ecfRepo,
+  ecfNotesRepo,
   financialAccountsRepo,
   bankReconRepo,
   fixedAssetsRepo,

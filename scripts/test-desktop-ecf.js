@@ -14,7 +14,7 @@ const db = repo.initDB(directory);
 require('../versioning').initVersioning(db, directory);
 
 async function test() {
-  const { authRepo, settingsRepo, ecfRepo, salesRepo, ncfRepo } = repo;
+  const { authRepo, settingsRepo, ecfRepo, ecfNotesRepo, salesRepo, ncfRepo } = repo;
   const admin = db.prepare("SELECT * FROM users WHERE role='admin' ORDER BY id LIMIT 1").get();
   const buyer = repo.customersRepo.create({ name: 'COMPRADOR DE PRUEBA', rnc: '101000001' });
   const product = repo.productsRepo.create({
@@ -228,6 +228,85 @@ async function test() {
   assert.equal(legacy.prepare('PRAGMA foreign_key_check').all().length, 0);
   assert.equal(legacy.transaction(() => schema.ensureSequenceTypes(legacy))().rebuilt, false);
   legacy.close();
+
+
+  // ── Notas E34 de anulaciones, devoluciones y notas de crédito (F4) ──
+  const { returnsRepo } = repo;
+  const envNow = settingsRepo.get('ecf_environment');
+  ecfRepo.addRange({ ...range, environment: envNow, from: 'E310000000301', to: 'E310000000330' });
+  const setEcf = (saleId, status) => db.prepare('UPDATE ecf_documents SET status=? WHERE sale_id=?').run(status, saleId);
+  const saleItem = { product_id: product, product_code: 'ECF-PRUEBA', qty: 1 };
+  const parse = note => JSON.parse(db.prepare('SELECT payload FROM ecf_notes WHERE id=?').get(note.id).payload).ECF;
+
+  // Anular un e-CF aceptado: la anulación se hace y la nota E34 (código 1) queda reservada.
+  const voided = create('E31');
+  setEcf(voided.saleId, 'Aceptado');
+  repo.salesRepo.cancel(voided.saleId, 'prueba de anulación', admin.id, admin.name, {});
+  const voidNote = ecfNotesRepo.reserve({ saleId: voided.saleId, sourceKind: 'void', type: 'E34', code: 1, reason: 'Anulación: prueba', userId: admin.id });
+  assert.equal(voidNote.existing, false);
+  assert.match(voidNote.note.encf, /^E34\d{10}$/);
+  assert.equal(voidNote.note.amount, 106.2);
+  assert.equal(voidNote.note.status, 'Reservado');
+  const voidDoc = parse(voidNote.note);
+  assert.equal(voidDoc.InformacionReferencia.NCFModificado, voided.ncf);
+  assert.equal(voidDoc.InformacionReferencia.CodigoModificacion, 1);
+  assert.equal(voidDoc.Encabezado.IdDoc.IndicadorNotaCredito, 0);
+  assert.equal(voidDoc.Encabezado.Totales.MontoTotal, 106.2);
+  assert.equal(voidDoc.Encabezado.Totales.TotalITBIS, 16.2);
+  assert.deepEqual(Object.keys(voidDoc.InformacionReferencia), ['NCFModificado', 'FechaNCFModificado', 'CodigoModificacion', 'RazonModificacion']);
+  assert.equal(ecfNotesRepo.reserve({ saleId: voided.saleId, sourceKind: 'void', type: 'E34', code: 1, reason: 'otra', userId: admin.id }).existing, true);
+
+  // Devolver sobre un e-CF: solo donde se permite, sin B04, y el documento local lleva el e-NCF de la nota.
+  const returned = create('E31');
+  setEcf(returned.saleId, 'Aceptado');
+  assert.throws(() => returnsRepo.create({ originalSaleId: returned.saleId, items: [saleItem], session: null, user: admin, reason: 'prueba' }), /no está disponible sobre un e-CF/);
+  const giveBack = returnsRepo.create({ originalSaleId: returned.saleId, items: [saleItem], session: null, user: admin, reason: 'prueba de devolución', allowEcfNote: true });
+  assert.equal(giveBack.ncf, '');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM ncf_log WHERE sale_id=?').get(giveBack.returnId).n, 0);
+  const returnNote = ecfNotesRepo.reserve({ saleId: returned.saleId, sourceKind: 'return', sourceSaleId: giveBack.returnId, type: 'E34', code: 3, amount: giveBack.total, reason: 'Devolución', userId: admin.id }).note;
+  const returnRow = db.prepare('SELECT ncf,ecf_status FROM sales WHERE id=?').get(giveBack.returnId);
+  assert.equal(returnRow.ncf, returnNote.encf);
+  assert.equal(returnRow.ecf_status, 'Reservado');
+  assert.equal(parse(returnNote).Encabezado.Totales.MontoTotal, giveBack.total);
+
+  // Envío: una sola toma, y un resultado final no retrocede.
+  assert.equal(ecfNotesRepo.claim(returnNote.id), true);
+  assert.equal(ecfNotesRepo.claim(returnNote.id), false);
+  ecfNotesRepo.release(returnNote.id, 'sin conexión');
+  assert.equal(ecfNotesRepo.get(returnNote.id).status, 'Reservado');
+  assert.equal(ecfNotesRepo.claim(returnNote.id), true);
+  assert.equal(ecfNotesRepo.saveResult(returnNote.id, { status: 'Aceptado', qr: '', code: '', signedDate: '' }), 'Aceptado');
+  assert.equal(db.prepare('SELECT ecf_status FROM sales WHERE id=?').get(giveBack.returnId).ecf_status, 'Aceptado');
+  assert.equal(ecfNotesRepo.saveResult(returnNote.id, { status: 'Rechazado', qr: '', code: '', signedDate: '' }), 'Aceptado');
+
+  // Saldo: las notas vivas no pueden pasar del total; una rechazada libera su monto.
+  const balance = create('E31');
+  setEcf(balance.saleId, 'Aceptado');
+  const first = ecfNotesRepo.reserve({ saleId: balance.saleId, sourceKind: 'manual', type: 'E34', code: 3, amount: 100, reason: 'ajuste', userId: admin.id }).note;
+  assert.throws(() => ecfNotesRepo.reserve({ saleId: balance.saleId, sourceKind: 'manual', type: 'E34', code: 3, amount: 10, reason: 'ajuste', userId: admin.id }), /saldo disponible/);
+  db.prepare("UPDATE ecf_notes SET status='Rechazado' WHERE id=?").run(first.id);
+  assert.equal(ecfNotesRepo.reserve({ saleId: balance.saleId, sourceKind: 'manual', type: 'E34', code: 3, amount: 10, reason: 'ajuste', userId: admin.id }).note.amount, 10);
+
+  // Un e-CF que la DGII no aceptó se anula sin nota; uno enviado sin respuesta final se consulta primero.
+  const unsent = create('E31');
+  repo.salesRepo.cancel(unsent.saleId, 'nunca se envió', admin.id, admin.name, {});
+  assert.throws(() => ecfNotesRepo.reserve({ saleId: unsent.saleId, sourceKind: 'void', type: 'E34', code: 1, reason: 'x', userId: admin.id }), /aceptado/);
+  const pending = create('E31');
+  setEcf(pending.saleId, 'En Proceso');
+  assert.throws(() => repo.salesRepo.cancel(pending.saleId, 'sin respuesta final', admin.id, admin.name, {}), /respuesta final/);
+  const notAccepted = create('E31');
+  assert.throws(() => returnsRepo.create({ originalSaleId: notAccepted.saleId, items: [saleItem], session: null, user: admin, reason: 'prueba', allowEcfNote: true }), /aún no está aceptado/);
+
+  // Reglas puras de la nota.
+  const ecfNotes = require('../lib/ecf-notes');
+  const base = { type: '34', total: 118, tax: 18, issuedOn: '2026-12-01', today: '2026-12-04' };
+  assert.deepEqual(ecfNotes.planNote({ ...base, code: 1 }), { amount: 118, net: 100, tax: 18, taxPct: 18, within30Days: true });
+  assert.equal(ecfNotes.planNote({ ...base, code: 3, amount: 59, issuedOn: '2026-10-01' }).tax, 0);
+  assert.equal(ecfNotes.planNote({ ...base, code: 2 }).amount, 0);
+  assert.throws(() => ecfNotes.planNote({ ...base, code: 1, credited: 118 }), /acreditada por completo/);
+  assert.throws(() => ecfNotes.planNote({ ...base, type: '33', code: 1 }), /código 3/);
+  assert.throws(() => ecfNotes.planNote({ ...base, type: '33', code: 3, amount: 100, debited: 30 }), /supera el total/);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='ux_ecf_notes_source'").get().n, 1);
 
   console.log('✓ E31/E32: reserva transaccional, descuentos, límites, envío único, consulta, rechazo y aislamiento fiscal de TesteCF.');
 }

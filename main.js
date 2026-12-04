@@ -275,7 +275,7 @@ const {
   initDB, authRepo, settingsRepo, usersRepo,
   productsRepo, customersRepo, withCustomerRead, cashRepo,
   salesRepo, returnsRepo, reportsRepo, suppliersRepo, purchasesRepo, audit,
-  expensesRepo, branchesRepo, vehiclesRepo, maintenanceRepo, deliveriesRepo, ncfRepo, ecfRepo,
+  expensesRepo, branchesRepo, vehiclesRepo, maintenanceRepo, deliveriesRepo, ncfRepo, ecfRepo, ecfNotesRepo,
   financialAccountsRepo, bankReconRepo, accountingRepo, fixedAssetsRepo, conduceRepo, documentNumberRepo, salespeopleRepo,
   checkoutOrdersRepo, saleCorrectionsRepo, ensureUppercasePersistence, crmRepo,
   productUnitsRepo, serviceOrdersRepo, techPrivatePurchasesRepo, techDescriptionTemplatesRepo
@@ -4318,7 +4318,18 @@ ipcMain.handle('sales:corrections:createMonetaryCredit', async (_, data = {}) =>
         userId: data.requestUserId,
       }));
     }
-    return { ok: true, ...result };
+    // Sobre un e-CF aceptado, la nota de crédito monetaria es una E34 (código 3).
+    let ecfNote = { ecfNote: null, ecfNoteError: '' };
+    for (const returnId of result.returnIds || []) {
+      const credit = require('./database').getDB().prepare('SELECT original_sale_id,total FROM sales WHERE id=?').get(returnId);
+      if (credit?.original_sale_id) {
+        ecfNote = reserveEcfNote({
+          saleId: credit.original_sale_id, sourceKind: 'return', sourceSaleId: returnId, code: 3,
+          amount: credit.total, reason: 'Nota de crédito: ' + String(data.reason || ''), userId: data.requestUserId,
+        });
+      }
+    }
+    return { ok: true, ...result, ...ecfNote };
   } catch (e) {
     console.error('[sales:corrections:createMonetaryCredit]', e);
     return { ok: false, error: e.message, code: e.code || 'VALIDATION_ERROR' };
@@ -4489,6 +4500,9 @@ ipcMain.handle('sales:cancel', async (_, {
         originalSaleId: sale.original_sale_id || null,
         overpayment: 0,
         ...(resolution || {}),
+        ...(sale.type === 'devolucion' ? {} : reserveEcfNote({
+          saleId: id, sourceKind: 'void', code: 1, reason: 'Anulación: ' + (reason || ''), userId: requestUserId,
+        })),
       };
     }
 
@@ -4518,7 +4532,12 @@ ipcMain.handle('sales:cancel', async (_, {
     }
     // Contabilidad en vivo: reversar el asiento de la venta anulada.
     _acctHook(() => accountingRepo.reverseSourceEntry('venta', id, requestUserId, 'Venta anulada: ' + (reason || '')));
-    return { ok: true, ...(cancelResult || {}), overpayment: cancelResult?.overpayment || 0 };
+    // Un e-CF aceptado se anula con su nota de crédito E34 (código 1). Se reserva aquí y se envía
+    // desde la pantalla; si no se pudo reservar, la anulación queda hecha y se avisa.
+    const ecfNote = reserveEcfNote({
+      saleId: id, sourceKind: 'void', code: 1, reason: 'Anulación: ' + (reason || ''), userId: requestUserId,
+    });
+    return { ok: true, ...(cancelResult || {}), overpayment: cancelResult?.overpayment || 0, ...ecfNote };
   } catch (e) {
     return { ok: false, error: e.message };
   }
@@ -4614,11 +4633,17 @@ ipcMain.handle('sales:return', async (_, { originalSaleId, items, reason, reques
       session,
       user: reqUser,
       reason,
+      allowEcfNote: true,
     });
 
     // Contabilidad en vivo: asiento de devolución (nota de crédito).
     _acctHook(() => accountingRepo.generateReturnEntry({ returnSaleId: result.returnId, userId: requestUserId }));
-    return { ok: true, ...result };
+    // Sobre un e-CF aceptado, la devolución lleva su nota E34 (código 3 por lo devuelto).
+    const ecfNote = reserveEcfNote({
+      saleId: originalSaleId, sourceKind: 'return', sourceSaleId: result.returnId, code: 3,
+      amount: result.total, reason: 'Devolución: ' + reason, userId: requestUserId,
+    });
+    return { ok: true, ...result, ...ecfNote };
   } catch (e) {
     console.error('[sales:return]', e);
     return { ok: false, error: e.message };
@@ -9454,6 +9479,107 @@ ipcMain.handle('ecf:getStatus', async (_, { saleId, requestUserId } = {}) => {
     }
     const result = desktopEcf.providerResult(await response.json(), doc.encf, doc.issuer_rnc);
     return { ok: true, status: saveEcfResult(connectionDb, doc, result) };
+  } catch (error) { return { ok: false, error: error.message }; }
+});
+
+// ── Notas electrónicas E33/E34 ────────────────
+// La anulación o devolución de un e-CF aceptado reserva su nota E34 en la misma operación
+// (solo base de datos). El envío es aparte, desde la pantalla: así una demora o falta de
+// internet nunca deshace la anulación y la nota queda lista para enviarse o reenviarse.
+function ecfNoteSummary(note) {
+  return note ? {
+    id: note.id, type: note.document_type, encf: note.encf, status: note.status,
+    amount: note.amount, code: note.modification_code, errorMessage: note.error_message || '',
+  } : null;
+}
+
+function reserveEcfNote({ saleId, sourceKind, sourceSaleId = null, code, amount = 0, reason, userId }) {
+  try {
+    const status = ecfNotesRepo.originalStatus(saleId);
+    if (!status) return { ecfNote: null, ecfNoteError: '' };
+    if (!['Aceptado', 'Aceptado Condicional'].includes(status)) return { ecfNote: null, ecfNoteError: '' };
+    const { note } = ecfNotesRepo.reserve({
+      saleId, sourceKind, sourceSaleId, type: 'E34', code, amount,
+      reason: String(reason || '').slice(0, 90), userId,
+    });
+    return { ecfNote: ecfNoteSummary(note), ecfNoteError: '' };
+  } catch (error) {
+    return { ecfNote: null, ecfNoteError: error.message };
+  }
+}
+
+async function sendEcfNote(noteId) {
+  let attempted = false;
+  try {
+    const connectionDb = require('./database').getDB();
+    const note = ecfNotesRepo.get(noteId);
+    if (!note) throw new Error('La nota electrónica no existe.');
+    if (note.status !== 'Reservado') throw new Error('Esta nota ya se intentó enviar. Consulta su estado.');
+    const config = ecfConfig();
+    if (!config.enabled || config.environment !== note.environment || settingsRepo.get('fiscal_enabled') !== '1') {
+      throw new Error('Activa la emisión en el ambiente en que se reservó esta nota.');
+    }
+    if (!connectionDb.prepare("SELECT 1 WHERE ?>=date('now','localtime')").get(note.expiry_date)) {
+      throw new Error('La secuencia de esta nota está vencida.');
+    }
+    const { endpoint, headers } = await ecfConnection(connectionDb, config);
+    if (connectionDb !== require('./database').getDB()) throw new Error('La configuración cambió. Revisa el ambiente antes de enviar.');
+    if (!ecfNotesRepo.claim(noteId)) throw new Error('Esta nota ya se intentó enviar. Consulta su estado.');
+    attempted = true;
+    const response = await fetch(endpoint, {
+      method: 'POST', redirect: 'error', headers, body: note.payload, signal: AbortSignal.timeout(25000),
+    });
+    if (response.status === 401 || response.status === 403) {
+      ecfTokens.delete(connectionDb);
+      ecfNotesRepo.release(noteId, 'MSeller rechazó las credenciales.');
+      return { ok: false, error: 'MSeller rechazó las credenciales. Revísalas y vuelve a enviar la misma nota.' };
+    }
+    if (!response.ok) {
+      const message = 'MSeller respondió HTTP ' + response.status + '. Consulta la nota antes de reenviar.';
+      ecfNotesRepo.setMessage(noteId, message);
+      return { ok: false, error: message };
+    }
+    const result = desktopEcf.providerResult(await response.json(), note.encf, note.issuer_rnc);
+    return { ok: true, encf: note.encf, status: ecfNotesRepo.saveResult(noteId, result) };
+  } catch (error) {
+    if (attempted) {
+      const message = 'No se pudo confirmar el envío. Consulta el estado de la misma nota.';
+      try { ecfNotesRepo.setMessage(noteId, message); } catch { /* sin efecto */ }
+      return { ok: false, error: message };
+    }
+    return { ok: false, error: error.message };
+  }
+}
+
+ipcMain.handle('ecf:noteList', (_, { saleId, requestUserId } = {}) => {
+  try {
+    if (!authRepo.findById(requestUserId)?.active) throw new Error('Sesión no válida.');
+    return { ok: true, data: ecfNotesRepo.forSale(Number(saleId)).map(({ payload, ...note }) => note) };
+  } catch (error) { return { ok: false, error: error.message }; }
+});
+
+ipcMain.handle('ecf:noteEmit', async (_, { noteId, requestUserId } = {}) => {
+  if (!authRepo.findById(requestUserId)?.active) return { ok: false, error: 'Sesión no válida.' };
+  return sendEcfNote(Number(noteId));
+});
+
+ipcMain.handle('ecf:noteStatus', async (_, { noteId, requestUserId } = {}) => {
+  try {
+    if (!authRepo.findById(requestUserId)?.active) throw new Error('Sesión no válida.');
+    const connectionDb = require('./database').getDB();
+    const note = ecfNotesRepo.get(Number(noteId));
+    if (!note || note.status === 'Reservado') throw new Error('La nota está pendiente de envío.');
+    if (desktopEcf.TERMINAL_STATES.has(note.status)) return { ok: true, status: note.status };
+    const config = ecfConfig();
+    if (config.environment !== note.environment) throw new Error('Selecciona el ambiente en que se reservó esta nota.');
+    const { endpoint, headers } = await ecfConnection(connectionDb, config);
+    const response = await fetch(endpoint + '?ecf=' + encodeURIComponent(note.encf), {
+      redirect: 'error', headers, signal: AbortSignal.timeout(15000),
+    });
+    if (response.status === 401) ecfTokens.delete(connectionDb);
+    if (!response.ok) throw new Error('MSeller respondió HTTP ' + response.status + '. Conserva este e-NCF para conciliar el envío.');
+    const result = desktopEcf.providerResult(await response.json(), note.encf, note.issuer_rnc);
+    return { ok: true, status: ecfNotesRepo.saveResult(note.id, result) };
   } catch (error) { return { ok: false, error: error.message }; }
 });
 

@@ -1400,6 +1400,57 @@ function ventasEcfAction(sale) {
     .includes(sale.ecf_status) ? 'Consultar e-CF' : '';
 }
 
+// ── Notas electrónicas (E34 de anulaciones, devoluciones y notas de crédito) ──
+const VENTAS_NOTE_PENDING = ['Por confirmar', 'Enviado', 'En Cola', 'Enviado a la DGII', 'En Proceso', 'Error', 'No encontrado'];
+
+// Envía la nota que reservó una anulación, devolución o nota de crédito sobre un e-CF aceptado.
+// La operación ya quedó hecha: si el envío falla, la nota queda lista para reenviarse desde la factura.
+async function ventasSendEcfNote(result) {
+  if (result?.ecfNoteError) {
+    toast(`La operación quedó hecha, pero la nota electrónica no se pudo preparar: ${result.ecfNoteError}`, 'w');
+  }
+  const note = result?.ecfNote;
+  if (!note || note.status !== 'Reservado') return;
+  const label = note.type === 'E33' ? 'nota de débito' : 'nota de crédito';
+  try {
+    const sent = await window.api.ecf.noteEmit({ noteId: note.id, requestUserId: user.id });
+    if (sent?.ok) toast(`${note.encf} · ${sent.status}`);
+    else toast(`La ${label} ${note.encf} quedó pendiente de envío: ${sent?.error || 'sin respuesta'}. Envíala desde el detalle de la factura.`, 'w');
+  } catch {
+    toast(`No se confirmó el envío de la ${label} ${note.encf}. Consúltala desde el detalle de la factura.`, 'w');
+  }
+}
+
+async function ventasLoadEcfNotes(saleId) {
+  const box = document.getElementById('ecf-notes-box');
+  if (!box) return;
+  let notes = [];
+  try {
+    const result = await window.api.ecf.noteList({ saleId, requestUserId: user.id });
+    notes = result?.ok ? result.data : [];
+  } catch { notes = []; }
+  if (!notes.length || !document.getElementById('ecf-notes-box')) { box.innerHTML = ''; return; }
+  box.innerHTML = notes.map(note => {
+    const action = note.status === 'Reservado' ? 'Enviar nota' : VENTAS_NOTE_PENDING.includes(note.status) ? 'Consultar nota' : '';
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding-top:6px;margin-top:6px">
+      <div><div style="font-size:11px;color:var(--muted)">${note.document_type === 'E33' ? 'Nota de débito' : 'Nota de crédito'} electrónica · ${fmt(note.amount)}</div>
+      <div style="font-family:monospace;font-weight:700;font-size:12px">${ventasEsc(note.encf)}</div>
+      <div class="ts">${ventasEsc(note.status)}${note.error_message ? ' · ' + ventasEsc(note.error_message) : ''}</div></div>
+      ${action ? `<button class="btn btn-dark btn-sm" data-ecf-note="${note.id}" data-ecf-note-send="${note.status === 'Reservado' ? '1' : ''}">${action}</button>` : ''}
+    </div>`;
+  }).join('');
+  box.querySelectorAll('[data-ecf-note]').forEach(button => button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const send = button.dataset.ecfNoteSend === '1';
+      const result = await window.api.ecf[send ? 'noteEmit' : 'noteStatus']({ noteId: Number(button.dataset.ecfNote), requestUserId: user.id });
+      if (result?.ok) toast(`Nota electrónica · ${result.status}`);
+      else toast(result?.error || 'Error al consultar la nota', 'err');
+    } catch { toast('No se confirmó la operación. Vuelve a consultar la nota.', 'w'); }
+    ventasLoadEcfNotes(saleId);
+  }));
+}
+
 async function enviarEcf(saleId) {
   const sale = await window.api.sales.getById({ id: saleId });
   const action = sale && ventasEcfAction(sale);
@@ -1947,6 +1998,7 @@ async function openDetalleVentaModal(s, options = {}) {
         </div>
         ${ecfAction ? `<button class="btn btn-dark btn-sm" id="venta-detalle-ecf">${ecfAction}</button>` : ''}
       </div>
+      <div id="ecf-notes-box" style="margin-top:8px"></div>
     </div>` : '';
 
   openModal(`
@@ -2124,6 +2176,9 @@ async function openDetalleVentaModal(s, options = {}) {
     closeModal();
     enviarEcf(s.id);
   });
+  if (document.getElementById('ecf-notes-box')) {
+    ventasLoadEcfNotes(detail.correction_kind || detail.type === 'devolucion' ? (detail.original_sale_id || detail.id) : detail.id);
+  }
 
   setTimeout(() => {
     const modal = document.getElementById('modal-ov');
@@ -2419,6 +2474,7 @@ async function confirmarAnulacion(saleId, registerAgain = false, reissueWithNcf 
   if (result.overpayment > 0) {
     toast(`⚠ El cliente ya había pagado de más por esta factura — excedente de ${fmt(result.overpayment)} a revisar manualmente (reembolso o crédito)`, 'w');
   }
+  ventasSendEcfNote(result);
   if (Number(result.paymentAmount || 0) > 0) {
     window._cliAccountCache = null;
     const destination = result.disposition === 'reapply'
@@ -2725,7 +2781,7 @@ async function openFacturaCorreccion(saleId) {
       ${ventasCorrectionAction({
         icon: 'plus', title: 'Nota de débito / cargo posterior',
         description: fiscalLocked
-          ? 'Bloqueado para e-CF emitido: la nota de débito electrónica (e33) se emite en el proveedor fiscal.'
+          ? 'Bloqueado para e-CF emitido: la nota de débito electrónica (E33) aún no está disponible en Desktop.'
           : canDebit
             ? 'Cobra flete, intereses o una diferencia sin tocar la factura: emite una nota de débito (B03 si la factura tiene NCF).'
             : 'Requiere una factura activa y el permiso sales.issue_debit_note.',
@@ -3310,6 +3366,7 @@ async function ventasSubmitMonetaryCredit() {
   if (!result?.ok) return toast(result?.error || 'No se pudo emitir la nota de crédito', 'err');
   ventasOpenProductCorrectionResult(result, state.model.root.id);
   toast('✓ Nota de crédito emitida sin movimiento de inventario');
+  ventasSendEcfNote(result);
   ventasRefreshAfterMutation({
     range: 'all', view: null, products: true, customers: true,
     onDone: () => {
@@ -4686,6 +4743,7 @@ async function procesarDevolucion(originalSale, items) {
       await reloadProducts();
       await reloadCustomers();
       toast(`✓ Devolución #${result.returnId} registrada — ${fmt(result.total)} devueltos`);
+      ventasSendEcfNote(result);
       if (result.overpayment > 0) {
         toast(`⚠ El cliente ya había pagado de más por esta factura — excedente de ${fmt(result.overpayment)} a revisar manualmente (reembolso o crédito)`, 'w');
       }

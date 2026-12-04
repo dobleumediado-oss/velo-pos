@@ -156,7 +156,7 @@ WhatsApp Business Cloud API y sus credenciales.
   Cada factura lleva el tipo de comprobante («B01 · Crédito Fiscal», «Sin
   comprobante», etc., según el prefijo del NCF) y el NCF en columnas propias.
 
-## Facturación electrónica E31 y E32 en Desktop
+## Facturación electrónica en Desktop (E31, E32, E44, E45 y notas E33/E34)
 
 Velo reserva el e-NCF al confirmar el cobro y guarda el documento fiscal que se
 enviará a MSeller. Si el rango está vencido o agotado, o los importes del
@@ -180,7 +180,7 @@ comprobante no cuadran, la operación de cobro se revierte.
 3. Registra los e-NCF inicial y final y el vencimiento del rango. Usa el primer
    número que esté disponible. Si más de un sistema emite para el mismo RNC,
    asigna rangos sin solapamiento entre sistemas.
-4. Activa **Habilitar cobro con E31 y E32**. Selecciona el comprobante al
+4. Activa **Habilitar cobro con e-CF (E31, E32, E44 y E45)**. Selecciona el comprobante al
    cobrar. En **Ventas**, abre la factura y pulsa **Enviar e-CF**. Tras el
    envío, **Consultar e-CF** recupera el estado del mismo número.
 5. Cuando el documento se acepte, abre la vista previa de impresión y verifica
@@ -195,14 +195,41 @@ comprobante no cuadran, la operación de cobro se revierte.
   concílialo con MSeller. Velo conserva la reserva durante la conciliación.
   Si MSeller rechaza las credenciales con HTTP 401 o 403, corrígelas y vuelve
   a enviar el mismo e-NCF.
-- Para una nota de crédito o débito electrónica, un rechazo o una anulación,
-  concilia el documento en MSeller antes de continuar con esa operación.
+- Una nota electrónica que quedó **Reservado** (sin conexión o rechazo de
+  credenciales) se reenvía desde el detalle de la factura con **Enviar nota**;
+  usa el mismo e-NCF. Las que quedaron enviadas sin respuesta final se consultan
+  con **Consultar nota**.
 - Para pausar, desmarca **Habilitar cobro con E31 y E32**. Conserva la base y
   el historial de secuencias. Antes de volver a una versión anterior, concilia
   todos los documentos electrónicos pendientes y resguarda la base actual.
 - Los E31/E32 de este flujo quedan fuera del reporte local 607/608. La
   aceptación en producción registra la fecha fiscal y conserva el resultado
   electrónico en el historial.
+
+### Tipos y orden del documento
+
+- Comprobantes de venta: **E31**, **E32**, **E44** (régimen especial: sin ITBIS, el
+  comprador puede ir sin RNC) y **E45** (gubernamental: exige RNC y nombre de la
+  institución). **E33** y **E34** son notas y llevan su propio rango; no se eligen al cobrar.
+- Los elementos del documento salen en el orden del XSD de la DGII (`dgiiOrdered`), el mismo que usa Cloud.
+
+### Notas E34 al anular, devolver o acreditar
+
+- Solo se emiten sobre un e-CF **aceptado**. La operación local (inventario, caja, saldo,
+  contabilidad) se completa primero; la nota E34 se **reserva** en la misma operación y se
+  envía enseguida desde la pantalla. Si no hay conexión o MSeller falla, la anulación o la
+  devolución queda hecha y la nota queda **Reservado** para enviarla después.
+- **Anular** una factura con e-CF aceptado emite E34 código 1 por el saldo de la factura.
+  **Devolver** y la **nota de crédito monetaria** emiten E34 código 3 por el monto.
+  El ITBIS se reparte proporcional al de la factura; pasados 30 días la E34 no rebaja ITBIS
+  y lleva `IndicadorNotaCredito = 1`.
+- Una factura **sin enviar** o **rechazada** se anula sin nota (la DGII nunca la aceptó) y su
+  número queda sin usar: tu contador decide si lo anula en la DGII (ANECF, fuera de Velo).
+  Una enviada **sin respuesta final** se consulta antes de anularla. No se devuelve sobre un
+  e-CF que aún no está aceptado.
+- El documento local de la devolución lleva el e-NCF de la nota. Las notas se registran en
+  la tabla `ecf_notes` (aditiva; una nota por origen) y quedan fuera del 607/608 local.
+- La nota de débito electrónica (E33) todavía no se emite desde Desktop (F4b).
 
 [Requisitos de la DGII](https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx)
 · [Formato y validación de MSeller](https://docs.ecf.mseller.app/docs/integration/documents)

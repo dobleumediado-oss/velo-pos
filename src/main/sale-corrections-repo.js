@@ -1895,6 +1895,7 @@ function createSaleCorrectionsRepo({
         items: [],
         monetaryAmount: creditAmount,
         monetaryLabel: 'Descuento o ajuste monetario posterior',
+        allowEcfNote: true,
         session,
         user: requester,
         reason: cleanReason,

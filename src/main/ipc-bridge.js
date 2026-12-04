@@ -74,7 +74,7 @@ function rpcTimeoutFor(channel) {
   // Incluye backup consistente y una transacción fiscal auditada. En una base
   // grande puede superar el timeout interactivo normal sin que el servidor se
   // haya desconectado.
-  if (['ecf:emit', 'ecf:getStatus', 'ecf:testConnection'].includes(channel)) return 40000;
+  if (['ecf:emit', 'ecf:getStatus', 'ecf:testConnection', 'ecf:noteEmit', 'ecf:noteStatus'].includes(channel)) return 40000;
   if (channel === 'ncf:recoverMalformedDocuments') return 2 * 60 * 1000;
   // Pasar a VELO Cloud desde la consola del Servidor corre en el servicio: el ensayo
   // envía la copia y convierte 20 pasos, y el corte además congela y activa (minutos).

@@ -183,3 +183,8 @@ Al extraer un dueño o controlador, los arneses aislados deben cargar sus depend
 - Qué pasó: el Sandbox no pudo descargar una candidata indicada con un hash abreviado.
 - Causa: `actions/checkout` trató el texto corto como nombre de rama o tag, no como commit.
 - Prevención: enviar el SHA completo de 40 caracteres y comprobar en el registro el commit descargado antes de dar la compuerta por aprobada.
+
+## 4 dic 2026 — Verifica qué envía Cloud antes de «igualar» Desktop
+- **Qué pasó:** se afirmó que Cloud mandaba Municipio, Provincia, teléfono, correo y `UnidadMedida` en el e-CF. Al leer el código, esos nombres solo estaban en la tabla de orden del XSD (Municipio/Provincia viven en la sucursal y solo se imprimen).
+- **Causa:** se dedujo del orden de campos en vez de leer qué arma `buildMSellerDocument`.
+- **Cómo evitarlo:** antes de planear paridad, leer el documento que realmente se envía (`mseller-ecf.ts`) y compararlo campo por campo; no agregar campos que el comprobante aceptado en producción no lleva.
