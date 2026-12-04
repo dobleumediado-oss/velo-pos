@@ -127,6 +127,8 @@
     "test:trade-in-warranty": "node scripts/run-electron-node.js scripts/test-trade-in-warranty.js",
     "test:suite-license": "node scripts/test-suite-license-products.js && node scripts/test-provider-license-manager.js",
     "test:desktop-ecf": "node scripts/run-electron-node.js scripts/test-desktop-ecf.js",
+    "e2e:testecf": "node scripts/run-electron-node.js scripts/e2e-testecf.js",
+    "e2e:testecf:simulado": "VELO_TESTECF_SIMULADO=1 node scripts/run-electron-node.js scripts/e2e-testecf.js",
     "test:control-report": "node scripts/run-electron-node.js scripts/test-control-report.js",
     "test:serialized-sale": "node scripts/run-electron-node.js scripts/test-serialized-sale.js",
     "test:server-service": "node scripts/test-server-service.js",

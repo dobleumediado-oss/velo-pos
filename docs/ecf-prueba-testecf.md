@@ -5,6 +5,17 @@ Guía para probar a mano, contra el ambiente de **prueba (TesteCF)** del proveed
 > [!WARNING]
 > Solo ambiente **Prueba (TesteCF)**. Nunca «Producción». Se prueba con una base de pruebas, nunca con `data/velo.db` ni con la de un cliente.
 
+## Versión automática
+
+Casi todos los casos de las secciones 1 a 5 los ejecuta solo `scripts/e2e-testecf.js`, sobre una base temporal nueva, solo en TesteCF y sin tocar tus datos. Las variables que necesita están en el encabezado del script y se escriben en tu terminal, nunca en el chat.
+
+```bash
+npm run e2e:testecf:simulado   # ensayo con un proveedor simulado, sin credenciales
+npm run e2e:testecf            # contra TesteCF (con las variables VELO_TESTECF_*)
+```
+
+Lo que el script no cubre: ver la impresión 18.2 en papel y los botones de la pantalla. Eso se mira a mano.
+
 ## 0. Antes de empezar
 
 1. Arranca la rama con una base de pruebas aparte. `npm run dev` usa la carpeta `data/` del repo donde corre: en la carpeta de esta rama (`velo-pos-ecf`) arranca vacía, que es lo que se quiere. No lo hagas desde la carpeta del proyecto principal, porque usaría `data/velo.db`.
