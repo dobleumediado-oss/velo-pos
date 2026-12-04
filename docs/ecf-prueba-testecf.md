@@ -1,6 +1,6 @@
 # Prueba manual del e-CF de Desktop en TesteCF
 
-Guía para probar a mano, contra el ambiente de **prueba (TesteCF)** de MSeller, la rama `feat/ecf-desktop-paridad-cloud`. Vuelve a [`CLAUDE.md`](../CLAUDE.md).
+Guía para probar a mano, contra el ambiente de **prueba (TesteCF)** del proveedor, la rama `feat/ecf-desktop-paridad-cloud`. Vuelve a [`CLAUDE.md`](../CLAUDE.md).
 
 > [!WARNING]
 > Solo ambiente **Prueba (TesteCF)**. Nunca «Producción». Se prueba con una base de pruebas, nunca con `data/velo.db` ni con la de un cliente.

@@ -3016,12 +3016,12 @@ async function renderECFConfig(container) {
   container.innerHTML = `
     <div class="card" style="margin-top:16px">
       <div class="card-title">Facturación Electrónica (e-CF)</div>
-      <div class="fg"><label class="lbl" for="ecf-email">Correo de la cuenta MSeller</label>
+      <div class="fg"><label class="lbl" for="ecf-email">Correo de la cuenta del proveedor</label>
         <input class="inp" id="ecf-email" type="email" autocomplete="username"></div>
-      <div class="fg"><label class="lbl" for="ecf-pass">Contraseña MSeller</label>
+      <div class="fg"><label class="lbl" for="ecf-pass">Contraseña del proveedor</label>
         <input class="inp" id="ecf-pass" type="password" autocomplete="new-password"
           placeholder="${cfg.hasPassword ? 'Guardada. Escribe solo para cambiarla.' : ''}"></div>
-      <div class="fg"><label class="lbl" for="ecf-apikey">API Key de MSeller</label>
+      <div class="fg"><label class="lbl" for="ecf-apikey">API Key del proveedor</label>
         <input class="inp no-uppercase" id="ecf-apikey" type="password" autocomplete="off" data-uppercase="off"
           placeholder="${cfg.hasApiKey ? 'Guardada. Escribe solo para cambiarla.' : ''}"></div>
       <div class="fg"><label class="lbl" for="ecf-env">Ambiente</label>
@@ -3085,7 +3085,7 @@ async function renderECFConfig(container) {
     enabled: field('ecf-enabled').checked, incomeType: field('ecf-income').value,
   }), 'Configuración guardada.', true);
   field('btn-test-ecf').onclick = event => showResult(event.currentTarget,
-    () => window.api.ecf.testConnection({ requestUserId }), 'MSeller aceptó la conexión.');
+    () => window.api.ecf.testConnection({ requestUserId }), 'El proveedor aceptó la conexión.');
   field('btn-ecf-range').onclick = event => {
     if (field('ecf-env').value !== cfg.environment) {
       field('ecf-status-msg').textContent = 'Guarda el ambiente antes de registrar el rango.';

@@ -9326,7 +9326,7 @@ const ecfTokens = new WeakMap();
 
 async function ecfConnection(connectionDb, config) {
   const { environment, email, password, apiKey } = config;
-  if (!email || !password || !apiKey) throw new Error('Configura la cuenta y la API Key de MSeller.');
+  if (!email || !password || !apiKey) throw new Error('Configura la cuenta y la API Key del proveedor.');
   const base = 'https://ecf.api.mseller.app/' + (environment === 'production' ? 'eCF' : 'TesteCF');
   const cached = ecfTokens.get(connectionDb);
   let token = cached?.environment === environment && cached.email === email &&
@@ -9337,9 +9337,9 @@ async function ecfConnection(connectionDb, config) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    if (!response.ok) throw new Error('MSeller rechazó la autenticación (HTTP ' + response.status + ').');
+    if (!response.ok) throw new Error('El proveedor rechazó la autenticación (HTTP ' + response.status + ').');
     token = (await response.json()).idToken;
-    if (typeof token !== 'string' || !token) throw new Error('MSeller no devolvió un token válido.');
+    if (typeof token !== 'string' || !token) throw new Error('El proveedor no devolvió un token válido.');
     ecfTokens.set(connectionDb, { environment, email, password, token, expires: Date.now() + 50 * 60 * 1000 });
   }
   return {
@@ -9457,10 +9457,10 @@ ipcMain.handle('ecf:emit', async (_, { saleId, requestUserId } = {}) => {
             .run(saleId);
         }
       }).immediate();
-      return { ok: false, error: 'MSeller rechazó las credenciales. Revísalas y vuelve a enviar el mismo e-NCF.' };
+      return { ok: false, error: 'El proveedor rechazó las credenciales. Revísalas y vuelve a enviar el mismo e-NCF.' };
     }
     if (!response.ok) {
-      return { ok: false, error: 'MSeller respondió HTTP ' + response.status + '. Consulta el e-NCF antes de reenviar.' };
+      return { ok: false, error: 'El proveedor respondió HTTP ' + response.status + '. Consulta el e-NCF antes de reenviar.' };
     }
     const result = desktopEcf.providerResult(await response.json(), doc.encf, doc.issuer_rnc);
     const status = saveEcfResult(connectionDb, doc, result);
@@ -9485,7 +9485,7 @@ ipcMain.handle('ecf:getStatus', async (_, { saleId, requestUserId } = {}) => {
     });
     if (response.status === 401) ecfTokens.delete(connectionDb);
     if (!response.ok) {
-      throw new Error('MSeller respondió HTTP ' + response.status + '. Conserva este e-NCF para conciliar el envío.');
+      throw new Error('El proveedor respondió HTTP ' + response.status + '. Conserva este e-NCF para conciliar el envío.');
     }
     const result = desktopEcf.providerResult(await response.json(), doc.encf, doc.issuer_rnc);
     return { ok: true, status: saveEcfResult(connectionDb, doc, result) };
@@ -9541,11 +9541,11 @@ async function sendEcfNote(noteId) {
     });
     if (response.status === 401 || response.status === 403) {
       ecfTokens.delete(connectionDb);
-      ecfNotesRepo.release(noteId, 'MSeller rechazó las credenciales.');
-      return { ok: false, error: 'MSeller rechazó las credenciales. Revísalas y vuelve a enviar la misma nota.' };
+      ecfNotesRepo.release(noteId, 'El proveedor rechazó las credenciales.');
+      return { ok: false, error: 'El proveedor rechazó las credenciales. Revísalas y vuelve a enviar la misma nota.' };
     }
     if (!response.ok) {
-      const message = 'MSeller respondió HTTP ' + response.status + '. Consulta la nota antes de reenviar.';
+      const message = 'El proveedor respondió HTTP ' + response.status + '. Consulta la nota antes de reenviar.';
       ecfNotesRepo.setMessage(noteId, message);
       return { ok: false, error: message };
     }
@@ -9589,10 +9589,10 @@ ipcMain.handle('ecf:noteStatus', async (_, { noteId, requestUserId } = {}) => {
     if (response.status === 401) ecfTokens.delete(connectionDb);
     if (response.status === 404 && note.status === 'Por confirmar') {
       // MSeller no recibió la nota: vuelve a estar lista para reenviarse con el mismo e-NCF.
-      ecfNotesRepo.release(note.id, 'MSeller no recibió esta nota. Puedes reenviarla.');
-      return { ok: false, error: 'MSeller no recibió esta nota. Puedes reenviarla.' };
+      ecfNotesRepo.release(note.id, 'El proveedor no recibió esta nota. Puedes reenviarla.');
+      return { ok: false, error: 'El proveedor no recibió esta nota. Puedes reenviarla.' };
     }
-    if (!response.ok) throw new Error('MSeller respondió HTTP ' + response.status + '. Conserva este e-NCF para conciliar el envío.');
+    if (!response.ok) throw new Error('El proveedor respondió HTTP ' + response.status + '. Conserva este e-NCF para conciliar el envío.');
     const result = desktopEcf.providerResult(await response.json(), note.encf, note.issuer_rnc);
     return { ok: true, status: ecfNotesRepo.saveResult(note.id, result) };
   } catch (error) { return { ok: false, error: error.message }; }
@@ -9648,7 +9648,7 @@ ipcMain.handle('ecf:testConnection', async (_, { requestUserId } = {}) => {
     const response = await fetch(endpoint.replace(/documentos-ecf$/, 'customer/usage'), {
       redirect: 'error', headers, signal: AbortSignal.timeout(10000),
     });
-    if (!response.ok) throw new Error('MSeller rechazó la conexión (HTTP ' + response.status + ').');
+    if (!response.ok) throw new Error('El proveedor rechazó la conexión (HTTP ' + response.status + ').');
     return { ok: true };
   } catch (error) { return { ok: false, error: error.message }; }
 });

@@ -1469,7 +1469,7 @@ async function enviarEcf(saleId) {
     }
   };
   if (sending) {
-    const environment = sale.ecf_environment === 'test' ? 'Prueba MSeller' : 'Producción DGII';
+    const environment = sale.ecf_environment === 'test' ? 'Prueba del proveedor' : 'Producción DGII';
     confirmModal(`¿Enviar ${ventasEsc(sale.ncf)} por ${environment}?`, run, action, 'btn-primary');
   } else {
     await run();
@@ -1994,7 +1994,7 @@ async function openDetalleVentaModal(s, options = {}) {
             ? `<div style="font-size:10px;color:var(--red);margin-top:2px">Formato inválido · corrígelo desde Configuración → Comprobantes Fiscales</div>`
             : ncfTradicional
               ? `<div style="font-size:10px;color:var(--muted2);margin-top:2px">NCF tradicional emitido</div>`
-              : `<div class="ts">${detail.ecf_environment === 'test' ? 'Prueba MSeller · ' : ''}${ventasEsc(detail.ecf_status || 'Estado sin registrar')}</div>`}
+              : `<div class="ts">${detail.ecf_environment === 'test' ? 'Prueba del proveedor · ' : ''}${ventasEsc(detail.ecf_status || 'Estado sin registrar')}</div>`}
         </div>
         ${ecfAction ? `<button class="btn btn-dark btn-sm" id="venta-detalle-ecf">${ecfAction}</button>` : ''}
       </div>
