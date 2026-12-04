@@ -229,7 +229,11 @@ comprobante no cuadran, la operación de cobro se revierte.
   e-CF que aún no está aceptado.
 - El documento local de la devolución lleva el e-NCF de la nota. Las notas se registran en
   la tabla `ecf_notes` (aditiva; una nota por origen) y quedan fuera del 607/608 local.
-- La nota de débito electrónica (E33) todavía no se emite desde Desktop (F4b).
+- La **nota de débito** sobre un e-CF aceptado es una **E33** (código 3). Se valida antes de
+  cobrar nada (e-CF aceptado, que no supere el total de la factura y que haya un rango E33
+  vigente), así una regla fiscal no deja una nota de débito cobrada sin comprobante. El neto y
+  el ITBIS de la nota son los del documento local; no lleva B03. Se envía y se reenvía igual
+  que la E34.
 
 [Requisitos de la DGII](https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx)
 · [Formato y validación de MSeller](https://docs.ecf.mseller.app/docs/integration/documents)

@@ -2709,7 +2709,9 @@ async function openFacturaCorreccion(saleId) {
   const fiscalLocked = !!ctx.fiscal;
   const canReplace = canCorrect && active && !fiscalLocked && perms.has('sales.replace_invoice') &&
     !['debit_note', 'product_addition'].includes(sale.correction_kind);
-  const canDebit = canCorrect && active && !fiscalLocked &&
+  // Sobre un e-CF aceptado, la nota de débito es la E33; si no está aceptado, sigue bloqueada.
+  const ecfAcceptedForDebit = !fiscalLocked || ['Aceptado', 'Aceptado Condicional'].includes(ctx.fiscal?.estado);
+  const canDebit = canCorrect && active && ecfAcceptedForDebit &&
     perms.has('sales.issue_debit_note') && sale.correction_kind !== 'debit_note';
   const canChangeMethod = canCorrect && active &&
     ['efectivo', 'tarjeta', 'transferencia'].includes(String(sale.payment_method || '').toLowerCase());
@@ -2780,8 +2782,8 @@ async function openFacturaCorreccion(saleId) {
       })}
       ${ventasCorrectionAction({
         icon: 'plus', title: 'Nota de débito / cargo posterior',
-        description: fiscalLocked
-          ? 'Bloqueado para e-CF emitido: la nota de débito electrónica (E33) aún no está disponible en Desktop.'
+        description: !ecfAcceptedForDebit
+          ? 'El e-CF aún no está aceptado por la DGII: consulta su estado antes de emitir la nota de débito.'
           : canDebit
             ? 'Cobra flete, intereses o una diferencia sin tocar la factura: emite una nota de débito (B03 si la factura tiene NCF).'
             : 'Requiere una factura activa y el permiso sales.issue_debit_note.',
@@ -3260,6 +3262,7 @@ async function ventasSubmitDebitNote() {
   if (!result?.ok) return toast(result?.error || 'No se pudo emitir la nota de débito', 'err');
   window._ventaDebitNote = null;
   toast(`✓ Nota de débito ${result.debitNoteNumber || ''}${result.debitNoteNcf ? ` · ${result.debitNoteNcf}` : ''} emitida`);
+  ventasSendEcfNote(result);
   ventasRefreshAfterMutation({
     range: 'all', view: null, products: false, customers: true,
     onDone: () => {

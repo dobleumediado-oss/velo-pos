@@ -2199,6 +2199,9 @@ function createSaleCorrectionsRepo({
   const DEBIT_SETTLEMENTS = ['credito', 'efectivo', 'tarjeta', 'transferencia'];
 
   function _debitNoteFiscal(root) {
+    if (ecfState(root.id)) {
+      return { ncfType: 'E33', willIssueNcf: true, message: `Se emitirá una nota de débito electrónica E33 que modifica el e-CF ${root.ncf}.` };
+    }
     if (!String(root.ncf || '').trim()) {
       return { ncfType: '', willIssueNcf: false, message: 'La factura no tiene NCF: la nota de débito saldrá como documento interno.' };
     }
@@ -2225,8 +2228,9 @@ function createSaleCorrectionsRepo({
       throw new Error('La nota de débito solo se emite sobre una factura activa');
     }
     if (root.correction_kind === 'debit_note') throw new Error('No se emite una nota de débito sobre otra nota de débito');
-    if (ecfState(root.id)) {
-      throw new Error('Esta factura es un e-CF: la nota de débito electrónica (e33) debe emitirse desde el proveedor fiscal');
+    const ecf = ecfState(root.id);
+    if (ecf && !['Aceptado', 'Aceptado Condicional'].includes(ecf.estado)) {
+      throw new Error('El e-CF aún no está aceptado por la DGII. Consulta su estado antes de emitir la nota de débito.');
     }
     const previous = db().prepare(`
       SELECT id,document_number_fmt,ncf,total,created_at FROM sales
@@ -2290,6 +2294,10 @@ function createSaleCorrectionsRepo({
     }
     if (method !== 'credito' && !session?.id) throw new Error('Abre la caja antes de cobrar la nota de débito');
     const taxPct = taxable ? (model.defaultTaxPct > 0 ? model.defaultTaxPct : 18) : 0;
+    // Sobre un e-CF, la nota E33 debe poder emitirse antes de cobrar nada: saldo, rango y plazos.
+    if (ecfState(root.id)) {
+      require('../../database').ecfNotesRepo.preflight({ saleId: root.id, type: 'E33', code: 3, amount: debitAmount });
+    }
 
     return db().transaction(() => {
       const duplicate = db().prepare('SELECT * FROM sale_corrections WHERE idempotency_key=?').get(key);

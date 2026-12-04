@@ -5782,11 +5782,16 @@ const salesRepo = {
       const debitNoteOriginal = debitNote
         ? db.prepare('SELECT * FROM sales WHERE id=?').get(Number(debitNote.originalSaleId))
         : null;
+      // Sobre un e-CF la nota de débito es la E33 (se reserva al terminar), no un B03.
+      const debitOriginalEcf = debitNote && debitNoteOriginal ? ecfNotesRepo.originalStatus(debitNoteOriginal.id) : null;
       if (debitNote) {
         if (type !== 'factura') throw new Error('La nota de débito solo aplica a facturas');
         if (!debitNoteOriginal || debitNoteOriginal.type !== 'factura' || debitNoteOriginal.status !== 'completed' ||
             debitNoteOriginal.correction_kind === 'debit_note') {
           throw new Error('La factura original no admite una nota de débito');
+        }
+        if (debitOriginalEcf && !ecfNotes.ACCEPTED.has(debitOriginalEcf)) {
+          throw new Error('El e-CF aún no está aceptado por la DGII. Consulta su estado antes de emitir la nota de débito.');
         }
       }
       const sourceConduceId = type === 'factura'
@@ -6615,7 +6620,7 @@ const salesRepo = {
       let ncf = '';
       const requestedNcfType = String(payment.ncfType || '').trim().toUpperCase();
       const ncfType = debitNote
-        ? (String(debitNoteOriginal.ncf || '').trim() ? 'B03' : '')
+        ? (debitOriginalEcf ? '' : (String(debitNoteOriginal.ncf || '').trim() ? 'B03' : ''))
         : (/^B(01|02|04|14|15|16|17)$/.test(requestedNcfType) ? requestedNcfType : '');
       if (type === 'factura' && desktopEcf.TYPES.has(requestedNcfType)) {
         if (debitNote || reuseNcfOriginal) throw new Error('El e-CF requiere una factura nueva.');
@@ -10117,9 +10122,72 @@ const ecfNotesRepo = {
     `).get(Number(id));
   },
 
+  // Valida la nota (e-CF aceptado, saldo, plazos) y calcula sus montos. `parts` fija el neto y el
+  // ITBIS cuando el documento local ya los calculó (nota de débito); sin él se reparten
+  // proporcional al ITBIS de la factura, como en Cloud.
+  _prepare({ saleId, type, code, amount, parts }) {
+    if (!['E33', 'E34'].includes(type)) throw new Error('Tipo de nota no válido.');
+    const doc = db.prepare(`
+      SELECT e.*,q.environment FROM ecf_documents e JOIN ecf_sequences q ON q.id=e.sequence_id
+      WHERE e.sale_id=?
+    `).get(saleId);
+    if (!doc) throw new Error('La venta no tiene un e-CF.');
+    if (!ecfNotes.ACCEPTED.has(doc.status)) throw new Error('Solo se emiten notas sobre un e-CF aceptado.');
+    const sale = db.prepare('SELECT * FROM sales WHERE id=?').get(saleId);
+    const header = JSON.parse(doc.payload).ECF.Encabezado;
+    const issuedOn = String(header.Emisor.FechaEmision).split('-').reverse().join('-');
+    const sums = db.prepare(`
+      SELECT document_type,COALESCE(SUM(amount),0) AS total FROM ecf_notes
+      WHERE sale_id=? AND status NOT IN ('Rechazado','Error','Anulado') GROUP BY document_type
+    `).all(saleId);
+    const sumOf = kind => sums.find(row => row.document_type === kind)?.total || 0;
+    let plan = ecfNotes.planNote({
+      type: type.slice(1), code, amount, total: sale.total, tax: sale.tax_amt || 0,
+      credited: sumOf('E34'), debited: sumOf('E33'), issuedOn, today: todayStr(),
+    });
+    if (parts) {
+      const net = round2(parts.net); const tax = round2(parts.tax);
+      if (Math.abs(round2(net + tax - plan.amount)) > 0.01) throw new Error('El neto y el ITBIS de la nota no suman su monto.');
+      plan = { ...plan, net, tax, taxPct: tax > 0 && net > 0 ? ([16, 18].find(pct => Math.abs(net * pct / 100 - tax) <= 0.02) || 18) : 0 };
+    }
+    return { doc, header, issuedOn, plan };
+  },
+
+  _freeNumbers(environment, type) {
+    const ranges = db.prepare(`
+      SELECT * FROM ecf_sequences WHERE environment=? AND type=? AND issuer_rnc=? AND active=1
+        AND expiry_date>=date('now','localtime') AND next_number<=CAST(substr(last_ncf,4) AS INTEGER)
+      ORDER BY expiry_date,first_ncf
+    `).all(environment, type, ecfIssuerRnc());
+    const occupied = db.prepare(`
+      SELECT 1 FROM sales WHERE UPPER(TRIM(ncf))=?
+      UNION ALL SELECT 1 FROM ncf_log WHERE UPPER(TRIM(ncf))=?
+      UNION ALL SELECT 1 FROM ecf_log WHERE UPPER(TRIM(encf))=?
+      UNION ALL SELECT 1 FROM ecf_notes WHERE encf=?
+      LIMIT 1
+    `);
+    return { ranges, occupied };
+  },
+
+  // Comprueba, sin reservar nada, que la nota podrá emitirse: se llama ANTES de guardar el
+  // documento local, para que una regla fiscal no deje a medias una nota de débito ya cobrada.
+  preflight({ saleId, type, code, amount = 0, parts }) {
+    const { doc, plan } = this._prepare({ saleId, type, code, amount, parts });
+    const { ranges, occupied } = this._freeNumbers(doc.environment, type);
+    const found = ranges.some(range => {
+      for (let sequence = range.next_number; sequence <= Number(range.last_ncf.slice(3)); sequence++) {
+        const encf = type + String(sequence).padStart(10, '0');
+        if (!occupied.get(encf, encf, encf, encf)) return true;
+      }
+      return false;
+    });
+    if (!found) throw new Error(`No quedan e-NCF ${type} disponibles. Registra un rango ${type} en la configuración de e-CF.`);
+    return plan;
+  },
+
   // Reserva el e-NCF de la nota y guarda el documento que se enviará. Es idempotente por
   // origen: una anulación o devolución produce una sola nota.
-  reserve({ saleId, sourceKind, sourceSaleId = null, type, code, amount = 0, reason = '', userId = null }) {
+  reserve({ saleId, sourceKind, sourceSaleId = null, type, code, amount = 0, reason = '', userId = null, parts }) {
     const run = () => {
       if (!['E33', 'E34'].includes(type)) throw new Error('Tipo de nota no válido.');
       if (['void', 'return', 'debit'].includes(sourceKind)) {
@@ -10128,37 +10196,8 @@ const ecfNotesRepo = {
         `).get(sourceKind, sourceSaleId ?? saleId);
         if (existing) return { note: existing, existing: true };
       }
-      const doc = db.prepare(`
-        SELECT e.*,q.environment FROM ecf_documents e JOIN ecf_sequences q ON q.id=e.sequence_id
-        WHERE e.sale_id=?
-      `).get(saleId);
-      if (!doc) throw new Error('La venta no tiene un e-CF.');
-      if (!ecfNotes.ACCEPTED.has(doc.status)) throw new Error('Solo se emiten notas sobre un e-CF aceptado.');
-      const sale = db.prepare('SELECT * FROM sales WHERE id=?').get(saleId);
-      const header = JSON.parse(doc.payload).ECF.Encabezado;
-      const issuedOn = String(header.Emisor.FechaEmision).split('-').reverse().join('-');
-      const sums = db.prepare(`
-        SELECT document_type,COALESCE(SUM(amount),0) AS total FROM ecf_notes
-        WHERE sale_id=? AND status NOT IN ('Rechazado','Error','Anulado') GROUP BY document_type
-      `).all(saleId);
-      const sumOf = kind => sums.find(row => row.document_type === kind)?.total || 0;
-      const plan = ecfNotes.planNote({
-        type: type.slice(1), code, amount, total: sale.total, tax: sale.tax_amt || 0,
-        credited: sumOf('E34'), debited: sumOf('E33'), issuedOn, today: todayStr(),
-      });
-      const issuerRnc = ecfIssuerRnc();
-      const ranges = db.prepare(`
-        SELECT * FROM ecf_sequences WHERE environment=? AND type=? AND issuer_rnc=? AND active=1
-          AND expiry_date>=date('now','localtime') AND next_number<=CAST(substr(last_ncf,4) AS INTEGER)
-        ORDER BY expiry_date,first_ncf
-      `).all(doc.environment, type, issuerRnc);
-      const occupied = db.prepare(`
-        SELECT 1 FROM sales WHERE UPPER(TRIM(ncf))=?
-        UNION ALL SELECT 1 FROM ncf_log WHERE UPPER(TRIM(ncf))=?
-        UNION ALL SELECT 1 FROM ecf_log WHERE UPPER(TRIM(encf))=?
-        UNION ALL SELECT 1 FROM ecf_notes WHERE encf=?
-        LIMIT 1
-      `);
+      const { doc, header, issuedOn, plan } = this._prepare({ saleId, type, code, amount, parts });
+      const { ranges, occupied } = this._freeNumbers(doc.environment, type);
       for (const range of ranges) {
         const last = Number(range.last_ncf.slice(3));
         for (let sequence = range.next_number; sequence <= last; sequence++) {

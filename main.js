@@ -4410,7 +4410,17 @@ ipcMain.handle('sales:corrections:createDebitNote', async (_, data = {}) => {
         userId: data.requestUserId,
       }));
     }
-    return { ok: true, ...result };
+    // Sobre un e-CF aceptado, la nota de débito es una E33 (código 3) con el neto y el ITBIS del documento local.
+    // Es idempotente por origen, así que un reintento con la misma clave devuelve la misma nota.
+    let ecfNote = { ecfNote: null, ecfNoteError: '' };
+    if (result.debitNoteId) {
+      ecfNote = reserveEcfNote({
+        saleId: data.id, sourceKind: 'debit', sourceSaleId: result.debitNoteId, type: 'E33', code: 3,
+        amount: result.debitTotal, parts: { net: Math.round((result.debitTotal - result.taxAmount) * 100) / 100, tax: result.taxAmount },
+        reason: 'Nota de débito: ' + String(data.reason || ''), userId: data.requestUserId,
+      });
+    }
+    return { ok: true, ...result, ...ecfNote };
   } catch (e) {
     console.error('[sales:corrections:createDebitNote]', e);
     return { ok: false, error: e.message, code: e.code || 'VALIDATION_ERROR' };
@@ -9493,13 +9503,13 @@ function ecfNoteSummary(note) {
   } : null;
 }
 
-function reserveEcfNote({ saleId, sourceKind, sourceSaleId = null, code, amount = 0, reason, userId }) {
+function reserveEcfNote({ saleId, sourceKind, sourceSaleId = null, type = 'E34', code, amount = 0, reason, userId, parts }) {
   try {
     const status = ecfNotesRepo.originalStatus(saleId);
     if (!status) return { ecfNote: null, ecfNoteError: '' };
     if (!['Aceptado', 'Aceptado Condicional'].includes(status)) return { ecfNote: null, ecfNoteError: '' };
     const { note } = ecfNotesRepo.reserve({
-      saleId, sourceKind, sourceSaleId, type: 'E34', code, amount,
+      saleId, sourceKind, sourceSaleId, type, code, amount, parts,
       reason: String(reason || '').slice(0, 90), userId,
     });
     return { ecfNote: ecfNoteSummary(note), ecfNoteError: '' };

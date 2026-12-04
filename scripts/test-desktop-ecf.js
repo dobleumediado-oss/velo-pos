@@ -297,6 +297,33 @@ async function test() {
   const notAccepted = create('E31');
   assert.throws(() => returnsRepo.create({ originalSaleId: notAccepted.saleId, items: [saleItem], session: null, user: admin, reason: 'prueba', allowEcfNote: true }), /aún no está aceptado/);
 
+  // Nota de débito E33 sobre un e-CF aceptado: sin B03, con el neto y el ITBIS del documento local.
+  const debitBase = create('E31');
+  setEcf(debitBase.saleId, 'Aceptado');
+  assert.equal(ecfNotesRepo.preflight({ saleId: debitBase.saleId, type: 'E33', code: 3, amount: 50 }).amount, 50);
+  assert.throws(() => ecfNotesRepo.preflight({ saleId: debitBase.saleId, type: 'E33', code: 3, amount: 200 }), /supera el total/);
+  const debitSale = salesRepo.create({
+    session: null, customer: { id: buyer, name: 'COMPRADOR DE PRUEBA', rnc: '101000001' },
+    items: [{ kind: 'service', non_stock: true, product_id: null, product_code: 'ND', product_name: 'Nota de débito · flete', unit_cost: 0, unit_price: 50, qty: 1, taxable: 1, tax_pct: 18 }],
+    payment: { method: 'credito' }, user: admin, type: 'factura', debitNote: { originalSaleId: debitBase.saleId },
+  });
+  assert.ok(!db.prepare('SELECT ncf FROM sales WHERE id=?').get(debitSale.saleId).ncf);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM ncf_log WHERE sale_id=?').get(debitSale.saleId).n, 0);
+  const debitNote = ecfNotesRepo.reserve({ saleId: debitBase.saleId, sourceKind: 'debit', sourceSaleId: debitSale.saleId, type: 'E33', code: 3, amount: debitSale.total, parts: { net: debitSale.subtotal, tax: debitSale.taxAmt }, reason: 'Nota de débito: flete', userId: admin.id }).note;
+  const debitDoc = parse(debitNote);
+  assert.match(debitNote.encf, /^E33\d{10}$/);
+  assert.equal(debitDoc.Encabezado.IdDoc.TipoeCF, 33);
+  assert.ok(debitDoc.Encabezado.IdDoc.FechaVencimientoSecuencia);
+  assert.equal(debitDoc.Encabezado.IdDoc.IndicadorNotaCredito, undefined);
+  assert.equal(debitDoc.Encabezado.Totales.MontoTotal, 50);
+  assert.equal(debitDoc.InformacionReferencia.NCFModificado, debitBase.ncf);
+  assert.equal(db.prepare('SELECT ncf FROM sales WHERE id=?').get(debitSale.saleId).ncf, debitNote.encf);
+  assert.throws(() => salesRepo.create({
+    session: null, customer: { id: buyer, name: 'COMPRADOR DE PRUEBA', rnc: '101000001' },
+    items: [{ kind: 'service', non_stock: true, product_id: null, product_code: 'ND', product_name: 'ND', unit_cost: 0, unit_price: 10, qty: 1, taxable: 1, tax_pct: 18 }],
+    payment: { method: 'credito' }, user: admin, type: 'factura', debitNote: { originalSaleId: create('E31').saleId },
+  }), /aún no está aceptado/);
+
   // Reglas puras de la nota.
   const ecfNotes = require('../lib/ecf-notes');
   const base = { type: '34', total: 118, tax: 18, issuedOn: '2026-12-01', today: '2026-12-04' };
