@@ -385,6 +385,39 @@ async function test() {
   assert.equal(accepted.security_code, 'ABC123');
   assert.equal(accepted.error_message, '');
 
+  // Factura que el proveedor nunca recibió (se cortó el internet al enviar): al consultarla se libera para reenviar.
+  ecfRepo.addRange({ ...range, environment: settingsRepo.get('ecf_environment'), from: 'E310000000401', to: 'E310000000410' });
+  const lost = create('E31');
+  let lostPost = 'cae';
+  let lostQuery = { ok: false, status: 404 };
+  const lostFetch = async (url, options) => {
+    if (String(url).endsWith('/customer/authentication')) return { ok: true, status: 200, json: async () => ({ idToken: 'token' }) };
+    if (options && options.method === 'POST') {
+      if (lostPost === 'cae') throw new Error('Sin internet');
+      return { ok: true, status: 200, json: async () => ({ ecf: lost.ncf }) };
+    }
+    return lostQuery;
+  };
+  const lostHandlers = new Map();
+  vm.runInNewContext(main.slice(main.indexOf('function ecfAdmin('), main.indexOf('// ── Historial de e-CF')), {
+    ipcMain: { handle: (channel, handler) => lostHandlers.set(channel, handler) },
+    require: () => repo, authRepo, settingsRepo, ecfRepo, ecfNotesRepo, desktopEcf, fetch: lostFetch, AbortSignal,
+  });
+  const lostCall = action => lostHandlers.get('ecf:' + action)(null, { saleId: lost.saleId, requestUserId: admin.id });
+  assert.equal((await lostCall('emit')).ok, false);
+  assert.equal(salesRepo.getById(lost.saleId).ecf_status, 'Por confirmar');
+  assert.equal((await lostCall('emit')).ok, false); // sigue sin reenviarse a ciegas
+  assert.match((await lostCall('getStatus')).error, /no recibió este e-CF/);
+  assert.equal(salesRepo.getById(lost.saleId).ecf_status, 'Reservado');
+  assert.equal(salesRepo.getById(lost.saleId).ecf_sent_at, null);
+  assert.equal(db.prepare('SELECT encf FROM ecf_documents WHERE sale_id=?').get(lost.saleId).encf, lost.ncf);
+  lostPost = 'ok';
+  assert.equal((await lostCall('emit')).ok, true);
+  assert.equal(salesRepo.getById(lost.saleId).ecf_status, 'Enviado');
+  // Un 404 sobre un documento ya enviado no lo libera: se conserva para conciliar.
+  assert.match((await lostCall('getStatus')).error, /HTTP 404/);
+  assert.equal(salesRepo.getById(lost.saleId).ecf_status, 'Enviado');
+
   // Reglas puras de la nota.
   const ecfNotes = require('../lib/ecf-notes');
   const base = { type: '34', total: 118, tax: 18, issuedOn: '2026-12-01', today: '2026-12-04' };

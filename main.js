@@ -9484,6 +9484,19 @@ ipcMain.handle('ecf:getStatus', async (_, { saleId, requestUserId } = {}) => {
       redirect: 'error', headers, signal: AbortSignal.timeout(15000),
     });
     if (response.status === 401) ecfTokens.delete(connectionDb);
+    if (response.status === 404 && doc.status === 'Por confirmar') {
+      // El proveedor no recibió este e-CF (por ejemplo, se cortó el internet al enviarlo):
+      // vuelve a estar listo para reenviarse con el mismo e-NCF, igual que en Cloud.
+      const released = connectionDb.transaction(() => {
+        const updated = connectionDb.prepare("UPDATE ecf_documents SET status='Reservado' WHERE sale_id=? AND status='Por confirmar'")
+          .run(saleId);
+        if (updated.changes) {
+          connectionDb.prepare("UPDATE sales SET ecf_status='Reservado',ecf_sent_at=NULL WHERE id=?").run(saleId);
+        }
+        return updated.changes === 1;
+      }).immediate();
+      if (released) return { ok: false, error: 'El proveedor no recibió este e-CF. Puedes volver a enviarlo.' };
+    }
     if (!response.ok) {
       throw new Error('El proveedor respondió HTTP ' + response.status + '. Conserva este e-NCF para conciliar el envío.');
     }
