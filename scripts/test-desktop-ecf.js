@@ -127,13 +127,20 @@ async function test() {
   const printContext = vm.createContext({
     qrcode: require('qrcode-generator'), _escHtml: value => String(value), fmt: value => String(value),
     sale: salesRepo.getById(e31.saleId),
+    DB: { settings: { biz_municipio: 'Santo Domingo Este', biz_provincia: 'Santo Domingo', biz_phone: '8095550000' } },
   });
-  const printFn = printScript.slice(printScript.indexOf('function _printEcfRepresentation('), printScript.indexOf('function printReceipt('));
+  const printFn = printScript.slice(printScript.indexOf('const _ECF_TYPE_NAMES'), printScript.indexOf('function printReceipt('));
   const html = vm.runInContext(printFn + '\n_printEcfRepresentation(sale);', printContext);
   assert.match(html, /PRUEBA · SIN VALOR FISCAL/);
   assert.match(html, /<svg/);
   assert.match(html, /TEST12/);
   assert.match(html, /03:15:00/);
+  // 18.2: tipo en palabras, vencimiento, emisor con municipio y provincia, QR con código y firma.
+  assert.match(html, /Factura de Crédito Fiscal Electrónica/);
+  assert.match(html, /Fecha de vencimiento: \d{2}\/\d{2}\/\d{4}/);
+  assert.match(html, /Santo Domingo Este, Santo Domingo/);
+  assert.match(html, /Tel\. 8095550000/);
+  assert.match(html, /Subtotal gravado/);
   printContext.sale = salesRepo.getById(e32.saleId);
   assert.equal(vm.runInContext('_printEcfRepresentation(sale)', printContext), '');
 
@@ -219,6 +226,7 @@ async function test() {
     INSERT INTO ecf_documents VALUES (10, 1, 'E310000000006');
   `);
   const schema = require('../lib/ecf-sequences-schema');
+  require('../lib/ecf-notes').ensureSchema(legacy); // en una actualización real la tabla de notas ya existe, vacía, al recrear ecf_sequences
   assert.throws(() => schema.ensureSequenceTypes(legacy), /transacción/);
   assert.equal(legacy.transaction(() => schema.ensureSequenceTypes(legacy))().rebuilt, true);
   assert.deepEqual(legacy.prepare('SELECT id,type,next_number,active FROM ecf_sequences ORDER BY id').all(),
@@ -296,6 +304,17 @@ async function test() {
   assert.throws(() => repo.salesRepo.cancel(pending.saleId, 'sin respuesta final', admin.id, admin.name, {}), /respuesta final/);
   const notAccepted = create('E31');
   assert.throws(() => returnsRepo.create({ originalSaleId: notAccepted.saleId, items: [saleItem], session: null, user: admin, reason: 'prueba', allowEcfNote: true }), /aún no está aceptado/);
+
+  // Representación impresa de la nota E34 aceptada: formato 18.2 con el e-NCF modificado.
+  db.prepare("UPDATE ecf_notes SET qr_url='https://ecf.dgii.gov.do/testecf/consultatimbre?x=1',security_code='NOTE12',signed_date='04-12-2026 10:00:00' WHERE id=?").run(returnNote.id);
+  printContext.sale = salesRepo.getById(giveBack.returnId);
+  const noteHtml = vm.runInContext('_printEcfNoteRepresentation(sale)', printContext);
+  assert.match(noteHtml, /Nota de Crédito Electrónica/);
+  assert.match(noteHtml, new RegExp('e-NCF modificado: ' + returned.ncf));
+  assert.match(noteHtml, /Corrige montos del NCF modificado/);
+  assert.match(noteHtml, /NOTE12/);
+  assert.doesNotMatch(noteHtml, /Fecha de vencimiento/);
+  assert.equal(vm.runInContext('_printEcfRepresentation(sale)', printContext), '');
 
   // Nota de débito E33 sobre un e-CF aceptado: sin B03, con el neto y el ITBIS del documento local.
   const debitBase = create('E31');

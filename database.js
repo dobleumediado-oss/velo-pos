@@ -114,6 +114,8 @@ function initDB(customDataDir) {
   migratePurchaseColumns();
   migrateTaxColumns();
   migrateECFColumns();
+  // Notas E33/E34: la lectura de una venta las consulta, así que la tabla existe desde el arranque.
+  ecfNotes.ensureSchema(db);
   migrateExpensesColumns();
   migratePaymentsColumns();
   migrateV2IdentityColumns();   // Fase 1 migración v2 (identidad real Equiparts)
@@ -2914,6 +2916,8 @@ function seedIfEmpty() {
     ['biz_name',       'Mi Negocio'],
     ['biz_rnc',        ''],
     ['biz_addr',       ''],
+    ['biz_municipio',  ''],
+    ['biz_provincia',  ''],
     ['biz_phone',      ''],
     ['tax_pct',        '18'],
     ['pos_invoice_tax_toggle', '0'],
@@ -7019,10 +7023,15 @@ const salesRepo = {
     const sale = db.prepare(`SELECT s.*,sp.name salesperson_name,sp.code salesperson_code,
         e.security_code AS ecf_security_code,e.signed_date AS ecf_signed_date,
         q.environment AS ecf_environment,
-        CASE WHEN e.status IN ('Aceptado','Aceptado Condicional') THEN e.payload END AS ecf_print_payload
+        CASE WHEN e.status IN ('Aceptado','Aceptado Condicional') THEN e.payload END AS ecf_print_payload,
+        n.status AS ecf_note_status,n.qr_url AS ecf_note_qr,n.security_code AS ecf_note_security_code,
+        n.signed_date AS ecf_note_signed_date,nq.environment AS ecf_note_environment,
+        CASE WHEN n.status IN ('Aceptado','Aceptado Condicional') THEN n.payload END AS ecf_note_payload
       FROM sales s LEFT JOIN salespeople sp ON sp.id=s.salesperson_id
       LEFT JOIN ecf_documents e ON e.sale_id=s.id
-      LEFT JOIN ecf_sequences q ON q.id=e.sequence_id WHERE s.id=?`).get(id);
+      LEFT JOIN ecf_sequences q ON q.id=e.sequence_id
+      LEFT JOIN ecf_notes n ON n.source_sale_id=s.id AND n.source_kind IN ('return','debit')
+      LEFT JOIN ecf_sequences nq ON nq.id=n.sequence_id WHERE s.id=?`).get(id);
     if (!sale) return null;
     sale.items  = db.prepare(`
       SELECT si.*,

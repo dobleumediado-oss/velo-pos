@@ -206,6 +206,16 @@ comprobante no cuadran, la operación de cobro se revierte.
   aceptación en producción registra la fecha fiscal y conserva el resultado
   electrónico en el historial.
 
+### Representación impresa (DGII 18.2)
+
+Solo se imprime un comprobante **aceptado**. Lleva arriba a la derecha el tipo en palabras, el
+e-NCF y la fecha de vencimiento de la secuencia (no en consumo ni en nota de crédito); en las
+notas, el e-NCF modificado, su fecha y el código de modificación en palabras. El emisor muestra
+dirección, **municipio y provincia** (Configuración → Datos del negocio) y teléfono. Cada línea
+exenta lleva una «E», y abajo a la izquierda van el QR, el código de seguridad y la fecha de
+firma. Las facturas, notas de crédito (devolución o nota de crédito) y notas de débito usan el
+mismo formato que Cloud. Un comprobante no aceptado se imprime como copia interna sin valor fiscal.
+
 ### Tipos y orden del documento
 
 - Comprobantes de venta: **E31**, **E32**, **E44** (régimen especial: sin ITBIS, el

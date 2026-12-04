@@ -515,58 +515,132 @@ function _printChargesAsLines(sale) {
   };
 }
 
-function _printEcfRepresentation(sale) {
-  if (sale.adjusted_copy || !['Aceptado', 'Aceptado Condicional'].includes(sale.ecf_status)) return '';
-  const url = String(sale.ecf_qr || '');
-  const code = String(sale.ecf_security_code || '');
-  if (!/^https:\/\/(ecf|fc)\.dgii\.gov\.do\//i.test(url) ||
-      !/^[A-Za-z0-9+/]{6}$/.test(code) || !sale.ecf_signed_date || typeof qrcode !== 'function') return '';
-  let ecf;
+// Representación impresa del e-CF (DGII, Informe Técnico e-CF, 18.2), la misma que imprime Cloud:
+// arriba a la derecha el tipo en palabras, el e-NCF y el vencimiento de la secuencia (no en consumo
+// ni en nota de crédito); en las notas, el e-NCF modificado y el código en palabras; emisor con
+// municipio y provincia; la «E» junto a cada línea exenta; y abajo a la izquierda el QR con el
+// código de seguridad y la fecha de firma. Solo se imprime un comprobante aceptado.
+const _ECF_TYPE_NAMES = {
+  31: 'Factura de Crédito Fiscal Electrónica', 32: 'Factura de Consumo Electrónica',
+  33: 'Nota de Débito Electrónica', 34: 'Nota de Crédito Electrónica',
+  44: 'Comprobante Electrónico para Regímenes Especiales', 45: 'Comprobante Electrónico Gubernamental',
+};
+const _ECF_MODIFICATION_NAMES = {
+  1: 'Anula el NCF modificado', 2: 'Corrige texto del comprobante fiscal modificado',
+  3: 'Corrige montos del NCF modificado',
+};
+
+function _ecfPrintDocument({ ecf, url, code, signedDate, environment }) {
   let qr;
   try {
-    ecf = JSON.parse(sale.ecf_print_payload).ECF;
-    if (ecf.Encabezado.IdDoc.eNCF !== sale.ncf) return '';
     qr = qrcode(0, 'M');
     qr.addData(url);
     qr.make();
   } catch { return ''; }
   const { IdDoc, Emisor, Comprador, Totales } = ecf.Encabezado;
   const items = ecf.DetallesItems.Item;
-  const title = IdDoc.TipoeCF === 31 ? 'Factura de Crédito Fiscal Electrónica' : 'Factura de Consumo Electrónica';
+  const reference = ecf.InformacionReferencia || null;
+  const type = Number(IdDoc.TipoeCF);
+  const title = _ECF_TYPE_NAMES[type] || 'Comprobante Fiscal Electrónico';
   const esc = _escHtml;
-  const rows = items.map(row => `<tr><td>${esc(row.NombreItem)}</td><td>${esc(row.CantidadItem)}</td>
-    <td>${fmt(row.PrecioUnitarioItem)}</td><td>${fmt(row.DescuentoMonto || 0)}</td>
-    <td>${fmt(row.MontoItem)}</td></tr>`).join('');
+  const settings = typeof DB !== 'undefined' && DB?.settings ? DB.settings : {};
+  const address = [Emisor.DireccionEmisor, settings.biz_municipio, settings.biz_provincia]
+    .map(part => String(part || '').trim()).filter(Boolean).join(', ');
+  const phone = String(settings.biz_phone || '').trim();
+  const day = value => String(value || '').replace(/-/g, '/');
+  const taxRate = { 1: 0.18, 2: 0.16 };
+  const rows = items.map(row => {
+    const tax = taxRate[row.IndicadorFacturacion]
+      ? Math.round(Number(row.MontoItem) * taxRate[row.IndicadorFacturacion] * 100) / 100 : 0;
+    return `<tr><td>${row.IndicadorFacturacion === 4 ? 'E ' : ''}${esc(row.NombreItem)}</td><td>${esc(row.CantidadItem)}</td>
+      <td>${fmt(row.PrecioUnitarioItem)}</td><td>${fmt(row.DescuentoMonto || 0)}</td>
+      <td>${tax ? fmt(tax) : '—'}</td><td>${fmt(row.MontoItem)}</td></tr>`;
+  }).join('');
+  const buyerDocument = Comprador ? String(Comprador.RNCComprador || '') : '';
+  const buyer = Comprador
+    ? `${esc(Comprador.RazonSocialComprador)}${buyerDocument ? ` · ${buyerDocument.length === 9 ? 'RNC' : 'Cédula'} ${esc(buyerDocument)}` : ''}`
+    : 'Consumidor final';
+  const expiry = IdDoc.FechaVencimientoSecuencia && ![32, 34].includes(type)
+    ? `<span>Fecha de vencimiento: ${esc(day(IdDoc.FechaVencimientoSecuencia))}</span>` : '';
+  const modification = reference ? `
+    <span>e-NCF modificado: ${esc(reference.NCFModificado)}</span>
+    <span>Fecha del e-NCF modificado: ${esc(day(reference.FechaNCFModificado))}</span>
+    <span>Código de modificación: ${esc(_ECF_MODIFICATION_NAMES[reference.CodigoModificacion] || reference.CodigoModificacion)}</span>
+    ${reference.RazonModificacion ? `<span>Razón: ${esc(reference.RazonModificacion)}</span>` : ''}` : '';
+  const exempt = Number(Totales.MontoExento || 0);
   return `<!doctype html><html lang="es"><head><meta charset="UTF-8"><title>${esc(title)}</title>
     <style>
       body{font:11px Arial,sans-serif;margin:4mm;color:#111}
-      h1{font-size:14px;margin:.5em 0} p{margin:.3em 0}
+      p{margin:.3em 0} .head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+      .head .biz{flex:1} .head .doc{text-align:right;display:flex;flex-direction:column;gap:2px;max-width:55%}
+      .doc b{font-size:13px}
       table{width:100%;border-collapse:collapse;margin:8px 0} th,td{padding:3px;border-bottom:1px solid #ddd;text-align:right}
       th:first-child,td:first-child{text-align:left;overflow-wrap:anywhere}
-      footer{text-align:center;margin-top:10px;break-inside:avoid} tr{break-inside:avoid}
+      .totals{margin-left:auto;width:55%} .totals div{display:flex;justify-content:space-between;padding:1px 0}
+      footer{margin-top:10px;break-inside:avoid;display:flex;gap:10px;align-items:flex-end}
+      footer figure{margin:0;display:flex;flex-direction:column;gap:2px;font-size:10px} tr{break-inside:avoid}
     </style></head><body>
-    ${sale.ecf_environment === 'test' ? '<p><strong>PRUEBA · SIN VALOR FISCAL</strong></p>' : ''}
-    <h1>${esc(title)}</h1>
-    <p><strong>${esc(Emisor.RazonSocialEmisor)}</strong> · RNC ${esc(Emisor.RNCEmisor)}</p>
-    <p>${esc(Emisor.DireccionEmisor)}</p>
-    <p>e-NCF <strong>${esc(IdDoc.eNCF)}</strong> · Emitido el ${esc(Emisor.FechaEmision)}</p>
-    ${IdDoc.FechaVencimientoSecuencia ? `<p>Vencimiento de la secuencia ${esc(IdDoc.FechaVencimientoSecuencia)}</p>` : ''}
-    <p>Pago ${IdDoc.TipoPago === 2 ? `a crédito · Vence ${esc(IdDoc.FechaLimitePago)}` : 'al contado'}</p>
-    ${Comprador ? `<p>${esc(Comprador.RazonSocialComprador)} · Documento ${esc(Comprador.RNCComprador)}</p>` : ''}
-    <table><thead><tr><th>Artículo</th><th>Cant.</th><th>Precio</th><th>Desc.</th><th>Importe</th></tr></thead>
+    ${environment === 'test' ? '<p><strong>PRUEBA · SIN VALOR FISCAL</strong></p>' : ''}
+    <div class="head">
+      <div class="biz"><p><strong>${esc(Emisor.RazonSocialEmisor)}</strong></p>
+        <p>RNC ${esc(Emisor.RNCEmisor)}</p>${address ? `<p>${esc(address)}</p>` : ''}${phone ? `<p>Tel. ${esc(phone)}</p>` : ''}</div>
+      <div class="doc"><b>${esc(title)}</b><span>e-NCF: ${esc(IdDoc.eNCF)}</span>${expiry}${modification}
+        <span>Fecha de emisión: ${esc(day(Emisor.FechaEmision))}</span></div>
+    </div>
+    <p>${reference ? 'Cliente' : 'Comprador'}: ${buyer}</p>
+    <p>Pago ${IdDoc.TipoPago === 2 ? `a crédito · Vence ${esc(day(IdDoc.FechaLimitePago))}` : 'al contado'}</p>
+    <table><thead><tr><th>Descripción</th><th>Cant.</th><th>Precio</th><th>Desc.</th><th>ITBIS</th><th>Valor</th></tr></thead>
       <tbody>${rows}</tbody></table>
-    <p>Base gravada ${fmt(Totales.MontoGravadoTotal || 0)} · Exenta ${fmt(Totales.MontoExento || 0)}</p>
-    <p>ITBIS ${fmt(Totales.TotalITBIS || 0)} · <strong>Total ${fmt(Totales.MontoTotal)}</strong></p>
-    <footer>${qr.createSvgTag({ cellSize: 2, margin: 4, alt: 'Verificar e-CF en la DGII' })}
-      <p>Código de seguridad ${esc(code)}</p><p>Fecha de firma digital ${esc(sale.ecf_signed_date)}</p>
-    </footer></body></html>`;
+    <div class="totals">
+      <div><span>Subtotal gravado</span><span>${fmt(Totales.MontoGravadoTotal || 0)}</span></div>
+      ${exempt > 0 ? `<div><span>Subtotal exento</span><span>${fmt(exempt)}</span></div>` : ''}
+      ${Totales.TotalITBIS !== undefined ? `<div><span>ITBIS</span><span>${fmt(Totales.TotalITBIS)}</span></div>` : ''}
+      <div><strong>Total</strong><strong>${fmt(Totales.MontoTotal)}</strong></div>
+    </div>
+    <footer><figure>${qr.createSvgTag({ cellSize: 2, margin: 4, alt: 'Verificar e-CF en la DGII' })}
+      <span>Código de seguridad: ${esc(code)}</span><span>Fecha de firma digital: ${esc(signedDate)}</span></figure></footer>
+    </body></html>`;
+}
+
+function _ecfPrintGuard(status, url, code, signedDate) {
+  return ['Aceptado', 'Aceptado Condicional'].includes(status) &&
+    /^https:\/\/(ecf|fc)\.dgii\.gov\.do\//i.test(String(url || '')) &&
+    /^[A-Za-z0-9+/]{6}$/.test(String(code || '')) && !!signedDate && typeof qrcode === 'function';
+}
+
+function _printEcfRepresentation(sale) {
+  if (sale.adjusted_copy || !_ecfPrintGuard(sale.ecf_status, sale.ecf_qr, sale.ecf_security_code, sale.ecf_signed_date)) return '';
+  let ecf;
+  try {
+    ecf = JSON.parse(sale.ecf_print_payload).ECF;
+    if (ecf.Encabezado.IdDoc.eNCF !== sale.ncf) return '';
+  } catch { return ''; }
+  return _ecfPrintDocument({
+    ecf, url: String(sale.ecf_qr), code: String(sale.ecf_security_code),
+    signedDate: sale.ecf_signed_date, environment: sale.ecf_environment,
+  });
+}
+
+// La nota de crédito (devolución o nota de crédito) y la de débito electrónicas se imprimen con
+// el mismo formato; el documento local lleva el e-NCF de la nota.
+function _printEcfNoteRepresentation(sale) {
+  if (!_ecfPrintGuard(sale.ecf_note_status, sale.ecf_note_qr, sale.ecf_note_security_code, sale.ecf_note_signed_date)) return '';
+  let ecf;
+  try {
+    ecf = JSON.parse(sale.ecf_note_payload).ECF;
+    if (ecf.Encabezado.IdDoc.eNCF !== sale.ncf) return '';
+  } catch { return ''; }
+  return _ecfPrintDocument({
+    ecf, url: String(sale.ecf_note_qr), code: String(sale.ecf_note_security_code),
+    signedDate: sale.ecf_note_signed_date, environment: sale.ecf_note_environment,
+  });
 }
 
 function printReceipt(sale, isReprint = false) {
   if (!sale) return;
-  const electronic = Boolean(sale.ecf_environment);
+  const electronic = Boolean(sale.ecf_environment || sale.ecf_note_environment);
   if (electronic) {
-    const html = _printEcfRepresentation(sale);
+    const html = sale.ecf_note_environment ? _printEcfNoteRepresentation(sale) : _printEcfRepresentation(sale);
     if (html) {
       if (!sale.print_html_only) _openPrintWindow(html, 'ticket', sale.id, isReprint, {
         printerName: sale.print_printer_name || '',

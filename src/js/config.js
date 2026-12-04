@@ -497,6 +497,15 @@ async function renderConfiguracion(el) {
       <input class="inp" id="cfg-biz-addr" type="text" placeholder="Calle Principal #1" value="${_esc(settings.biz_addr||'')}"/>
     </div>
     <div class="fg">
+      <label class="lbl">Municipio</label>
+      <input class="inp" id="cfg-biz-municipio" type="text" placeholder="Santo Domingo Este" value="${_esc(settings.biz_municipio||'')}"/>
+    </div>
+    <div class="fg">
+      <label class="lbl">Provincia</label>
+      <input class="inp" id="cfg-biz-provincia" type="text" placeholder="Santo Domingo" value="${_esc(settings.biz_provincia||'')}"/>
+      <div style="font-size:10px;color:var(--muted2);margin-top:3px">La factura electrónica impresa los muestra junto a la dirección, como pide la DGII.</div>
+    </div>
+    <div class="fg">
       <label class="lbl">Teléfono / WhatsApp</label>
       <input class="inp" id="cfg-biz-phone" type="tel" placeholder="18091234567" value="${_esc(settings.biz_phone||'')}"/>
       <div style="font-size:10px;color:var(--muted2);margin-top:3px">
@@ -1471,6 +1480,8 @@ async function guardarConfiguracion() {
   const fields = [
     ['biz_name',    'cfg-biz-name'],
     ['biz_addr',    'cfg-biz-addr'],
+    ['biz_municipio', 'cfg-biz-municipio'],
+    ['biz_provincia', 'cfg-biz-provincia'],
     ['biz_phone',   'cfg-biz-phone'],
     ['biz_email',   'cfg-biz-email'],
     ['biz_web',     'cfg-biz-web'],
