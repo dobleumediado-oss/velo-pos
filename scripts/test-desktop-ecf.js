@@ -343,6 +343,48 @@ async function test() {
     payment: { method: 'credito' }, user: admin, type: 'factura', debitNote: { originalSaleId: create('E31').saleId },
   }), /aún no está aceptado/);
 
+  // E44 y E45 de punta a punta, por el mismo camino que usa el cobro.
+  settingsRepo.set('pos_invoice_tax_toggle', '1');
+  db.prepare('UPDATE products SET stock=100 WHERE id=?').run(product);
+  const e44 = salesRepo.create({ ...saleData, customer: { id: buyer }, payment: { ncfType: 'E44', method: 'efectivo', taxDisabled: true } });
+  assert.match(e44.ncf, /^E44\d{10}$/);
+  const doc44End = JSON.parse(db.prepare('SELECT payload FROM ecf_documents WHERE sale_id=?').get(e44.saleId).payload).ECF;
+  assert.equal(doc44End.Encabezado.Totales.TotalITBIS, undefined);
+  assert.equal(doc44End.Encabezado.Totales.MontoExento, 118);
+  assert.throws(() => create('E44'), /no lleva ITBIS/);
+  assert.match(create('E45').ncf, /^E45\d{10}$/);
+
+  // Envío de una nota: éxito, fallo del proveedor, consulta que no la encuentra y reenvío.
+  ecfRepo.addRange({ ...range, environment: settingsRepo.get('ecf_environment'), from: 'E340000000101', to: 'E340000000110' });
+  const sendable = create('E31');
+  setEcf(sendable.saleId, 'Aceptado');
+  const sendNote = ecfNotesRepo.reserve({ saleId: sendable.saleId, sourceKind: 'manual', type: 'E34', code: 3, amount: 20, reason: 'ajuste', userId: admin.id }).note;
+  let noteResponse = { ok: false, status: 500 };
+  let noteQuery = { ok: false, status: 404 };
+  const noteFetch = async (url, options) => {
+    if (String(url).endsWith('/customer/authentication')) return { ok: true, status: 200, json: async () => ({ idToken: 'token' }) };
+    if (!options || options.method !== 'POST') return noteQuery;
+    return noteResponse;
+  };
+  const noteHandlers = new Map();
+  vm.runInNewContext(main.slice(main.indexOf('function ecfAdmin('), main.indexOf('// ── Historial de e-CF')), {
+    ipcMain: { handle: (channel, handler) => noteHandlers.set(channel, handler) },
+    require: () => repo, authRepo, settingsRepo, ecfRepo, ecfNotesRepo, desktopEcf, fetch: noteFetch, AbortSignal,
+  });
+  const noteCall = (action) => noteHandlers.get('ecf:' + action)(null, { noteId: sendNote.id, requestUserId: admin.id });
+  assert.equal((await noteCall('noteEmit')).ok, false);
+  assert.equal(ecfNotesRepo.get(sendNote.id).status, 'Por confirmar');
+  assert.equal((await noteCall('noteEmit')).ok, false); // ya se intentó: no se reenvía a ciegas
+  assert.match((await noteCall('noteStatus')).error, /no recibió esta nota/);
+  assert.equal(ecfNotesRepo.get(sendNote.id).status, 'Reservado');
+  noteResponse = { ok: true, status: 200, json: async () => ({ ncf: sendNote.encf, status: 'Aceptado', securityCode: 'ABC123', signedDate: '04-12-2026 10:00:00', qr_url: 'https://ecf.dgii.gov.do/testecf/consultatimbre?x=1' }) };
+  const sentOk = await noteCall('noteEmit');
+  assert.equal(sentOk.ok, true);
+  assert.equal(sentOk.status, 'Aceptado');
+  const accepted = ecfNotesRepo.get(sendNote.id);
+  assert.equal(accepted.security_code, 'ABC123');
+  assert.equal(accepted.error_message, '');
+
   // Reglas puras de la nota.
   const ecfNotes = require('../lib/ecf-notes');
   const base = { type: '34', total: 118, tax: 18, issuedOn: '2026-12-01', today: '2026-12-04' };

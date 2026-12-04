@@ -9587,6 +9587,11 @@ ipcMain.handle('ecf:noteStatus', async (_, { noteId, requestUserId } = {}) => {
       redirect: 'error', headers, signal: AbortSignal.timeout(15000),
     });
     if (response.status === 401) ecfTokens.delete(connectionDb);
+    if (response.status === 404 && note.status === 'Por confirmar') {
+      // MSeller no recibió la nota: vuelve a estar lista para reenviarse con el mismo e-NCF.
+      ecfNotesRepo.release(note.id, 'MSeller no recibió esta nota. Puedes reenviarla.');
+      return { ok: false, error: 'MSeller no recibió esta nota. Puedes reenviarla.' };
+    }
     if (!response.ok) throw new Error('MSeller respondió HTTP ' + response.status + '. Conserva este e-NCF para conciliar el envío.');
     const result = desktopEcf.providerResult(await response.json(), note.encf, note.issuer_rnc);
     return { ok: true, status: ecfNotesRepo.saveResult(note.id, result) };
