@@ -37,7 +37,7 @@ async function test() {
   const report = buildReport({ db, licenseKey: license, machineId: 'A'.repeat(32), appVersion: '1.66.6', mode: 'server', today: todayStr() });
   assert.equal(report.ecf.monthAccepted, 1);
   assert.deepEqual(report.ecf.ranges, [{ type: 'E31', environment: 'production', remaining: 99, expiresOn: expiry }]);
-  assert.equal(report.lastSaleOn, todayStr());
+  assert.equal(report.lastSaleOn, db.prepare('SELECT sale_date FROM sales WHERE id=?').get(sale.saleId).sale_date); // fecha de la propia venta: el reloj de quien corre la prueba puede estar en otra zona
   // Solo números: ni clientes, ni montos, ni RNC del comprador.
   const sent = JSON.stringify(report);
   assert.doesNotMatch(sent, /COMPRADOR|101000001|118|ARTÍCULO/);

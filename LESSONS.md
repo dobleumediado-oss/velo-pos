@@ -188,3 +188,8 @@ Al extraer un dueño o controlador, los arneses aislados deben cargar sus depend
 - **Qué pasó:** se afirmó que Cloud mandaba Municipio, Provincia, teléfono, correo y `UnidadMedida` en el e-CF. Al leer el código, esos nombres solo estaban en la tabla de orden del XSD (Municipio/Provincia viven en la sucursal y solo se imprimen).
 - **Causa:** se dedujo del orden de campos en vez de leer qué arma `buildMSellerDocument`.
 - **Cómo evitarlo:** antes de planear paridad, leer el documento que realmente se envía (`mseller-ecf.ts`) y compararlo campo por campo; no agregar campos que el comprobante aceptado en producción no lleva.
+
+## Pruebas que dependen del reloj (4 dic 2026)
+- **Qué pasó:** la Validación Windows falló en `test:desktop-ecf` y `test:control-report` pasada la medianoche UTC (8 p. m. en RD). Las pruebas comparaban la fecha de la venta (`date('now','localtime')` del equipo, UTC en el runner) contra `todayStr()` (hora de República Dominicana).
+- **Causa:** dos relojes distintos en la misma comparación. No era un error del cambio que se validaba: solo se vio al correr de noche.
+- **Cómo evitarlo:** en una prueba, compara contra la fecha que guardó la propia venta (`sale_date`), no contra `todayStr()`. Antes de dar por buena una compuerta, córrela con `TZ=UTC` y con `TZ=Pacific/Auckland`.

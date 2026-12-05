@@ -171,10 +171,11 @@ async function test() {
   statuses.set(production.ncf, 'Aceptado Condicional');
   assert.equal((await call('emit', production.saleId)).status, 'Enviado');
   assert.equal((await call('getStatus', production.saleId)).status, 'Aceptado Condicional');
-  assert.equal(salesRepo.getById(production.saleId).fiscal_issued_at, todayStr());
+  const productionDate = db.prepare('SELECT sale_date FROM sales WHERE id=?').get(production.saleId).sale_date; // fecha de la propia venta: el reloj de quien corre la prueba puede estar en otra zona
+  assert.equal(salesRepo.getById(production.saleId).fiscal_issued_at, productionDate);
   assert.equal(ncfRepo.getLog({ status: 'emitido' }).length, 0);
   assert.deepEqual(ncfRepo.getLog({ status: 'emitido', copies: true }), [{
-    id: production.saleId, ncf: production.ncf, fiscalDate: todayStr(),
+    id: production.saleId, ncf: production.ncf, fiscalDate: productionDate,
   }]);
   assert.throws(() => desktopEcf.providerResult({ ncf: e32.ncf }, e31.ncf), /mismo e-NCF/);
   assert.throws(() => desktopEcf.providerResult({ ncf: e31.ncf, rnc: '101000003' }, e31.ncf, '101000002'), /otro emisor/);
