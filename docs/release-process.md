@@ -43,3 +43,24 @@ y el **Sandbox VELO** de Cloud (ver [Sandbox](sandbox.md)). Sin las dos en verde
 propone el tag.
 
 Confirmar **siempre** explícitamente con el usuario antes de empujar un tag, aun si ya pidieron "commit + tag + release" de corrido — confirmar el número de versión (semver: minor para features nuevos user-facing, patch para solo fixes) y si están OK enviando sin un pase de QA en vivo/manual. Ver [Impresión](printing-module.md) para un ejemplo donde el usuario eligió explícitamente enviar sin pruebas de impresora en vivo.
+
+## Plan de reversa: e-CF paridad con Cloud (rama `feat/ecf-desktop-paridad-cloud`)
+Escrito antes de proponer el release. Aplica a Desktop 1.68.x con E44/E45, notas E33/E34 y texto «proveedor».
+
+**Orden de salida:** primero Cloud, después Desktop. Así Desktop nunca encuentra una Cloud más vieja.
+
+**Antes de proponer el tag**
+1. Validación Windows (Desktop) y Sandbox VELO (Cloud) en verde para el commit exacto.
+2. `npm run e2e:testecf` contra TesteCF con credenciales y rangos de prueba, corrido por el dueño en su terminal.
+3. Migración probada sobre copias: una base real sin e-CF y una con rangos e-CF ya configurados.
+
+**Qué cambia en la base del cliente (solo aditivo)**
+- `1.68.2-ecf-sequence-types`: recrea `ecf_sequences` ampliando los tipos permitidos, con los mismos `id` y contadores, y verifica claves foráneas antes de confirmar.
+- `1.68.3-ecf-notes`: crea la tabla `ecf_notes`. No toca las existentes.
+- Desktop hace respaldo automático antes de migrar. Una versión anterior ignora la tabla nueva y funciona con el CHECK ampliado.
+
+**Si algo falla**
+- **Cloud:** volver al despliegue anterior desde DigitalOcean. La rama no añade migraciones de Prisma, así que no hay base que deshacer.
+- **Desktop:** no se puede borrar una versión que los clientes ya bajaron. La reversa es publicar una versión patch nueva cuyo código sea el de la versión anterior (`git revert` de los commits de la rama, que son una fase cada uno), con aprobación del dueño. Las bases ya migradas siguen funcionando.
+- **Un cliente concreto:** restaurar su respaldo automático (`velo_YYYY-MM-DD.db`) solo si el dueño lo autoriza; se pierden las ventas hechas después de ese respaldo.
+- **e-CF ya enviados al proveedor:** ninguna reversa de código los retira. Una factura aceptada se corrige con nota E34 (crédito) o E33 (débito), nunca borrándola.
