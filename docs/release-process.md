@@ -42,6 +42,11 @@ Comprobar que el commit a publicar tiene en verde la **Validación Windows** de 
 y el **Sandbox VELO** de Cloud (ver [Sandbox](sandbox.md)). Sin las dos en verde no se
 propone el tag.
 
+Dónde se empuja cada cosa: la rama y la Validación Windows van a `origin` (`velo-pos`); el tag `v*` va al
+remoto `privado` (`velo-pos-privado`), el único donde corre `release.yml`. Si Cloud cambió, se despliega primero y
+su CI completo (`verify`, no solo el Sandbox) debe estar en verde en el pull request. Tras empujar el tag, comprobar
+que la corrida terminó y que `velo-pos-releases` trae los cuatro instaladores y sus cuatro `.yml`.
+
 Confirmar **siempre** explícitamente con el usuario antes de empujar un tag, aun si ya pidieron "commit + tag + release" de corrido — confirmar el número de versión (semver: minor para features nuevos user-facing, patch para solo fixes) y si están OK enviando sin un pase de QA en vivo/manual. Ver [Impresión](printing-module.md) para un ejemplo donde el usuario eligió explícitamente enviar sin pruebas de impresora en vivo.
 
 ## Plan de reversa: e-CF paridad con Cloud (rama `feat/ecf-desktop-paridad-cloud`)

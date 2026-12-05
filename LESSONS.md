@@ -193,3 +193,13 @@ Al extraer un dueño o controlador, los arneses aislados deben cargar sus depend
 - **Qué pasó:** la Validación Windows falló en `test:desktop-ecf` y `test:control-report` pasada la medianoche UTC (8 p. m. en RD). Las pruebas comparaban la fecha de la venta (`date('now','localtime')` del equipo, UTC en el runner) contra `todayStr()` (hora de República Dominicana).
 - **Causa:** dos relojes distintos en la misma comparación. No era un error del cambio que se validaba: solo se vio al correr de noche.
 - **Cómo evitarlo:** en una prueba, compara contra la fecha que guardó la propia venta (`sale_date`), no contra `todayStr()`. Antes de dar por buena una compuerta, córrela con `TZ=UTC` y con `TZ=Pacific/Auckland`.
+
+## Una rama de Cloud necesita el CI completo, no solo el Sandbox (5 dic 2026)
+- **Qué pasó:** la rama de Cloud de la bandeja e-CF tenía el Sandbox VELO en verde, pero al abrir el PR el CI (`verify`) falló en dos pruebas de vitest: un fixture de Zod que ubica el esquema por posición en `fiscal.ts` y una prueba de VES que exige la fila «Cargando comprobantes…» con `!loaded.current`.
+- **Causa:** el Sandbox no corre vitest, y el CI de Cloud solo corre en pull requests o ramas `refactor/**`. Mis cambios movieron código y cambiaron una condición que esas pruebas vigilan.
+- **Cómo evitarlo:** antes de dar una rama de Cloud por lista, correr `npx vitest run --exclude '**/*.integration.test.ts'` con `DATABASE_URL` y `NODE_ENV=test`, y abrir el PR para ver el CI completo. Si se edita un archivo que cita `c5-zod-source-locations.json`, registrar la ubicación histórica del esquema que se mueva.
+
+## El tag de release va a `velo-pos-privado` (5 dic 2026)
+- **Qué pasó:** este checkout tiene `origin` apuntando al repo público `velo-pos`, y el primer intento de empujar usó un nombre de remoto que no existe (`velo-pos`).
+- **Causa:** el workflow de release solo despliega si el repo es `dobleumediado-oss/velo-pos-privado`; un tag en `origin` no publica nada.
+- **Cómo evitarlo:** las ramas y la Validación Windows van a `origin`; el tag `v*` va al remoto `privado`. Comprobar con `git remote -v` y, tras empujar, ver la corrida de `release.yml` en el repo privado y los 12 archivos en `velo-pos-releases`.
